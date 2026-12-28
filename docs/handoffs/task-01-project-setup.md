@@ -16,7 +16,7 @@
     - Planned directories: `src/app/{core,shared,admin,blocks,public}`.
     - Environment files: `src/environments/environment.ts` (production) and `src/environments/environment.development.ts` (development, wired via `angular.json` `fileReplacements`), holding only the public `apiBaseUrl`.
     - Tooling: ESLint flat config with `typescript-eslint` (`no-explicit-any: error`) and `eslint-plugin-security`.
-  - Handoff docs: `docs/handoffs/README.md` (index) and `docs/handoffs/task-01-project-setup.md`.
+  - Handoff docs & guide: `docs/handoffs/README.md` (index), `docs/handoffs/task-01-project-setup.md`, `docs/USER_GUIDE.md`, and `README.md`.
 - **Decisions made and why**:
   - **ORM**: Selected **Drizzle ORM** (`drizzle-orm` + `drizzle-kit` + `pg`) for strict TypeScript safety, native parameterized queries, clean JSONB support, and portability across Neon and any standard PostgreSQL server without vendor lock-in.
   - **Backend testing**: Selected **Vitest + Supertest** (matching Angular 22's built-in Vitest test runner for consistent tooling across the repo).
