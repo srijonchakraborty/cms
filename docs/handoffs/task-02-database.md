@@ -1,6 +1,6 @@
 # Task 2: Database, 2026-12-28
 
-- **Status**: partly done (schema, migrations, tenant-scoping + RLS policy migration, cold-start retry, guarded dev seed script, lint, tests, build, and audit are complete and passing; running `db:migrate` and `db:seed` against a live Neon `dev` branch awaits the owner's `DATABASE_URL` / `DATABASE_URL_DIRECT` in local `backend/.env`)
+- **Status**: done (schema, migrations, RLS policy migration, cold-start retry, guarded dev seed script, lint, tests, build, audit, and live Neon `dev` branch `db:migrate` + `db:seed` all passed)
 - **What was built**:
   - `backend/src/db/types.ts` — Strongly typed JSONB interfaces (`PageBlock`, `SiteTheme`, `SiteSettings`, `MenuItem`, `TemplatePageDefinition`, `UserRole`, `PageStatus`).
   - `backend/src/db/schema.ts` — Complete Drizzle PostgreSQL schema (14 tables + 2 enums):
@@ -32,7 +32,7 @@
   - Frontend: 1 test file, 2/2 tests passing (`app.spec.ts`).
   - Lint: 0 errors, 0 warnings across `backend` and `frontend`.
   - Build: `backend` `tsc` and `frontend` Angular browser + SSR builds succeed.
-  - Live Neon migration & seed execution was not run because `backend/.env` still holds placeholder Neon URLs pending owner Neon project creation.
+  - Live Neon `dev` execution verified (`2026-12-28`): `npm --prefix backend run db:migrate` applied `0000_bored_tattoo.sql` and `0001_enable_tenant_rls.sql`, and `npm --prefix backend run db:seed` seeded demo tenant, owner user, published site, home page, menu, and `Business Starter` template.
 - **Security findings**:
   - Checked `tests/db.test.ts` with `eslint-plugin-security`: flagged `security/detect-non-literal-fs-filename` warnings on `path.resolve`/`path.join` calls; replaced with literal paths (`./src/db/migrations/...`) so lint passes with 0 warnings.
   - Verified all SQL in `tenant-scope.ts` uses Drizzle parameterized bindings (`eq`, `sql` template) with strict UUID validation before query execution.

@@ -8,7 +8,7 @@ Before starting a new task, read the latest completed task handoff file and [Web
 | Task | Status | Handoff File | Summary |
 | --- | --- | --- | --- |
 | Task 1: Project setup | Done (local setup & docs complete; push to GitHub when authenticated) | [task-01-project-setup.md](./task-01-project-setup.md) | Monorepo layout, Express TS backend, Angular 22 SSR frontend, ESLint/Vitest/security audit, `.env.example` & local `.env`, user guide |
-| Task 2: Database | Partly done (schema, migrations, RLS, retry, seed & unit tests pass; live Neon migrate/seed pending DB URL) | [task-02-database.md](./task-02-database.md) | 14-table Drizzle schema, SQL + RLS migrations, `withTenantFilter`/`withTenantTransaction`, cold-start retry, guarded dev seed |
+| Task 2: Database | Done (schema, RLS migrations, unit tests & live Neon `dev` migrate/seed verified) | [task-02-database.md](./task-02-database.md) | 14-table Drizzle schema, SQL + RLS migrations, `withTenantFilter`/`withTenantTransaction`, cold-start retry, guarded dev seed |
 | Task 3: Auth | Done | [task-03-auth.md](./task-03-auth.md) | Invite-only auth, login lockout, JWT cookies, rotating hashed refresh tokens, CSRF, RBAC, Staff Engineer skill |
 | Task 3b: Accounts | Done | [task-03b-accounts.md](./task-03b-accounts.md) | Tenant provisioning, user invites & management, password change/reset, TOTP 2FA, plan skills |
 | Task 4: Sites and pages API | Done | [task-04-sites-pages-api.md](./task-04-sites-pages-api.md) | Sites, pages & menus CRUD, strict Zod block schemas, `sanitize-html`, tenant quotas |
