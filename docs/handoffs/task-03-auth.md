@@ -1,0 +1,46 @@
+# Task 3: Auth, 2026-12-28
+
+- **Status**: done
+- **What was built**:
+  - `backend/src/utils/password.ts` — Argon2id hashing/verification (`hashPassword`, `verifyPassword`), timing-equalizing `verifyDummyPassword` for missing accounts, `generateRandomToken`, and SHA-256 `hashToken`.
+  - `backend/src/utils/tokens.ts` — `jose` HS256 JWT signing/verification (`signAccessToken`, `verifyAccessToken`), `getCookie` safe cookie accessor, duration parser, and cookie option builders (`ACCESS_COOKIE_NAME`, `REFRESH_COOKIE_NAME`, `CSRF_COOKIE_NAME`) using `httpOnly`, `secure`, and `sameSite: 'none'` in production (`'lax'` in dev/test).
+  - `backend/src/middleware/csrf.ts` — `createCsrfMiddleware` checking `Origin`/`Referer` against `FRONTEND_URL` and double-submit `X-CSRF-Token` vs `cms_csrf_token` cookie via `crypto.timingSafeEqual` on all state-changing routes.
+  - `backend/src/middleware/auth.ts` — `createRequireAuth` (reads `cms_access_token` cookie, verifies JWT, populates `req.auth`) and `requireRole(...roles)`.
+  - `backend/src/middleware/rate-limit.ts` — Global and strict auth rate limiters (`createGlobalRateLimiter`, `createAuthRateLimiter`).
+  - `backend/src/modules/auth/` — Strict Zod schemas (`auth.schema.ts`), Drizzle repository (`auth.repository.ts`), business service (`auth.service.ts`), controller (`auth.controller.ts`), and routes (`auth.routes.ts`):
+    - `GET /api/v1/auth/csrf-token`
+    - `POST /api/v1/auth/login` (invite-only model; no open `/auth/register`)
+    - `POST /api/v1/auth/accept-invite`
+    - `POST /api/v1/auth/refresh` (rotating hashed refresh tokens + reuse detection)
+    - `POST /api/v1/auth/logout` (revokes refresh token, clears cookies, writes audit log)
+    - `GET /api/v1/auth/me` (protected by `createRequireAuth`, tenant-scoped lookup, never returns `passwordHash` or `totpSecret`)
+  - `.agents/skills/staff-engineer/SKILL.md` — Added Staff Engineer review & fix skill.
+  - `backend/tests/auth.test.ts` — 9 security & integration tests.
+- **Decisions made and why**:
+  - **Invite-only onboarding**: Per Section 17, open `POST /auth/register` is not exposed (returns 404/403); users join via `POST /api/v1/auth/accept-invite` using hashed one-time invite tokens.
+  - **Refresh token reuse detection**: Replaying a revoked refresh token immediately revokes all active refresh tokens for that user (`TOKEN_REUSE_DETECTED`).
+  - **Account lockout & timing equalization**: 5 consecutive failed login attempts lock the account for 15 minutes; unknown email, wrong password, inactive user, and locked account all return identical `401 INVALID_CREDENTIALS` responses.
+  - **Permissions table (Section 17 baseline)**:
+    - `platform_admin`: system-level tenant provisioning and cross-tenant administration (Task 3b).
+    - `owner`: full tenant control (users, invites, sites, pages, publish, media, menus, settings, delete, export).
+    - `editor`: create/edit/publish pages, upload media, manage menus (no user/billing/tenant deletion).
+    - `viewer`: read-only access to tenant sites, pages, and media in admin.
+- **Environment variables added or changed**:
+  - Uses existing `JWT_SECRET`, `JWT_EXPIRES_IN`, `REFRESH_TOKEN_EXPIRES_IN`, `COOKIE_DOMAIN`, `FRONTEND_URL`, `NODE_ENV`.
+- **How to run and test it**:
+  - Run all checks: `npm run lint && npm run test && npm run build && npm run audit`
+- **Tests**:
+  - Backend: 4 test files, **28/28** tests passing (`env.test.ts`, `health.test.ts`, `db.test.ts`, `auth.test.ts`).
+  - Frontend: 1 test file, **2/2** tests passing (`app.spec.ts`).
+  - Lint: 0 errors, 0 warnings across `backend` and `frontend`.
+  - Build: `backend` `tsc` and `frontend` Angular browser + SSR builds succeed.
+  - Audit: 0 high/critical vulnerabilities.
+- **Security findings**:
+  - **Object injection lint warnings**: Replaced bracket indexing on `req.cookies[...]` with `Object.entries` lookup in `getCookie()` so `eslint-plugin-security` passes with 0 warnings.
+  - **Logout audit gap (Staff Engineer check)**: `logout` previously skipped writing `auth.logout` to `audit_logs` when called without `requireAuth` (e.g., after access token expiry). Fixed `AuthService.logout` to resolve `userId`/`tenantId` from the refresh token record and log `auth.logout`, verified by regression test.
+  - **Trailing slash CSRF bypass risk (Staff Engineer check)**: Normalized trailing slashes on `PRE_SESSION_PATHS` in `csrf.ts`.
+  - **Graceful DB pool shutdown (Staff Engineer check)**: Updated `server.ts` and `app.ts` so `SIGINT`/`SIGTERM` cleanly calls `pool.end()` after closing the HTTP server.
+- **Known problems and open questions**:
+  - External GitHub push requires interactive authentication in the owner's terminal; Neon live DB credentials are still needed in local `backend/.env` before running `db:migrate` / `db:seed`.
+- **Next task and what it needs from this one**:
+  - **Task 3b (Accounts)**: Needs `AuthRepository`, `passwordPolicySchema`, `hashPassword`, `generateRandomToken`, `hashToken`, `createRequireAuth`, and `requireRole('platform_admin', 'owner')` to add platform-admin tenant creation, owner user invites/management, password reset flow, password change (revoking sessions), and optional TOTP two-factor sign-in.

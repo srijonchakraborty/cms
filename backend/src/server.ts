@@ -1,9 +1,11 @@
 import { parseEnv } from './config/env.js';
 import { createApp } from './app.js';
+import { createDb } from './db/client.js';
 import { logger } from './utils/logger.js';
 
 const env = parseEnv(process.env);
-const app = createApp(env);
+const { db, pool } = createDb(env.DATABASE_URL);
+const app = createApp(env, { db });
 
 const server = app.listen(env.PORT, () => {
   logger.info({ port: env.PORT, env: env.NODE_ENV }, 'CMS API server listening');
@@ -12,7 +14,14 @@ const server = app.listen(env.PORT, () => {
 function shutdown(signal: string): void {
   logger.info({ signal }, 'Shutting down server');
   server.close(() => {
-    process.exit(0);
+    void pool
+      .end()
+      .catch((err: unknown) => {
+        logger.error({ err }, 'Error closing database pool');
+      })
+      .finally(() => {
+        process.exit(0);
+      });
   });
 }
 
