@@ -1,0 +1,29 @@
+# Dependencies
+node_modules/
+
+# Environment files (NEVER commit real secrets)
+.env
+.env.*
+!.env.example
+
+# Build outputs
+dist/
+backend/dist/
+frontend/dist/
+frontend/.angular/
+
+# Coverage and test artifacts
+coverage/
+playwright-report/
+test-results/
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
