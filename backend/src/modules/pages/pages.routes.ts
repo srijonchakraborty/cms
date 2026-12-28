@@ -48,6 +48,12 @@ export function createPagesRouter(service: PagesService, env: Env): Router {
     requireRole('owner', 'editor', 'platform_admin'),
     controller.remove,
   );
+  router.post(
+    '/:id/publish',
+    requireAuth,
+    requireRole('owner', 'editor', 'platform_admin'),
+    controller.publish,
+  );
 
   return router;
 }

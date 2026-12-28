@@ -1,0 +1,29 @@
+# Task 5: Publish and public API, 2026-12-28
+
+- **Status**: done
+- **What was built**:
+  - `POST /api/v1/pages/:id/publish` in `backend/src/modules/pages/` (`owner`, `editor`, `platform_admin` only): atomically copies `blocks` into `published_blocks`, sets `status: 'published'`, records `publishedAt`, clears `publishAt`, and writes `page.published` to `audit_logs`.
+  - `backend/src/modules/public/` — `public.schema.ts`, `public.repository.ts`, `public.service.ts`, `public.controller.ts`, `public.routes.ts`:
+    - `GET /api/v1/public/sites/:slug` — returns published site theme/settings, published page index, and navigation menus (`404` if site is unpublished or soft-deleted).
+    - `GET /api/v1/public/sites/:slug/pages/:pageSlug` — returns `published_blocks` (never draft `blocks`), SEO fields, site theme/settings, and menus (`404` if site or page is unpublished or soft-deleted).
+    - Sets `Cache-Control: public, max-age=60, s-maxage=300, stale-while-revalidate=600` on public responses to reduce Render cold-start/wake latency.
+  - `backend/tests/publish-public.test.ts` — Tests covering draft hiding, publish snapshot copy, draft edits not leaking to public routes until republished, `viewer` `403`, cross-tenant `404`, unpublished site hiding, and `Cache-Control` headers.
+- **Decisions made and why**:
+  - **Public field projection**: Public repository queries explicitly select only public fields (`slug`, `title`, `theme`, `settings`, `publishedBlocks`, SEO fields, `menus`), never returning `tenantId`, `deletedAt`, or draft `blocks`.
+  - **Cache headers**: Used `max-age=60, s-maxage=300, stale-while-revalidate=600` so CDNs/Angular SSR cache published pages while reflecting republishes quickly.
+- **Environment variables added or changed**:
+  - None.
+- **How to run and test it**:
+  - Run all checks: `npm run lint && npm run test && npm run build && npm run audit`
+- **Tests**:
+  - Backend: 8 test files, **37/37** tests passing.
+  - Frontend: 1 test file, **2/2** tests passing.
+  - Lint: 0 errors, 0 warnings.
+  - Build: backend `tsc` + Angular browser & SSR builds succeed.
+  - Audit: 0 high/critical vulnerabilities.
+- **Security findings**:
+  - Verified draft pages, draft block edits, unpublished sites, and `tenantId` are never exposed on public endpoints; `viewer` cannot publish (`403`); Tenant B gets `404` when attempting to publish Tenant A's page.
+- **Known problems and open questions**:
+  - None.
+- **Next task and what it needs from this one**:
+  - **Task 5b (Scheduled publishing, preview links, sitemap and robots)**: Needs `PagesRepository.publishPage` and `PublicRepository` to add `POST /api/v1/pages/:id/schedule`, signed short-lived preview links (`POST /api/v1/pages/:id/preview-token`, `GET /api/v1/public/preview`), scheduled due-page publisher (`publishDuePages`), and per-site `sitemap.xml` & `robots.txt`.

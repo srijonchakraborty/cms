@@ -74,4 +74,15 @@ export class PagesController {
       next(err);
     }
   };
+
+  publish = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      if (!req.auth) throw new AppError(401, 'UNAUTHORIZED', 'Authentication required');
+      const { id } = pageIdParamSchema.parse(req.params);
+      const page = await this.service.publishPage(req.auth.tenantId, id, req.auth.userId);
+      res.status(200).json({ data: { page } });
+    } catch (err) {
+      next(err);
+    }
+  };
 }

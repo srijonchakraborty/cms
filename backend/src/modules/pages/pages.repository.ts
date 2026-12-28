@@ -64,6 +64,7 @@ export interface PagesRepository {
     },
   ): Promise<PageRecord | null>;
   softDelete(tenantId: string, pageId: string, actorUserId: string): Promise<boolean>;
+  publishPage(tenantId: string, pageId: string, actorUserId: string): Promise<PageRecord | null>;
 }
 
 export class DrizzlePagesRepository implements PagesRepository {
@@ -287,6 +288,56 @@ export class DrizzlePagesRepository implements PagesRepository {
         });
 
         return true;
+      }),
+    );
+  }
+
+  async publishPage(
+    tenantId: string,
+    pageId: string,
+    actorUserId: string,
+  ): Promise<PageRecord | null> {
+    return withDbRetry(() =>
+      withTenantTransaction(this.db, tenantId, async (tx) => {
+        const existingRows = await tx
+          .select()
+          .from(pages)
+          .where(withTenantFilter(pages, tenantId, and(eq(pages.id, pageId), isNull(pages.deletedAt))))
+          .limit(1);
+
+        const existing = existingRows[0];
+        if (!existing) {
+          return null;
+        }
+
+        const now = new Date();
+        const updated = await tx
+          .update(pages)
+          .set({
+            status: 'published',
+            publishedBlocks: existing.blocks,
+            publishedAt: now,
+            publishAt: null,
+            updatedAt: now,
+          })
+          .where(withTenantFilter(pages, tenantId, eq(pages.id, pageId)))
+          .returning();
+
+        const published = updated[0] ?? null;
+        if (!published) {
+          return null;
+        }
+
+        await tx.insert(auditLogs).values({
+          tenantId,
+          userId: actorUserId,
+          action: 'page.published',
+          entity: 'page',
+          entityId: pageId,
+          metadata: { siteId: published.siteId, slug: published.slug },
+        });
+
+        return published;
       }),
     );
   }

@@ -28,6 +28,12 @@ import { MenusService } from './modules/menus/menus.service.js';
 import { DrizzlePagesRepository, type PagesRepository } from './modules/pages/pages.repository.js';
 import { createPagesRouter, createSitePagesRouter } from './modules/pages/pages.routes.js';
 import { PagesService } from './modules/pages/pages.service.js';
+import {
+  DrizzlePublicRepository,
+  type PublicRepository,
+} from './modules/public/public.repository.js';
+import { createPublicRouter } from './modules/public/public.routes.js';
+import { PublicService } from './modules/public/public.service.js';
 import { DrizzleSitesRepository, type SitesRepository } from './modules/sites/sites.repository.js';
 import { createSitesRouter } from './modules/sites/sites.routes.js';
 import { SitesService } from './modules/sites/sites.service.js';
@@ -49,6 +55,7 @@ export interface AppDependencies {
   pagesRepository?: PagesRepository;
   menusRepository?: MenusRepository;
   governanceRepository?: GovernanceRepository;
+  publicRepository?: PublicRepository;
 }
 
 export function createApp(env: Env, deps?: AppDependencies): Express {
@@ -162,6 +169,11 @@ export function createApp(env: Env, deps?: AppDependencies): Express {
   app.use('/api/v1/pages', createPagesRouter(pagesService, env));
   app.use('/api/v1/trash', governanceRoutes.trashRouter);
   app.use('/api/v1/audit-logs', governanceRoutes.auditRouter);
+
+  // Public published-only routes
+  const publicRepository = deps?.publicRepository ?? new DrizzlePublicRepository(getDb());
+  const publicService = new PublicService(publicRepository);
+  app.use('/api/v1/public', createPublicRouter(publicService));
 
   // 404 handler
   app.use((_req, _res, next) => {

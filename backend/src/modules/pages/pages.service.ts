@@ -111,4 +111,12 @@ export class PagesService {
       throw new AppError(404, 'PAGE_NOT_FOUND', 'Page not found');
     }
   }
+
+  async publishPage(tenantId: string, pageId: string, actorUserId: string): Promise<PageRecord> {
+    const published = await this.repo.publishPage(tenantId, pageId, actorUserId);
+    if (!published) {
+      throw new AppError(404, 'PAGE_NOT_FOUND', 'Page not found');
+    }
+    return published;
+  }
 }

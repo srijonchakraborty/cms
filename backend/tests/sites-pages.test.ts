@@ -264,6 +264,14 @@ class StorePagesAdapter implements PagesRepository {
     p.status = 'draft';
     return true;
   }
+  async publishPage(tenantId: string, pageId: string): Promise<PageRecord | null> {
+    const p = this.store.pages.get(pageId);
+    if (!p || p.tenantId !== tenantId || p.deletedAt !== null) return null;
+    p.status = 'published';
+    p.publishedBlocks = p.blocks;
+    p.publishedAt = new Date();
+    return { ...p };
+  }
 }
 
 class StoreMenusAdapter implements MenusRepository {

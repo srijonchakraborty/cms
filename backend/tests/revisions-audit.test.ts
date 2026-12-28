@@ -238,6 +238,14 @@ class MemoryGovernanceStore
     }
     return false;
   }
+  async publishPage(tenantId: string, pageId: string): Promise<PageRecord | null> {
+    const p = this.pages.get(pageId);
+    if (!p || p.tenantId !== tenantId || p.deletedAt !== null) return null;
+    p.status = 'published';
+    p.publishedBlocks = p.blocks;
+    p.publishedAt = new Date();
+    return { ...p };
+  }
 
   // SitesRepository extra methods
   async list(tenantId: string, limit: number, offset: number) {
