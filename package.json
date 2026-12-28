@@ -1,0 +1,17 @@
+{
+  "name": "website-builder-cms",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Multi-tenant Website Builder CMS (Angular + Node.js/Express + PostgreSQL)",
+  "scripts": {
+    "lint": "npm --prefix backend run lint && npm --prefix frontend run lint",
+    "test": "npm --prefix backend run test && npm --prefix frontend run test",
+    "build": "npm --prefix backend run build && npm --prefix frontend run build",
+    "audit": "npm --prefix backend audit --audit-level=high && npm --prefix frontend audit --audit-level=high",
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:frontend": "npm --prefix frontend run start"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
