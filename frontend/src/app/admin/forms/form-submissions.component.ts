@@ -1,0 +1,102 @@
+import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
+import type { FormSubmission } from '../../core/models/cms.models';
+import { CmsApiService } from '../../core/services/cms-api.service';
+import { StatusBannerComponent } from '../../shared/components/status-banner.component';
+
+@Component({
+  selector: 'app-form-submissions',
+  standalone: true,
+  imports: [StatusBannerComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <h2 style="margin: 0 0 14px; font-size: 16px;">Form submissions</h2>
+
+    <app-status-banner
+      [loading]="loading()"
+      [error]="error()"
+      [empty]="!loading() && !error() && submissions().length === 0"
+      loadingText="Loading submissions…"
+      emptyTitle="No submissions yet"
+      emptyDescription="Visitor messages submitted through Contact Form blocks will appear here."
+    />
+
+    @if (!loading() && submissions().length > 0) {
+      <div class="studio-card" style="padding: 0; overflow-x: auto;">
+        <table class="sub-table">
+          <thead>
+            <tr>
+              <th>Form</th>
+              <th>Submitted</th>
+              <th>Fields</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (sub of submissions(); track sub.id) {
+              <tr>
+                <td><span class="badge badge-draft">{{ sub.formKey }}</span></td>
+                <td class="tabular-nums">{{ sub.createdAt }}</td>
+                <td>
+                  @for (entry of entries(sub.data); track entry[0]) {
+                    <div><strong>{{ entry[0] }}:</strong> {{ entry[1] }}</div>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  `,
+  styles: [
+    `
+      .sub-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+      }
+      .sub-table th,
+      .sub-table td {
+        padding: 12px 16px;
+        border-bottom: 1px solid var(--border-hairline);
+        text-align: left;
+        vertical-align: top;
+      }
+      .sub-table th {
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--ink-muted);
+        background: var(--bg-canvas);
+      }
+    `,
+  ],
+})
+export class FormSubmissionsComponent implements OnInit {
+  private readonly route = inject(ActivatedRoute);
+  private readonly api = inject(CmsApiService);
+
+  readonly submissions = signal<FormSubmission[]>([]);
+  readonly loading = signal(true);
+  readonly error = signal<string | null>(null);
+
+  ngOnInit(): void {
+    const siteId = this.route.parent?.snapshot.paramMap.get('siteId') ?? '';
+    if (!siteId) return;
+
+    this.api.listSubmissions(siteId).subscribe({
+      next: (res) => {
+        this.submissions.set(res.items);
+        this.loading.set(false);
+      },
+      error: () => {
+        this.loading.set(false);
+        this.error.set('Failed to load form submissions.');
+      },
+    });
+  }
+
+  entries(data: Record<string, string>): Array<[string, string]> {
+    return Object.entries(data);
+  }
+}

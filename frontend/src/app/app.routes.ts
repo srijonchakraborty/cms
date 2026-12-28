@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
-import { authGuard, guestGuard } from './core/guards/auth.guard';
+import { authGuard, guestGuard, roleGuard } from './core/guards/auth.guard';
+import { unsavedChangesGuard } from './core/guards/unsaved-changes.guard';
 
 export const routes: Routes = [
   {
@@ -35,6 +36,69 @@ export const routes: Routes = [
           import('./admin/dashboard/admin-dashboard.component').then(
             (m) => m.AdminDashboardComponent,
           ),
+      },
+      {
+        path: 'trash',
+        loadComponent: () =>
+          import('./admin/governance/trash-page.component').then((m) => m.TrashPageComponent),
+      },
+      {
+        path: 'team',
+        canActivate: [roleGuard('owner', 'platform_admin')],
+        loadComponent: () =>
+          import('./admin/governance/team-audit.component').then((m) => m.TeamAuditComponent),
+      },
+      {
+        path: 'security',
+        loadComponent: () =>
+          import('./admin/auth/account-security.component').then(
+            (m) => m.AccountSecurityComponent,
+          ),
+      },
+      {
+        path: 'pages/:pageId/edit',
+        canDeactivate: [unsavedChangesGuard],
+        loadComponent: () =>
+          import('./admin/pages/page-editor.component').then((m) => m.PageEditorComponent),
+      },
+      {
+        path: 'sites/:siteId',
+        loadComponent: () =>
+          import('./admin/sites/site-workspace.component').then((m) => m.SiteWorkspaceComponent),
+        children: [
+          { path: '', pathMatch: 'full', redirectTo: 'pages' },
+          {
+            path: 'pages',
+            loadComponent: () =>
+              import('./admin/pages/site-pages.component').then((m) => m.SitePagesComponent),
+          },
+          {
+            path: 'media',
+            loadComponent: () =>
+              import('./admin/media/media-library.component').then(
+                (m) => m.MediaLibraryComponent,
+              ),
+          },
+          {
+            path: 'menus',
+            loadComponent: () =>
+              import('./admin/menus/menu-editor.component').then((m) => m.MenuEditorComponent),
+          },
+          {
+            path: 'settings',
+            loadComponent: () =>
+              import('./admin/sites/site-settings.component').then(
+                (m) => m.SiteSettingsComponent,
+              ),
+          },
+          {
+            path: 'submissions',
+            loadComponent: () =>
+              import('./admin/forms/form-submissions.component').then(
+                (m) => m.FormSubmissionsComponent,
+              ),
+          },
+        ],
       },
     ],
   },

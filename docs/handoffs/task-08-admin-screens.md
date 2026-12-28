@@ -1,0 +1,36 @@
+# Task 8 & 8b: Admin screens, block editor, templates, forms & media UI, 2026-12-28
+
+- **Status**: done
+- **What was built**:
+  - `frontend/src/app/blocks/` — 7 standalone block components (`hero`, `text`, `image`, `gallery`, `button`, `contact_form`, `footer`), URL/image validators (`safe-url.ts`), and `block-registry.ts` (`BLOCK_DEFINITIONS`, `getBlockComponent`, `getBlockDefinition`, `createDefaultBlock`).
+  - `frontend/src/app/core/services/cms-api.service.ts` — Strongly typed API service covering tenants, export, templates, sites, pages, publish, schedule, preview tokens, revisions, menus, media uploads/folders/alt text, form submissions, trash/restore, audit logs, users, password change, and TOTP 2FA.
+  - `frontend/src/app/core/guards/unsaved-changes.guard.ts` — `unsavedChangesGuard` preventing accidental navigation away from dirty pages.
+  - `frontend/src/app/admin/` — Full lazy-loaded studio screens:
+    - `dashboard/admin-dashboard.component.ts` (sites grid, quotas, blank or template creation, live links, publish toggle, trash, JSON export)
+    - `sites/site-workspace.component.ts` & `sites/site-settings.component.ts` (tabbed workspace + theme/branding/settings editor)
+    - `pages/site-pages.component.ts` & `pages/page-editor.component.ts` (3-column block studio: palette, live block preview, reorder, delete, 30-step undo stack, 1.5s autosave, SEO, scheduling, signed preview links, and 20-revision restore drawer)
+    - `media/media-library.component.ts` (folder filter, upload, inline alt text edit, copy URL, delete)
+    - `menus/menu-editor.component.ts` (navigation builder with reorder & save)
+    - `forms/form-submissions.component.ts` (visitor form submissions table)
+    - `governance/trash-page.component.ts`, `governance/team-audit.component.ts`, and `auth/account-security.component.ts`
+  - Unit tests: `block-registry.spec.ts`, `text-block.component.spec.ts`, `contact-form-block.component.spec.ts`, `cms-api.service.spec.ts`, `page-editor.component.spec.ts`.
+- **Decisions made and why**:
+  - **Angular `DomSanitizer` (`SecurityContext.HTML`)**: `TextBlockComponent` passes rich text through Angular's built-in sanitizer without ever calling `bypassSecurityTrustHtml`.
+  - **Targeted `NgComponentOutlet` inputs**: `blockInputs(block)` passes `previewMode` only to `contact_form` blocks, avoiding `NG0303` unknown-input errors on display blocks.
+- **Environment variables added or changed**:
+  - None.
+- **How to run and test it**:
+  - Run all checks: `npm run lint && npm run test && npm run build && npm run audit`
+- **Tests**:
+  - Backend: 11 test files, **43/43** tests passing.
+  - Frontend: 9 test files, **19/19** tests passing.
+  - Lint: 0 errors, 0 warnings across `backend` and `frontend`.
+  - Build: backend `tsc` + Angular browser & SSR builds succeed.
+  - Audit: 0 high/critical vulnerabilities.
+- **Security findings**:
+  - Replaced array index bracket lookups in `menu-editor.component.ts` and `page-editor.component.ts` with `.at()` to clear all `security/detect-object-injection` warnings.
+  - Verified `TextBlockComponent` strips `<script>` and inline `onclick` handlers, `safeHref`/`safeImageUrl` block `javascript:`/`data:` URLs, and `ContactFormBlockComponent` includes honeypot `_hp` spam trap.
+- **Known problems and open questions**:
+  - None.
+- **Next task and what it needs from this one**:
+  - **Task 9 (Public renderer & SSR)**: Needs `BLOCK_DEFINITIONS` / `getBlockComponent`, `CmsApiService.getPublicPage` / `getPreviewByToken`, and `app.routes.server.ts` to render published sites at `/sites/:slug`, `/sites/:slug/:pageSlug`, and `/preview` with Angular SSR, dynamic `<title>` / `<meta>` SEO tags, and `TransferState` / SSR caching.

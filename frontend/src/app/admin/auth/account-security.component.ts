@@ -1,0 +1,165 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Router } from '@angular/router';
+import type { ApiErrorBody } from '../../core/models/cms.models';
+import { AuthService } from '../../core/services/auth.service';
+import { CmsApiService } from '../../core/services/cms-api.service';
+
+@Component({
+  selector: 'app-account-security',
+  standalone: true,
+  imports: [FormsModule, ReactiveFormsModule],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <h1 style="margin: 0 0 18px; font-size: 22px;">Account Security</h1>
+
+    @if (feedback()) {
+      <div class="alert-banner alert-success" role="status" style="margin-bottom: 14px;">
+        {{ feedback() }}
+      </div>
+    }
+    @if (error()) {
+      <div class="alert-banner alert-error" role="alert" style="margin-bottom: 14px;">
+        {{ error() }}
+      </div>
+    }
+
+    <div class="sec-grid">
+      <section class="studio-card">
+        <h2 style="margin: 0 0 12px; font-size: 16px;">Change password</h2>
+        <form [formGroup]="pwForm" (ngSubmit)="changePassword()" novalidate>
+          <div class="field-group">
+            <label class="field-label" for="sec-cur">Current password</label>
+            <input id="sec-cur" class="studio-input" type="password" formControlName="currentPassword" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="sec-new">New password (12+ chars)</label>
+            <input id="sec-new" class="studio-input" type="password" formControlName="newPassword" />
+          </div>
+          <button class="studio-btn studio-btn-primary" type="submit">Update password</button>
+        </form>
+      </section>
+
+      <section class="studio-card">
+        <h2 style="margin: 0 0 12px; font-size: 16px;">Two-factor authentication (TOTP)</h2>
+        @if (user()?.totpEnabled) {
+          <p style="font-size: 13px; color: var(--status-success);">Two-factor authentication is enabled.</p>
+          <div class="field-group">
+            <label class="field-label" for="dis-pw">Confirm password</label>
+            <input id="dis-pw" class="studio-input" type="password" [(ngModel)]="disablePassword" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="dis-code">6-digit code</label>
+            <input id="dis-code" class="studio-input" type="text" [(ngModel)]="totpCode" />
+          </div>
+          <button class="studio-btn studio-btn-danger" type="button" (click)="disableTotp()">
+            Disable 2FA
+          </button>
+        } @else {
+          @if (!setupSecret()) {
+            <p style="font-size: 13px; color: var(--ink-secondary);">
+              Protect your account with an authenticator app.
+            </p>
+            <button class="studio-btn studio-btn-primary" type="button" (click)="startSetup()">
+              Set up 2FA
+            </button>
+          } @else {
+            <p style="font-size: 12px; color: var(--ink-secondary);">
+              Secret key: <code class="mono">{{ setupSecret() }}</code>
+            </p>
+            <div class="field-group">
+              <label class="field-label" for="en-code">Enter 6-digit verification code</label>
+              <input id="en-code" class="studio-input" type="text" [(ngModel)]="totpCode" />
+            </div>
+            <button class="studio-btn studio-btn-primary" type="button" (click)="enableTotp()">
+              Verify &amp; enable
+            </button>
+          }
+        }
+      </section>
+    </div>
+  `,
+  styles: [
+    `
+      .sec-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+        gap: 16px;
+      }
+      .mono {
+        font-family: var(--font-mono);
+        word-break: break-all;
+      }
+    `,
+  ],
+})
+export class AccountSecurityComponent {
+  private readonly api = inject(CmsApiService);
+  private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+  private readonly fb = inject(FormBuilder);
+
+  readonly user = this.auth.user;
+  readonly setupSecret = signal<string | null>(null);
+  readonly feedback = signal<string | null>(null);
+  readonly error = signal<string | null>(null);
+
+  totpCode = '';
+  disablePassword = '';
+
+  readonly pwForm = this.fb.nonNullable.group({
+    currentPassword: ['', [Validators.required]],
+    newPassword: ['', [Validators.required, Validators.minLength(12)]],
+  });
+
+  changePassword(): void {
+    if (this.pwForm.invalid) return;
+    this.error.set(null);
+    this.api.changePassword(this.pwForm.getRawValue()).subscribe({
+      next: () => {
+        this.auth.clearSession();
+        void this.router.navigate(['/login']);
+      },
+      error: (err: unknown) => {
+        const body = err instanceof HttpErrorResponse ? (err.error as ApiErrorBody) : undefined;
+        this.error.set(body?.error?.message ?? 'Failed to update password.');
+      },
+    });
+  }
+
+  startSetup(): void {
+    this.api.setupTotp().subscribe({
+      next: (res) => this.setupSecret.set(res.secret),
+      error: () => this.error.set('Could not start 2FA setup.'),
+    });
+  }
+
+  enableTotp(): void {
+    this.api.enableTotp(this.totpCode.trim()).subscribe({
+      next: () => {
+        this.setupSecret.set(null);
+        this.totpCode = '';
+        this.feedback.set('Two-factor authentication enabled.');
+      },
+      error: (err: unknown) => {
+        const body = err instanceof HttpErrorResponse ? (err.error as ApiErrorBody) : undefined;
+        this.error.set(body?.error?.message ?? 'Invalid 2FA code.');
+      },
+    });
+  }
+
+  disableTotp(): void {
+    this.api.disableTotp({ password: this.disablePassword, code: this.totpCode.trim() }).subscribe({
+      next: () => {
+        this.disablePassword = '';
+        this.totpCode = '';
+        this.feedback.set('Two-factor authentication disabled.');
+      },
+      error: (err: unknown) => {
+        const body = err instanceof HttpErrorResponse ? (err.error as ApiErrorBody) : undefined;
+        this.error.set(body?.error?.message ?? 'Could not disable 2FA.');
+      },
+    });
+  }
+}
