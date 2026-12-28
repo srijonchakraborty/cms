@@ -1,0 +1,29 @@
+# Task 4b: Revisions, soft delete, audit log & export, 2026-12-28
+
+- **Status**: done
+- **What was built**:
+  - `backend/src/modules/governance/` — `governance.schema.ts`, `governance.repository.ts`, `governance.service.ts`, `governance.controller.ts`, `governance.routes.ts`:
+    - **Page revisions**: `PagesService.updatePage` automatically snapshots `blocks` into `page_revisions` and prunes revisions beyond the newest 20 per page. Added `GET /api/v1/pages/:id/revisions` and `POST /api/v1/pages/:id/revisions/:revisionId/restore` (restores draft `blocks` only without overwriting `publishedBlocks`).
+    - **Soft delete trash & restore**: `GET /api/v1/trash`, `POST /api/v1/sites/:id/restore` (re-enforces `maxSites` quota), `POST /api/v1/pages/:id/restore` (verifies parent site is active), and `GovernanceService.purgeExpiredTrash` (removes items deleted > 30 days ago).
+    - **Audit log**: `GET /api/v1/audit-logs` (`owner` / `platform_admin` only; paginated up to `limit <= 100` with optional `entity` and `action` filters).
+  - **Tenant data export**: Added `GET /api/v1/tenants/me/export` (`owner` / `platform_admin` only) returning tenant sites, pages, menus, and media metadata as a downloadable `tenant-export.json` attachment.
+  - `backend/tests/revisions-audit.test.ts` — Integration & security tests for 20-revision retention, revision restore, cross-tenant `404` blocking, trash/restore, 30-day purge, owner-only audit logs, and tenant data export.
+- **Decisions made and why**:
+  - **Restore keeps published snapshot intact**: Restoring an earlier page revision updates draft `blocks` only, requiring an explicit publish action before going live.
+  - **Parent-site check on page restore**: Restoring a deleted page checks that its parent site is not still soft-deleted (`400 PARENT_SITE_DELETED`).
+- **Environment variables added or changed**:
+  - None.
+- **How to run and test it**:
+  - Run all checks: `npm run lint && npm run test && npm run build && npm run audit`
+- **Tests**:
+  - Backend: 7 test files, **36/36** tests passing (`revisions-audit.test.ts` + all prior suites).
+  - Frontend: 1 test file, **2/2** tests passing.
+  - Lint: 0 errors, 0 warnings.
+  - Build: backend `tsc` + Angular browser & SSR builds pass.
+  - Audit: 0 high/critical vulnerabilities.
+- **Security findings**:
+  - Verified cross-tenant revision listing returns `404`, `editor` cannot read `/api/v1/audit-logs` (`403`), and `/tenants/me/export` exports strictly `req.auth.tenantId` data with no user passwords/secrets.
+- **Known problems and open questions**:
+  - `purgeExpiredTrash` can be invoked from a scheduled cron/worker alongside Task 5b scheduled publishing.
+- **Next task and what it needs from this one**:
+  - **Task 5 (Publish and public API)**: Needs `PagesRepository` and `SitesRepository` to implement `POST /api/v1/pages/:id/publish` (copying `blocks` into `published_blocks` and setting `status: 'published'`), public published-only read endpoints (`GET /api/v1/public/sites/:slug`, `GET /api/v1/public/sites/:slug/pages/:pageSlug`), and HTTP caching headers.

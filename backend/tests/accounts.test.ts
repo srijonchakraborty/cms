@@ -216,6 +216,19 @@ class MemoryStore implements AuthRepository, TenantsRepository, AccountsReposito
     return { items: all.slice(offset, offset + limit), total: all.length };
   }
 
+  async exportTenantData(tenantId: string) {
+    const t = this.tenants.get(tenantId);
+    if (!t) return null;
+    return {
+      exportedAt: new Date().toISOString(),
+      tenant: { id: t.id, name: t.name, slug: t.slug },
+      sites: [],
+      pages: [],
+      menus: [],
+      media: [],
+    };
+  }
+
   async createTenantWithOwnerInvite(params: {
     name: string;
     slug: string;

@@ -10,6 +10,7 @@ export function createTenantsRouter(service: TenantsService, env: Env): Router {
   const requireAuth = createRequireAuth(env);
 
   router.get('/me', requireAuth, controller.getMine);
+  router.get('/me/export', requireAuth, requireRole('owner', 'platform_admin'), controller.exportMine);
   router.get('/', requireAuth, requireRole('platform_admin'), controller.list);
   router.post('/', requireAuth, requireRole('platform_admin'), controller.create);
 

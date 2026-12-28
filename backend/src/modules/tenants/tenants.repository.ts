@@ -1,7 +1,7 @@
-import { count, desc, eq } from 'drizzle-orm';
+import { count, desc, eq, isNull } from 'drizzle-orm';
 import { withDbRetry, type Database } from '../../db/client.js';
-import { auditLogs, tenants, userInvites } from '../../db/schema.js';
-import { withTenantTransaction } from '../../db/tenant-scope.js';
+import { auditLogs, media, menus, pages, sites, tenants, userInvites } from '../../db/schema.js';
+import { withTenantFilter, withTenantTransaction } from '../../db/tenant-scope.js';
 
 export interface TenantRecord {
   id: string;
@@ -23,10 +23,24 @@ export interface TenantInviteSummary {
   expiresAt: Date;
 }
 
+export interface TenantExportPayload {
+  exportedAt: string;
+  tenant: {
+    id: string;
+    name: string;
+    slug: string;
+  };
+  sites: Array<Record<string, unknown>>;
+  pages: Array<Record<string, unknown>>;
+  menus: Array<Record<string, unknown>>;
+  media: Array<Record<string, unknown>>;
+}
+
 export interface TenantsRepository {
   findById(tenantId: string): Promise<TenantRecord | null>;
   findBySlug(slug: string): Promise<TenantRecord | null>;
   list(limit: number, offset: number): Promise<{ items: TenantRecord[]; total: number }>;
+  exportTenantData(tenantId: string): Promise<TenantExportPayload | null>;
   createTenantWithOwnerInvite(params: {
     name: string;
     slug: string;
@@ -74,6 +88,44 @@ export class DrizzleTenantsRepository implements TenantsRepository {
       ]);
       return { items, total: totalRows[0]?.total ?? 0 };
     });
+  }
+
+  async exportTenantData(tenantId: string): Promise<TenantExportPayload | null> {
+    return withDbRetry(() =>
+      withTenantTransaction(this.db, tenantId, async (tx) => {
+        const tenantRows = await tx
+          .select({ id: tenants.id, name: tenants.name, slug: tenants.slug })
+          .from(tenants)
+          .where(eq(tenants.id, tenantId))
+          .limit(1);
+        const tenant = tenantRows[0];
+        if (!tenant) {
+          return null;
+        }
+
+        const [tenantSites, tenantPages, tenantMenus, tenantMedia] = await Promise.all([
+          tx
+            .select()
+            .from(sites)
+            .where(withTenantFilter(sites, tenantId, isNull(sites.deletedAt))),
+          tx
+            .select()
+            .from(pages)
+            .where(withTenantFilter(pages, tenantId, isNull(pages.deletedAt))),
+          tx.select().from(menus).where(withTenantFilter(menus, tenantId)),
+          tx.select().from(media).where(withTenantFilter(media, tenantId)),
+        ]);
+
+        return {
+          exportedAt: new Date().toISOString(),
+          tenant,
+          sites: tenantSites,
+          pages: tenantPages,
+          menus: tenantMenus,
+          media: tenantMedia,
+        };
+      }),
+    );
   }
 
   async createTenantWithOwnerInvite(params: {

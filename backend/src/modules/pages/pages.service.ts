@@ -1,9 +1,13 @@
 import { AppError } from '../../middleware/error-handler.js';
+import type { GovernanceRepository } from '../governance/governance.repository.js';
 import type { PageRecord, PagesRepository } from './pages.repository.js';
 import type { CreatePageInput, ListPagesQuery, UpdatePageInput } from './pages.schema.js';
 
 export class PagesService {
-  constructor(private readonly repo: PagesRepository) {}
+  constructor(
+    private readonly repo: PagesRepository,
+    private readonly governanceRepo?: Pick<GovernanceRepository, 'recordPageRevision'>,
+  ) {}
 
   async listSitePages(
     tenantId: string,
@@ -88,6 +92,16 @@ export class PagesService {
     if (!updated) {
       throw new AppError(404, 'PAGE_NOT_FOUND', 'Page not found');
     }
+
+    if (input.blocks !== undefined && this.governanceRepo) {
+      await this.governanceRepo.recordPageRevision({
+        tenantId,
+        pageId: updated.id,
+        blocks: updated.blocks,
+        createdBy: actorUserId,
+      });
+    }
+
     return updated;
   }
 

@@ -16,6 +16,12 @@ import { AccountsService } from './modules/accounts/accounts.service.js';
 import { DrizzleAuthRepository, type AuthRepository } from './modules/auth/auth.repository.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
 import { AuthService } from './modules/auth/auth.service.js';
+import {
+  DrizzleGovernanceRepository,
+  type GovernanceRepository,
+} from './modules/governance/governance.repository.js';
+import { createGovernanceRoutes } from './modules/governance/governance.routes.js';
+import { GovernanceService } from './modules/governance/governance.service.js';
 import { DrizzleMenusRepository, type MenusRepository } from './modules/menus/menus.repository.js';
 import { createSiteMenusRouter } from './modules/menus/menus.routes.js';
 import { MenusService } from './modules/menus/menus.service.js';
@@ -42,6 +48,7 @@ export interface AppDependencies {
   sitesRepository?: SitesRepository;
   pagesRepository?: PagesRepository;
   menusRepository?: MenusRepository;
+  governanceRepository?: GovernanceRepository;
 }
 
 export function createApp(env: Env, deps?: AppDependencies): Express {
@@ -131,20 +138,30 @@ export function createApp(env: Env, deps?: AppDependencies): Express {
   const accountsService = new AccountsService(accountsRepository, emailSender);
   app.use('/api/v1/users', createAccountsRouter(accountsService, env));
 
-  // Sites, Pages & Menus modules
+  // Sites, Pages, Menus & Governance (Revisions, Trash, Audit) modules
+  const governanceRepository =
+    deps?.governanceRepository ?? new DrizzleGovernanceRepository(getDb());
+  const governanceService = new GovernanceService(governanceRepository);
+  const governanceRoutes = createGovernanceRoutes(governanceService, env);
+
   const sitesRepository = deps?.sitesRepository ?? new DrizzleSitesRepository(getDb());
   const sitesService = new SitesService(sitesRepository);
 
   const pagesRepository = deps?.pagesRepository ?? new DrizzlePagesRepository(getDb());
-  const pagesService = new PagesService(pagesRepository);
+  const pagesService = new PagesService(pagesRepository, governanceRepository);
 
   const menusRepository = deps?.menusRepository ?? new DrizzleMenusRepository(getDb());
   const menusService = new MenusService(menusRepository);
 
   app.use('/api/v1/sites/:siteId/pages', createSitePagesRouter(pagesService, env));
   app.use('/api/v1/sites/:siteId/menus', createSiteMenusRouter(menusService, env));
+  app.post('/api/v1/sites/:id/restore', ...governanceRoutes.restoreSiteHandler);
   app.use('/api/v1/sites', createSitesRouter(sitesService, env));
+  app.use('/api/v1/pages/:id/revisions', governanceRoutes.pageRevisionsRouter);
+  app.post('/api/v1/pages/:id/restore', ...governanceRoutes.restorePageHandler);
   app.use('/api/v1/pages', createPagesRouter(pagesService, env));
+  app.use('/api/v1/trash', governanceRoutes.trashRouter);
+  app.use('/api/v1/audit-logs', governanceRoutes.auditRouter);
 
   // 404 handler
   app.use((_req, _res, next) => {

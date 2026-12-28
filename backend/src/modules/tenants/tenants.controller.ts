@@ -18,6 +18,19 @@ export class TenantsController {
     }
   };
 
+  exportMine = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      if (!req.auth) {
+        throw new AppError(401, 'UNAUTHORIZED', 'Authentication required');
+      }
+      const payload = await this.service.exportMyTenant(req.auth.tenantId);
+      res.setHeader('Content-Disposition', 'attachment; filename="tenant-export.json"');
+      res.status(200).json({ data: payload });
+    } catch (err) {
+      next(err);
+    }
+  };
+
   list = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const query = listTenantsQuerySchema.parse(req.query);

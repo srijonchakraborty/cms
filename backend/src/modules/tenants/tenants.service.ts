@@ -1,7 +1,11 @@
 import { AppError } from '../../middleware/error-handler.js';
 import { LogOnlyEmailSender, type EmailSender } from '../../utils/email.js';
 import { generateRandomToken, hashToken } from '../../utils/password.js';
-import type { TenantRecord, TenantsRepository } from './tenants.repository.js';
+import type {
+  TenantExportPayload,
+  TenantRecord,
+  TenantsRepository,
+} from './tenants.repository.js';
 import type { CreateTenantInput, ListTenantsQuery } from './tenants.schema.js';
 
 const INVITE_TTL_MS = 48 * 60 * 60 * 1000;
@@ -18,6 +22,14 @@ export class TenantsService {
       throw new AppError(404, 'TENANT_NOT_FOUND', 'Tenant not found');
     }
     return tenant;
+  }
+
+  async exportMyTenant(tenantId: string): Promise<TenantExportPayload> {
+    const payload = await this.repo.exportTenantData(tenantId);
+    if (!payload) {
+      throw new AppError(404, 'TENANT_NOT_FOUND', 'Tenant not found');
+    }
+    return payload;
   }
 
   async listTenants(query: ListTenantsQuery): Promise<{
