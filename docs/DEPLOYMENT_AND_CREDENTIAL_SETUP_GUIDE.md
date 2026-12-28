@@ -75,7 +75,7 @@ This guide walks step by step through configuring **Neon PostgreSQL**, **Render*
 1. Sign in to [render.com](https://render.com) -> **New + -> Web Service** -> connect `srijonchakraborty/cms`.
 2. Configure build settings:
    - **Root Directory**: `backend`
-   - **Build Command**: `npm install && npm run build`
+   - **Build Command**: `npm ci --include=dev && npm run build` *(must use `npm` with `--include=dev` instead of Render's default `yarn`, because `NODE_ENV=production` otherwise skips TypeScript and `@types/*`)*
    - **Start Command**: `npm run start`
    - **Health Check Path**: `/api/v1/health`
 3. Generate a fresh 96-character production `JWT_SECRET` locally (never share or commit it):
