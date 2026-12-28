@@ -1,6 +1,6 @@
 # Task 1: Project setup, 2026-12-28
 
-- **Status**: partly done (all local repository setup, tooling, linting, tests, and builds are complete and passing; external GitHub repository and Neon project require owner action as the agent cannot create accounts or secrets)
+- **Status**: partly done (all local repository setup, GitHub remote/push, `.env.example` + local `.env`, tooling, linting, tests, and builds are complete and passing; Neon project creation and setting dev `DATABASE_URL` / `DATABASE_URL_DIRECT` in local `backend/.env` require owner action)
 - **What was built**:
   - Root workspace configuration: `.gitignore`, `.editorconfig`, `.prettierrc`, `package.json` (unified `lint`, `test`, `build`, `audit`, `dev:backend`, `dev:frontend` scripts), and `.github/workflows/.gitkeep` (ready for Task 11 CI/CD workflows).
   - Backend (`backend/`): Node.js + TypeScript (strict ESM) + Express 5 API scaffold with:
@@ -9,7 +9,7 @@
     - `backend/src/middleware/error-handler.ts` — central `AppError` / `ZodError` handler returning `{ error: { code, message } }` without leaking stack traces in production.
     - `backend/src/app.ts` & `backend/src/server.ts` — Express app with `helmet` (CSP + production HSTS), strict CORS (`FRONTEND_URL` exact match with `credentials: true`), global rate limiter, 1 MB body size limits, `cookie-parser`, and `GET /api/v1/health`.
     - Planned empty directories: `src/db`, `src/modules/{auth,tenants,sites,pages,media,menus}`.
-    - `backend/.env.example` with safe placeholder values.
+    - `backend/.env.example` with safe placeholder values and local gitignored `backend/.env` with a generated 96-character `JWT_SECRET`.
     - Tooling: ESLint 9 flat config (`@typescript-eslint/no-explicit-any: error`, `no-console: error`, `eslint-plugin-security`), Vitest 5 + Supertest, Drizzle ORM (`drizzle-orm` + `drizzle-kit` + `pg`).
     - Tests: `backend/tests/env.test.ts` and `backend/tests/health.test.ts`.
   - Frontend (`frontend/`): Angular 22.3 standalone workspace with SSR (`@angular/ssr`), SCSS, Angular Router, and Vitest unit testing:
@@ -42,7 +42,7 @@
   - Verified no secrets are present in code or git history, `.env` is gitignored, CORS rejects non-`FRONTEND_URL` origins, Helmet CSP is active, and pino redacts credentials/tokens.
 - **Known problems and open questions**:
   - **Owner action needed before Task 2**:
-    1. Create the GitHub repository and push `main` and `task-1-project-setup` (optional for local Task 2, required before CI/deploy).
-    2. Create a free **Neon** PostgreSQL project with a `main` branch (production) and a `dev` branch (development/testing), then copy `backend/.env.example` to `backend/.env` locally and set `DATABASE_URL` (pooled dev branch) and `DATABASE_URL_DIRECT` (direct dev branch) plus a local random 48+ char `JWT_SECRET`. Never paste secrets in chat.
+    1. Create a free **Neon** PostgreSQL project with a `main` branch (production) and a `dev` branch (development/testing).
+    2. Update `DATABASE_URL` (pooled dev branch) and `DATABASE_URL_DIRECT` (direct dev branch) inside your local `backend/.env` file. Never commit `.env` or paste secrets in chat.
 - **Next task and what it needs from this one**:
   - **Task 2 (Database)**: Needs the `backend/src/db` folder, Drizzle ORM (`drizzle-orm`, `drizzle-kit`, `pg`) already installed, and a working dev `DATABASE_URL` / `DATABASE_URL_DIRECT` in local `backend/.env` to generate and run migrations and seed data (including Section 17 tables: `refresh_tokens`, `page_revisions`, `form_submissions`, `domains`, `audit_logs`, `site_templates`, `password_resets`, soft-delete columns, and tenant-scoped helper / RLS).

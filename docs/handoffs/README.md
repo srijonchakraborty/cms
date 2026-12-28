@@ -7,7 +7,7 @@ Before starting a new task, read the latest completed task handoff file and [Web
 
 | Task | Status | Handoff File | Summary |
 | --- | --- | --- | --- |
-| Task 1: Project setup | Partly done (local setup complete; Neon/GitHub pending owner) | [task-01-project-setup.md](./task-01-project-setup.md) | Monorepo layout, Express TS backend, Angular 22 SSR frontend, ESLint/Vitest/security audit, `.env.example` |
+| Task 1: Project setup | Partly done (local setup & GitHub push complete; Neon dev DB pending owner) | [task-01-project-setup.md](./task-01-project-setup.md) | Monorepo layout, Express TS backend, Angular 22 SSR frontend, ESLint/Vitest/security audit, `.env.example` & local `.env` |
 | Task 2: Database | Pending | `task-02-database.md` | Schema, migrations, tenant scoping helper / RLS, seed data |
 | Task 3: Auth | Pending | `task-03-auth.md` | Invite-only auth, cookies, rotating refresh tokens, CSRF, roles |
 | Task 3b: Accounts | Pending | `task-03b-accounts.md` | Invites, password reset, user management, optional 2FA |
