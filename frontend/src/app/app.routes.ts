@@ -103,6 +103,21 @@ export const routes: Routes = [
     ],
   },
   {
+    path: 'sites/:slug',
+    loadComponent: () =>
+      import('./public/public-page.component').then((m) => m.PublicPageComponent),
+  },
+  {
+    path: 'sites/:slug/:pageSlug',
+    loadComponent: () =>
+      import('./public/public-page.component').then((m) => m.PublicPageComponent),
+  },
+  {
+    path: 'preview',
+    loadComponent: () =>
+      import('./public/public-page.component').then((m) => m.PublicPageComponent),
+  },
+  {
     path: '',
     pathMatch: 'full',
     redirectTo: 'admin',

@@ -1,0 +1,30 @@
+# Task 9: Public renderer and SSR, 2026-12-28
+
+- **Status**: done
+- **What was built**:
+  - `frontend/src/app/public/public-page.component.ts` — Standalone SSR public renderer:
+    - Resolves published sites/pages by `:slug` and `:pageSlug` (defaulting to `home`) via `CmsApiService.getPublicPage`, or loads private drafts via `?token=` on `/preview`.
+    - Applies site `theme` (`primaryColor`, `backgroundColor`, `textColor`, `fontFamily`, `logoUrl`) cleanly via CSS custom properties and sanitized image URLs.
+    - Renders site header + navigation menus (`RouterLink` for internal `pageSlug`, `safeHref` for external links), dynamic `NgComponentOutlet` blocks from `getBlockComponent`, and footer settings.
+    - Sets dynamic SEO `<title>`, `<meta name="description">`, `og:title`, `og:description`, `og:image`, and `<meta name="robots" content="noindex, nofollow">` on draft previews.
+  - `frontend/src/app/app.routes.ts` & `frontend/src/app/app.routes.server.ts` — Added lazy `/sites/:slug`, `/sites/:slug/:pageSlug`, and `/preview` routes configured with `RenderMode.Server` for full Angular SSR.
+  - `frontend/src/app/public/public-page.component.spec.ts` — 3 unit tests covering published block rendering + SEO tags, 404/draft hiding, and draft preview `noindex` banner.
+- **Decisions made and why**:
+  - **Server render mode for public/preview routes**: Configured `RenderMode.Server` for `sites/:slug`, `sites/:slug/:pageSlug`, and `preview` while keeping admin/auth routes on `RenderMode.Client` so search engines receive full SSR HTML and authenticated cookie screens stay client-rendered.
+  - **`noindex, nofollow` on previews**: Preview pages automatically inject `<meta name="robots" content="noindex, nofollow">` alongside backend `Cache-Control: no-store`.
+- **Environment variables added or changed**:
+  - None.
+- **How to run and test it**:
+  - Run all checks: `npm run lint && npm run test && npm run build && npm run audit`
+- **Tests**:
+  - Backend: 11 test files, **43/43** tests passing.
+  - Frontend: 11 test files, **22/22** tests passing.
+  - Lint: 0 errors, 0 warnings.
+  - Build: backend `tsc` + Angular browser & SSR builds succeed.
+  - Audit: 0 high/critical vulnerabilities.
+- **Security findings**:
+  - Verified `PublicPageComponent` validates `logoUrl` and external menu links via `safeImageUrl` / `safeHref`, sets `rel="noopener noreferrer"` on external `_blank` links, and marks `/preview` routes `noindex, nofollow`.
+- **Known problems and open questions**:
+  - None.
+- **Next task and what it needs from this one**:
+  - **Task 10 (Full Staff Engineer & Security Review)**: Audit the complete repository against Section 18 (vulnerability checklist, CSP, CORS, CSRF, multi-tenancy, XSS, uploads, secrets, dependencies), fix any remaining issues, and confirm 100% pass rate before Task 11 CI/CD & credential setup.

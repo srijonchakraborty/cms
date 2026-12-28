@@ -21,6 +21,6 @@ Before starting a new task, read the latest completed task handoff file and [Web
 | Task 7: Angular shell | Done | [task-07-angular-shell.md](./task-07-angular-shell.md) | Studio design system, `AuthService`, CSRF/401 interceptor, guards, login/invite/reset screens, 12 unit tests |
 | Task 8: Admin screens | Done | [task-08-admin-screens.md](./task-08-admin-screens.md) | Block registry, 7 block components, block editor (undo/autosave/revisions), media, menus |
 | Task 8b: Forms & templates | Done | [task-08-admin-screens.md](./task-08-admin-screens.md) | Form submissions view, template cloning UI, site theme & settings UI |
-| Task 9: Public renderer & SSR | Pending | `task-09-public-renderer-ssr.md` | SSR public site rendering, SEO meta, caching |
+| Task 9: Public renderer & SSR | Done | [task-09-public-renderer-ssr.md](./task-09-public-renderer-ssr.md) | `PublicPageComponent`, `RenderMode.Server` SSR routes, dynamic SEO tags, draft preview banner |
 | Task 10: Security review | Pending | `task-10-security-review.md` | Full vulnerability checklist & hardening |
 | Task 11: Deployment | Pending | `task-11-deployment.md` | GitHub Actions CI/CD, Neon, Render, Vercel live URLs |
