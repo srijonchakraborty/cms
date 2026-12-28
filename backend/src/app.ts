@@ -16,6 +16,12 @@ import { AccountsService } from './modules/accounts/accounts.service.js';
 import { DrizzleAuthRepository, type AuthRepository } from './modules/auth/auth.repository.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
 import { AuthService } from './modules/auth/auth.service.js';
+import { DrizzleFormsRepository, type FormsRepository } from './modules/forms/forms.repository.js';
+import {
+  createPublicFormsRouter,
+  createSiteSubmissionsRouter,
+} from './modules/forms/forms.routes.js';
+import { FormsService } from './modules/forms/forms.service.js';
 import {
   DrizzleGovernanceRepository,
   type GovernanceRepository,
@@ -50,6 +56,12 @@ import {
 } from './modules/tenants/tenants.repository.js';
 import { createTenantsRouter } from './modules/tenants/tenants.routes.js';
 import { TenantsService } from './modules/tenants/tenants.service.js';
+import {
+  DrizzleTemplatesRepository,
+  type TemplatesRepository,
+} from './modules/templates/templates.repository.js';
+import { createTemplatesRoutes } from './modules/templates/templates.routes.js';
+import { TemplatesService } from './modules/templates/templates.service.js';
 import { LogOnlyEmailSender, type EmailSender } from './utils/email.js';
 
 export interface AppDependencies {
@@ -65,6 +77,8 @@ export interface AppDependencies {
   publicRepository?: PublicRepository;
   mediaRepository?: MediaRepository;
   mediaStorage?: MediaStorageProvider;
+  formsRepository?: FormsRepository;
+  templatesRepository?: TemplatesRepository;
 }
 
 export function createApp(env: Env, deps?: AppDependencies): Express {
@@ -173,11 +187,21 @@ export function createApp(env: Env, deps?: AppDependencies): Express {
   const mediaStorage = deps?.mediaStorage ?? new CloudinaryMediaStorage(env.CLOUDINARY_URL);
   const mediaService = new MediaService(mediaRepository, mediaStorage);
 
+  const formsRepository = deps?.formsRepository ?? new DrizzleFormsRepository(getDb());
+  const formsService = new FormsService(formsRepository, env);
+
+  const templatesRepository = deps?.templatesRepository ?? new DrizzleTemplatesRepository(getDb());
+  const templatesService = new TemplatesService(templatesRepository);
+  const templatesRoutes = createTemplatesRoutes(templatesService, env);
+
+  app.post('/api/v1/sites/from-template', ...templatesRoutes.createFromTemplateHandler);
   app.use('/api/v1/sites/:siteId/pages', createSitePagesRouter(pagesService, env));
   app.use('/api/v1/sites/:siteId/menus', createSiteMenusRouter(menusService, env));
   app.use('/api/v1/sites/:siteId/media', createSiteMediaRouter(mediaService, env));
+  app.use('/api/v1/sites/:siteId/forms/submissions', createSiteSubmissionsRouter(formsService, env));
   app.post('/api/v1/sites/:id/restore', ...governanceRoutes.restoreSiteHandler);
   app.use('/api/v1/sites', createSitesRouter(sitesService, env));
+  app.use('/api/v1/templates', templatesRoutes.templatesRouter);
   app.use('/api/v1/pages/:id/revisions', governanceRoutes.pageRevisionsRouter);
   app.post('/api/v1/pages/:id/restore', ...governanceRoutes.restorePageHandler);
   app.use('/api/v1/pages', createPagesRouter(pagesService, env));
@@ -188,6 +212,7 @@ export function createApp(env: Env, deps?: AppDependencies): Express {
   // Public published-only routes
   const publicRepository = deps?.publicRepository ?? new DrizzlePublicRepository(getDb());
   const publicService = new PublicService(publicRepository, env);
+  app.use('/api/v1/public/sites/:slug/forms', createPublicFormsRouter(formsService, env));
   app.use('/api/v1/public', createPublicRouter(publicService));
 
   // 404 handler

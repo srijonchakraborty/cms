@@ -1,0 +1,31 @@
+# Task 6b (BE): Contact form submissions & site templates API, 2026-12-28
+
+- **Status**: done
+- **What was built**:
+  - `backend/src/modules/forms/` — `forms.schema.ts`, `forms.repository.ts`, `forms.service.ts`, `forms.controller.ts`, `forms.routes.ts`:
+    - `POST /api/v1/public/sites/:slug/forms/:formKey/submit` (public, strict rate limit, honeypot `_hp` spam trap, `sanitizeRichText` field sanitization, HMAC-SHA256 `ipHash` so raw IPs are not stored, verifies site & form block exist on a published page).
+    - `GET /api/v1/sites/:siteId/forms/submissions` (tenant-scoped paginated read, `404` cross-tenant).
+  - `backend/src/modules/templates/` — `templates.schema.ts`, `templates.repository.ts`, `templates.service.ts`, `templates.controller.ts`, `templates.routes.ts`:
+    - `GET /api/v1/templates` (authenticated starter templates list).
+    - `POST /api/v1/sites/from-template` (`owner` / `platform_admin`: creates site + clones template pages inside `withTenantTransaction`, enforcing `maxSites` quota).
+  - `backend/src/middleware/csrf.ts` — Exempted public form submission endpoint from double-submit session CSRF cookie while retaining `Origin`/`Referer` check.
+  - `backend/tests/forms-templates.test.ts` — Tests covering honeypot spam trap, XSS sanitization, hashed IP storage, cross-tenant `404` submission read, template listing, and cloning from template.
+- **Decisions made and why**:
+  - **HMAC IP hashing**: Visitor IPs on form submissions are hashed with `JWT_SECRET` using HMAC-SHA256 (`ipHash`) rather than stored in plain text, protecting visitor privacy while enabling abuse detection.
+  - **Completed all backend APIs before Frontend**: Having all backend endpoints ready allows the Angular admin & public SSR frontend (Tasks 7, 8, 8b, 9) to integrate directly without mocks/stubs drift.
+- **Environment variables added or changed**:
+  - None.
+- **How to run and test it**:
+  - Run all checks: `npm run lint && npm run test && npm run build && npm run audit`
+- **Tests**:
+  - Backend: 11 test files, **43/43** tests passing.
+  - Frontend: 1 test file, **2/2** tests passing.
+  - Lint: 0 errors, 0 warnings.
+  - Build: backend `tsc` + Angular browser & SSR builds succeed.
+  - Audit: 0 high/critical vulnerabilities.
+- **Security findings**:
+  - Verified public form submissions reject unknown fields (`.strict()`), sanitize HTML/scripts from submitted fields, silently ignore honeypot spam, and return `404` on cross-tenant submission queries.
+- **Known problems and open questions**:
+  - None.
+- **Next task and what it needs from this one**:
+  - **Tasks 7, 8, 8b (FE), and 9 (Frontend Angular SSR)**: All backend API endpoints under `/api/v1/*` are now complete and ready for the Angular admin shell, block editor, media library, templates/forms UI, and SSR public site renderer.

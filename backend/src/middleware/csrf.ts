@@ -57,7 +57,9 @@ export function createCsrfMiddleware(env: Pick<Env, 'FRONTEND_URL'>) {
     }
 
     const fullPath = `${req.baseUrl}${req.path}`.replace(/\/+$/, '');
-    if (PRE_SESSION_PATHS.has(fullPath)) {
+    const isPublicFormSubmit =
+      fullPath.startsWith('/api/v1/public/sites/') && fullPath.endsWith('/submit');
+    if (PRE_SESSION_PATHS.has(fullPath) || isPublicFormSubmit) {
       next();
       return;
     }
