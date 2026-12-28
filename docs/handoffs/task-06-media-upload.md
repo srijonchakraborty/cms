@@ -1,0 +1,31 @@
+# Task 6 & 6b: Media upload, folders, alt text & image resizing, 2026-12-28
+
+- **Status**: done
+- **What was built**:
+  - `backend/src/utils/file-validation.ts` — Magic-byte file type detector (`detectAllowedFileType`) supporting JPEG, PNG, GIF, WebP, and PDF up to 5 MB (`MAX_MEDIA_FILE_BYTES`), strictly rejecting disguised SVG/HTML/executables.
+  - `backend/src/modules/media/media.storage.ts` — `MediaStorageProvider` adapter with `CloudinaryMediaStorage` (signed upload/destroy via native `fetch`) and `buildResizedImageUrl` generating responsive Cloudinary transform URLs (`thumbnailUrl` 320x240, `mediumUrl` 960px width).
+  - `backend/src/modules/media/` — `media.schema.ts`, `media.repository.ts`, `media.service.ts`, `media.controller.ts`, `media.routes.ts`:
+    - `GET /api/v1/sites/:siteId/media` (folder filter, pagination `limit <= 100`, resize variants)
+    - `POST /api/v1/sites/:siteId/media` (`multer` memory buffer + magic-byte validation, UUID-renamed `publicId`, tenant `maxStorageBytes` enforcement, `storageUsedBytes` tracking)
+    - `PATCH /api/v1/media/:id` (updates `folder` & `altText` within tenant)
+    - `DELETE /api/v1/media/:id` (removes DB record, frees `storageUsedBytes`, deletes from storage provider)
+  - `backend/tests/media.test.ts` — Tests covering valid upload, safe UUID renaming, folder filtering, alt text updates, resize variants, disguised SVG rejection, 5 MB file cap (`413`), tenant storage quota (`403`), viewer restriction (`403`), and cross-tenant `404` isolation.
+- **Decisions made and why**:
+  - **SVG uploads blocked**: Per Section 18 ("block SVG scripts or sanitise SVG"), SVG uploads are blocked at magic-byte inspection so executable SVG payloads cannot be stored or served.
+  - **Client filename discarded**: Every upload generates a UUID-based `publicId` (`cms/<tenantId>/<siteId>/<uuid>.<ext>`) to eliminate path-traversal and filename-injection risks.
+- **Environment variables added or changed**:
+  - Uses existing `CLOUDINARY_URL` in `backend/.env.example`.
+- **How to run and test it**:
+  - Run all checks: `npm run lint && npm run test && npm run build && npm run audit`
+- **Tests**:
+  - Backend: 10 test files, **41/41** tests passing.
+  - Frontend: 1 test file, **2/2** tests passing.
+  - Lint: 0 errors, 0 warnings.
+  - Build: backend `tsc` + Angular browser & SSR builds succeed.
+  - Audit: 0 high/critical vulnerabilities.
+- **Security findings**:
+  - Verified disguised SVG payloads with `image/png` MIME headers are blocked by magic-byte detection, files > 5 MB return `413`, tenant storage quotas return `403`, and cross-tenant media access returns `404`.
+- **Known problems and open questions**:
+  - Live Cloudinary upload requires a real `CLOUDINARY_URL` configured on Render and local `.env` when testing real uploads.
+- **Next task and what it needs from this one**:
+  - **Task 8b Backend (Forms & Site Templates)** followed by **Tasks 7–9 (Frontend Angular SSR admin + public renderer)**: Needs `media`, `sites`, `pages`, `menus`, and `public` endpoints ready for the Angular UI.

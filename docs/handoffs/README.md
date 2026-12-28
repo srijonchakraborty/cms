@@ -15,8 +15,8 @@ Before starting a new task, read the latest completed task handoff file and [Web
 | Task 4b: Revisions & audit | Done | [task-04b-revisions-and-audit.md](./task-04b-revisions-and-audit.md) | Page revisions (last 20), trash/restore, 30-day purge, audit logs API, tenant JSON export |
 | Task 5: Publish and public API | Done | [task-05-publish-and-public-api.md](./task-05-publish-and-public-api.md) | `POST /pages/:id/publish`, public published-only API, `Cache-Control` headers |
 | Task 5b: Scheduled publishing | Done | [task-05b-scheduled-publishing.md](./task-05b-scheduled-publishing.md) | Scheduled publishing, signed preview tokens, `sitemap.xml`, `robots.txt` |
-| Task 6: Media upload | Pending | `task-06-media-upload.md` | Cloudinary/R2 upload, content validation, size limits |
-| Task 6b: Media improvements | Pending | `task-06b-media-improvements.md` | Folders, alt text, image resizing |
+| Task 6: Media upload | Done | [task-06-media-upload.md](./task-06-media-upload.md) | Magic-byte validation, Cloudinary adapter, 5 MB limit, tenant storage quota |
+| Task 6b: Media improvements | Done | [task-06-media-upload.md](./task-06-media-upload.md) | Folders, alt text updates, responsive resize URLs (combined with Task 6) |
 | Task 7: Angular shell | Pending | `task-07-angular-shell.md` | Routing, login, auth guards, HTTP/CSRF interceptor |
 | Task 8: Admin screens | Pending | `task-08-admin-screens.md` | Site/page screens, block editor, block registry |
 | Task 8b: Forms & templates | Pending | `task-08b-forms-and-templates.md` | Contact form submissions, site templates, site settings |

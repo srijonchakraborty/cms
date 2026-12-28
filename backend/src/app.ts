@@ -22,6 +22,13 @@ import {
 } from './modules/governance/governance.repository.js';
 import { createGovernanceRoutes } from './modules/governance/governance.routes.js';
 import { GovernanceService } from './modules/governance/governance.service.js';
+import {
+  DrizzleMediaRepository,
+  type MediaRepository,
+} from './modules/media/media.repository.js';
+import { createMediaRouter, createSiteMediaRouter } from './modules/media/media.routes.js';
+import { MediaService } from './modules/media/media.service.js';
+import { CloudinaryMediaStorage, type MediaStorageProvider } from './modules/media/media.storage.js';
 import { DrizzleMenusRepository, type MenusRepository } from './modules/menus/menus.repository.js';
 import { createSiteMenusRouter } from './modules/menus/menus.routes.js';
 import { MenusService } from './modules/menus/menus.service.js';
@@ -56,6 +63,8 @@ export interface AppDependencies {
   menusRepository?: MenusRepository;
   governanceRepository?: GovernanceRepository;
   publicRepository?: PublicRepository;
+  mediaRepository?: MediaRepository;
+  mediaStorage?: MediaStorageProvider;
 }
 
 export function createApp(env: Env, deps?: AppDependencies): Express {
@@ -160,13 +169,19 @@ export function createApp(env: Env, deps?: AppDependencies): Express {
   const menusRepository = deps?.menusRepository ?? new DrizzleMenusRepository(getDb());
   const menusService = new MenusService(menusRepository);
 
+  const mediaRepository = deps?.mediaRepository ?? new DrizzleMediaRepository(getDb());
+  const mediaStorage = deps?.mediaStorage ?? new CloudinaryMediaStorage(env.CLOUDINARY_URL);
+  const mediaService = new MediaService(mediaRepository, mediaStorage);
+
   app.use('/api/v1/sites/:siteId/pages', createSitePagesRouter(pagesService, env));
   app.use('/api/v1/sites/:siteId/menus', createSiteMenusRouter(menusService, env));
+  app.use('/api/v1/sites/:siteId/media', createSiteMediaRouter(mediaService, env));
   app.post('/api/v1/sites/:id/restore', ...governanceRoutes.restoreSiteHandler);
   app.use('/api/v1/sites', createSitesRouter(sitesService, env));
   app.use('/api/v1/pages/:id/revisions', governanceRoutes.pageRevisionsRouter);
   app.post('/api/v1/pages/:id/restore', ...governanceRoutes.restorePageHandler);
   app.use('/api/v1/pages', createPagesRouter(pagesService, env));
+  app.use('/api/v1/media', createMediaRouter(mediaService, env));
   app.use('/api/v1/trash', governanceRoutes.trashRouter);
   app.use('/api/v1/audit-logs', governanceRoutes.auditRouter);
 
