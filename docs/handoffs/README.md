@@ -11,7 +11,7 @@ Before starting a new task, read the latest completed task handoff file and [Web
 | Task 2: Database | Partly done (schema, migrations, RLS, retry, seed & unit tests pass; live Neon migrate/seed pending DB URL) | [task-02-database.md](./task-02-database.md) | 14-table Drizzle schema, SQL + RLS migrations, `withTenantFilter`/`withTenantTransaction`, cold-start retry, guarded dev seed |
 | Task 3: Auth | Done | [task-03-auth.md](./task-03-auth.md) | Invite-only auth, login lockout, JWT cookies, rotating hashed refresh tokens, CSRF, RBAC, Staff Engineer skill |
 | Task 3b: Accounts | Done | [task-03b-accounts.md](./task-03b-accounts.md) | Tenant provisioning, user invites & management, password change/reset, TOTP 2FA, plan skills |
-| Task 4: Sites and pages API | Pending | `task-04-sites-and-pages-api.md` | CRUD with tenant scoping, strict Zod block schemas |
+| Task 4: Sites and pages API | Done | [task-04-sites-pages-api.md](./task-04-sites-pages-api.md) | Sites, pages & menus CRUD, strict Zod block schemas, `sanitize-html`, tenant quotas |
 | Task 4b: Revisions & audit | Pending | `task-04b-revisions-and-audit.md` | Page revisions, soft delete, audit log, tenant limits |
 | Task 5: Publish and public API | Pending | `task-05-publish-and-public-api.md` | Publish flow, public routes, caching |
 | Task 5b: Scheduled publishing | Pending | `task-05b-scheduled-publishing.md` | Scheduled publish, preview links, sitemap & robots |

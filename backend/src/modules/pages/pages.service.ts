@@ -1,0 +1,100 @@
+import { AppError } from '../../middleware/error-handler.js';
+import type { PageRecord, PagesRepository } from './pages.repository.js';
+import type { CreatePageInput, ListPagesQuery, UpdatePageInput } from './pages.schema.js';
+
+export class PagesService {
+  constructor(private readonly repo: PagesRepository) {}
+
+  async listSitePages(
+    tenantId: string,
+    siteId: string,
+    query: ListPagesQuery,
+  ): Promise<{ items: PageRecord[]; total: number; page: number; limit: number }> {
+    const exists = await this.repo.siteExistsForTenant(tenantId, siteId);
+    if (!exists) {
+      throw new AppError(404, 'SITE_NOT_FOUND', 'Site not found');
+    }
+
+    const offset = (query.page - 1) * query.limit;
+    const { items, total } = await this.repo.listBySite(tenantId, siteId, query.limit, offset);
+    return { items, total, page: query.page, limit: query.limit };
+  }
+
+  async getPage(tenantId: string, pageId: string): Promise<PageRecord> {
+    const page = await this.repo.findById(tenantId, pageId);
+    if (!page) {
+      throw new AppError(404, 'PAGE_NOT_FOUND', 'Page not found');
+    }
+    return page;
+  }
+
+  async createPage(
+    tenantId: string,
+    siteId: string,
+    actorUserId: string,
+    input: CreatePageInput,
+  ): Promise<PageRecord> {
+    const exists = await this.repo.siteExistsForTenant(tenantId, siteId);
+    if (!exists) {
+      throw new AppError(404, 'SITE_NOT_FOUND', 'Site not found');
+    }
+
+    const existingSlug = await this.repo.findBySiteAndSlug(tenantId, siteId, input.slug);
+    if (existingSlug) {
+      throw new AppError(409, 'PAGE_SLUG_TAKEN', 'Page slug already exists on this site');
+    }
+
+    try {
+      return await this.repo.create({
+        tenantId,
+        siteId,
+        actorUserId,
+        slug: input.slug,
+        title: input.title,
+        seoTitle: input.seoTitle ?? null,
+        seoDescription: input.seoDescription ?? null,
+        seoImageUrl: input.seoImageUrl ?? null,
+        canonicalUrl: input.canonicalUrl ?? null,
+        sortOrder: input.sortOrder ?? 0,
+        blocks: input.blocks ?? [],
+      });
+    } catch (err) {
+      if (err instanceof Error && err.message === 'TENANT_PAGE_LIMIT_REACHED') {
+        throw new AppError(403, 'TENANT_LIMIT_REACHED', 'Tenant page limit reached for this site');
+      }
+      throw err;
+    }
+  }
+
+  async updatePage(
+    tenantId: string,
+    pageId: string,
+    actorUserId: string,
+    input: UpdatePageInput,
+  ): Promise<PageRecord> {
+    const existing = await this.repo.findById(tenantId, pageId);
+    if (!existing) {
+      throw new AppError(404, 'PAGE_NOT_FOUND', 'Page not found');
+    }
+
+    if (input.slug && input.slug !== existing.slug) {
+      const slugConflict = await this.repo.findBySiteAndSlug(tenantId, existing.siteId, input.slug);
+      if (slugConflict && slugConflict.id !== pageId) {
+        throw new AppError(409, 'PAGE_SLUG_TAKEN', 'Page slug already exists on this site');
+      }
+    }
+
+    const updated = await this.repo.update(tenantId, pageId, actorUserId, input);
+    if (!updated) {
+      throw new AppError(404, 'PAGE_NOT_FOUND', 'Page not found');
+    }
+    return updated;
+  }
+
+  async deletePage(tenantId: string, pageId: string, actorUserId: string): Promise<void> {
+    const deleted = await this.repo.softDelete(tenantId, pageId, actorUserId);
+    if (!deleted) {
+      throw new AppError(404, 'PAGE_NOT_FOUND', 'Page not found');
+    }
+  }
+}

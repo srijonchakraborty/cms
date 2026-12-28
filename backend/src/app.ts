@@ -16,6 +16,15 @@ import { AccountsService } from './modules/accounts/accounts.service.js';
 import { DrizzleAuthRepository, type AuthRepository } from './modules/auth/auth.repository.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
 import { AuthService } from './modules/auth/auth.service.js';
+import { DrizzleMenusRepository, type MenusRepository } from './modules/menus/menus.repository.js';
+import { createSiteMenusRouter } from './modules/menus/menus.routes.js';
+import { MenusService } from './modules/menus/menus.service.js';
+import { DrizzlePagesRepository, type PagesRepository } from './modules/pages/pages.repository.js';
+import { createPagesRouter, createSitePagesRouter } from './modules/pages/pages.routes.js';
+import { PagesService } from './modules/pages/pages.service.js';
+import { DrizzleSitesRepository, type SitesRepository } from './modules/sites/sites.repository.js';
+import { createSitesRouter } from './modules/sites/sites.routes.js';
+import { SitesService } from './modules/sites/sites.service.js';
 import {
   DrizzleTenantsRepository,
   type TenantsRepository,
@@ -30,6 +39,9 @@ export interface AppDependencies {
   authRepository?: AuthRepository;
   tenantsRepository?: TenantsRepository;
   accountsRepository?: AccountsRepository;
+  sitesRepository?: SitesRepository;
+  pagesRepository?: PagesRepository;
+  menusRepository?: MenusRepository;
 }
 
 export function createApp(env: Env, deps?: AppDependencies): Express {
@@ -118,6 +130,21 @@ export function createApp(env: Env, deps?: AppDependencies): Express {
   const accountsRepository = deps?.accountsRepository ?? new DrizzleAccountsRepository(getDb());
   const accountsService = new AccountsService(accountsRepository, emailSender);
   app.use('/api/v1/users', createAccountsRouter(accountsService, env));
+
+  // Sites, Pages & Menus modules
+  const sitesRepository = deps?.sitesRepository ?? new DrizzleSitesRepository(getDb());
+  const sitesService = new SitesService(sitesRepository);
+
+  const pagesRepository = deps?.pagesRepository ?? new DrizzlePagesRepository(getDb());
+  const pagesService = new PagesService(pagesRepository);
+
+  const menusRepository = deps?.menusRepository ?? new DrizzleMenusRepository(getDb());
+  const menusService = new MenusService(menusRepository);
+
+  app.use('/api/v1/sites/:siteId/pages', createSitePagesRouter(pagesService, env));
+  app.use('/api/v1/sites/:siteId/menus', createSiteMenusRouter(menusService, env));
+  app.use('/api/v1/sites', createSitesRouter(sitesService, env));
+  app.use('/api/v1/pages', createPagesRouter(pagesService, env));
 
   // 404 handler
   app.use((_req, _res, next) => {

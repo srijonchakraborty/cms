@@ -1,0 +1,29 @@
+# Task 4: Sites and pages API, 2026-12-28
+
+- **Status**: done
+- **What was built**:
+  - `backend/src/utils/sanitize.ts` — Allowlist HTML sanitizer (`sanitizeRichText` using `sanitize-html`), safe URL/href validators (`isSafeHref`, `isSafeHttpUrl`, `safeHrefSchema`, `safeHttpUrlSchema`), and 6-digit hex validator (`safeHexColorSchema`).
+  - `backend/src/modules/pages/blocks.schema.ts` — Strict discriminated union Zod schemas for all 7 allowed block types (`hero`, `text`, `image`, `gallery`, `button`, `contact_form`, `footer`), rejecting unknown block types, custom script blocks, unknown props (`.strict()`), duplicate block IDs, and pages exceeding 100 blocks.
+  - `backend/src/modules/sites/` — `sites.schema.ts`, `sites.repository.ts`, `sites.service.ts`, `sites.controller.ts`, `sites.routes.ts` (`GET/POST /api/v1/sites`, `GET/PATCH/DELETE /api/v1/sites/:id`), enforcing tenant `maxSites` quota and soft-deleting via `deletedAt`.
+  - `backend/src/modules/pages/` — `pages.schema.ts`, `pages.repository.ts`, `pages.service.ts`, `pages.controller.ts`, `pages.routes.ts` (`GET/POST /api/v1/sites/:siteId/pages`, `GET/PATCH/DELETE /api/v1/pages/:id`), enforcing tenant `maxPagesPerSite`, keeping `publishedBlocks` untouched on draft edits.
+  - `backend/src/modules/menus/` — `menus.schema.ts`, `menus.repository.ts`, `menus.service.ts`, `menus.controller.ts`, `menus.routes.ts` (`GET/PUT /api/v1/sites/:siteId/menus`), validating up to 3 menu levels and safe URLs.
+  - `backend/tests/sites-pages.test.ts` — Integration & security tests covering tenant isolation (`404` on cross-tenant access), role limits, mass assignment rejection, site quota enforcement, XSS sanitization in rich text, `javascript:` URL rejection, unknown block rejection, and menu upserts.
+- **Decisions made and why**:
+  - **Allowlist sanitization with `sanitize-html`**: Strips `<script>`, `<iframe>`, event attributes (`onclick`, `onerror`), and unsafe URI schemes while permitting structured formatting tags and enforcing `rel="noopener noreferrer"` on external `_blank` links.
+  - **Soft delete by default**: `DELETE /sites/:id` and `DELETE /pages/:id` set `deletedAt` and unpublish immediately so Task 4b can provide trash/restore without risking accidental data loss.
+- **Environment variables added or changed**:
+  - None.
+- **How to run and test it**:
+  - Run all checks: `npm run lint && npm run test && npm run build && npm run audit`
+- **Tests**:
+  - Backend: 6 test files, **34/34** tests passing (`sites-pages.test.ts` + all previous suites).
+  - Frontend: 1 test file, **2/2** tests passing.
+  - Lint: 0 errors, 0 warnings.
+  - Build: backend `tsc` + Angular browser & SSR builds pass.
+  - Audit: 0 high/critical vulnerabilities.
+- **Security findings**:
+  - Verified unknown block types (`custom_script`), `javascript:` hrefs, `<script>`/inline `onclick` handlers in `text.body`, mass assignment of `tenantId`, and cross-tenant `GET`/`PATCH`/`DELETE` requests all fail or sanitize cleanly.
+- **Known problems and open questions**:
+  - None.
+- **Next task and what it needs from this one**:
+  - **Task 4b (Revisions, soft delete, audit log, tenant limits & export)**: Needs `PagesRepository` / `SitesRepository` to record `page_revisions` (keeping last 20), list/restore/purge soft-deleted sites & pages, expose paginated `audit_logs`, and export tenant site content as JSON.
