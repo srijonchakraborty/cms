@@ -5,6 +5,7 @@ Multi-tenant Website Builder CMS built with **Angular 22 (SSR)**, **Node.js + Ex
 ## Documentation
 
 - **Project Use Guide**: [docs/USER_GUIDE.md](./docs/USER_GUIDE.md)
+- **Deployment & Credential Setup Guide**: [docs/DEPLOYMENT_AND_CREDENTIAL_SETUP_GUIDE.md](./docs/DEPLOYMENT_AND_CREDENTIAL_SETUP_GUIDE.md)
 - **Task Handoffs Index**: [docs/handoffs/README.md](./docs/handoffs/README.md)
 - **Project Plan**: [Website Builder CMS Project Plan.md](./Website%20Builder%20CMS%20Project%20Plan.md)
 

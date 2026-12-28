@@ -155,3 +155,9 @@ Once `backend/.env` has valid `DATABASE_URL` and `DATABASE_URL_DIRECT` values:
 - Work one task at a time on a branch named `task-N-short-name`.
 - Check [docs/handoffs/README.md](./handoffs/README.md) and the latest task file in `docs/handoffs/` before starting any task.
 - A task is complete only when `npm run lint`, `npm run test`, `npm run build`, and `npm run audit` pass and a new taskwise handoff note is added to `docs/handoffs/`.
+
+---
+
+## 9. Deployment & Credential Setup
+
+Follow [docs/DEPLOYMENT_AND_CREDENTIAL_SETUP_GUIDE.md](./DEPLOYMENT_AND_CREDENTIAL_SETUP_GUIDE.md) step by step when provisioning Neon, Render, Vercel, Cloudinary, and GitHub Secrets.

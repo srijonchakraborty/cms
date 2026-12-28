@@ -12,6 +12,7 @@
     - Calls `RENDER_DEPLOY_HOOK_URL` silently
     - Deploys Angular SSR frontend via Vercel CLI (`VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`)
     - Runs retry smoke check against `BACKEND_HEALTH_URL`
+  - `docs/DEPLOYMENT_AND_CREDENTIAL_SETUP_GUIDE.md` — Step-by-step owner setup & credential safety guide for Neon, Cloudinary, Render, Vercel, and GitHub Secrets.
 - **Decisions made and why**:
   - **`workflow_dispatch` + `environment: production`**: Follows Section 15 fallback for free/private GitHub repositories so production releases never run without explicit owner initiation/approval.
 - **Environment variables & secrets needed (set on platforms only, never in chat or Git)**:
