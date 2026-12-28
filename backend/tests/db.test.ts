@@ -1,0 +1,210 @@
+import fs from 'node:fs';
+import { eq } from 'drizzle-orm';
+import { PgDialect } from 'drizzle-orm/pg-core';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  getMigrationConnectionString,
+  isTransientDbError,
+  withDbRetry,
+  type Database,
+} from '../src/db/client.js';
+import {
+  auditLogs,
+  domains,
+  formSubmissions,
+  media,
+  menus,
+  pageRevisions,
+  pages,
+  sites,
+  userInvites,
+  users,
+} from '../src/db/schema.js';
+import { assertSeedAllowed, DEMO_OWNER_EMAIL, DEMO_OWNER_PASSWORD, seedDatabase } from '../src/db/seed.js';
+import { parseTenantId, withTenantFilter, withTenantTransaction } from '../src/db/tenant-scope.js';
+
+const TENANT_A = '11111111-1111-4111-8111-111111111111';
+const SITE_1 = '22222222-2222-4222-8222-222222222222';
+const pgDialect = new PgDialect();
+
+describe('Database schema & migrations', () => {
+  it('includes tenantId column on every tenant-owned table', () => {
+    const tenantTables = [
+      users,
+      userInvites,
+      sites,
+      pages,
+      pageRevisions,
+      media,
+      menus,
+      formSubmissions,
+      domains,
+      auditLogs,
+    ];
+    for (const table of tenantTables) {
+      expect(table.tenantId).toBeDefined();
+    }
+  });
+
+  it('has initial schema and RLS migrations covering all tenant tables', () => {
+    const files = fs.readdirSync('./src/db/migrations').filter((f) => f.endsWith('.sql'));
+    expect(files.length).toBeGreaterThanOrEqual(2);
+
+    const rlsSql = fs.readFileSync('./src/db/migrations/0001_enable_tenant_rls.sql', 'utf8');
+    for (const tableName of [
+      'users',
+      'user_invites',
+      'sites',
+      'pages',
+      'page_revisions',
+      'media',
+      'menus',
+      'form_submissions',
+      'domains',
+      'audit_logs',
+    ]) {
+      expect(rlsSql).toContain(`ALTER TABLE "${tableName}" ENABLE ROW LEVEL SECURITY`);
+      expect(rlsSql).toContain(`ALTER TABLE "${tableName}" FORCE ROW LEVEL SECURITY`);
+    }
+  });
+});
+
+describe('Tenant-scoping helpers', () => {
+  it('validates UUID tenant IDs and rejects malformed or SQL-injection inputs', () => {
+    expect(parseTenantId(TENANT_A)).toBe(TENANT_A);
+    expect(() => parseTenantId('not-a-uuid')).toThrow(/Invalid tenant identifier/);
+    expect(() => parseTenantId("' OR 1=1 --")).toThrow(/Invalid tenant identifier/);
+  });
+
+  it('injects parameterized tenant_id filter via withTenantFilter', () => {
+    const condition = withTenantFilter(pages, TENANT_A, eq(pages.id, SITE_1));
+    const built = pgDialect.sqlToQuery(condition);
+    expect(built.sql).toContain('"pages"."tenant_id" = $1');
+    expect(built.sql).toContain('"pages"."id" = $2');
+    expect(built.params).toEqual([TENANT_A, SITE_1]);
+  });
+
+  it('sets transaction-local app.current_tenant_id in withTenantTransaction', async () => {
+    const execute = vi.fn().mockResolvedValue(undefined);
+    const mockDb = {
+      transaction: vi.fn(async (cb: (tx: { execute: typeof execute }) => Promise<unknown>) => {
+        return cb({ execute });
+      }),
+    } as unknown as Database;
+
+    const result = await withTenantTransaction(mockDb, TENANT_A, async () => 'ok');
+    expect(result).toBe('ok');
+    expect(execute).toHaveBeenCalledTimes(1);
+    const sqlArg = execute.mock.calls[0]?.[0];
+    const query = pgDialect.sqlToQuery(sqlArg);
+    expect(query.sql).toContain("set_config('app.current_tenant_id'");
+    expect(query.params).toEqual([TENANT_A]);
+  });
+
+  it('rejects invalid tenantId before starting transaction', async () => {
+    const transaction = vi.fn();
+    const mockDb = { transaction } as unknown as Database;
+
+    await expect(withTenantTransaction(mockDb, 'bad-id', async () => 'ok')).rejects.toThrow(
+      /Invalid tenant identifier/,
+    );
+    expect(transaction).not.toHaveBeenCalled();
+  });
+});
+
+describe('DB connection helpers & Neon cold-start retry', () => {
+  it('prefers DATABASE_URL_DIRECT for migrations when available', () => {
+    expect(
+      getMigrationConnectionString({
+        DATABASE_URL: 'postgres://pooled',
+        DATABASE_URL_DIRECT: 'postgres://direct',
+      }),
+    ).toBe('postgres://direct');
+
+    expect(
+      getMigrationConnectionString({
+        DATABASE_URL: 'postgres://pooled',
+      }),
+    ).toBe('postgres://pooled');
+  });
+
+  it('retries once on transient connection errors and succeeds', async () => {
+    const op = vi
+      .fn<() => Promise<string>>()
+      .mockRejectedValueOnce(Object.assign(new Error('cannot connect now'), { code: '57P03' }))
+      .mockResolvedValueOnce('connected');
+
+    const res = await withDbRetry(op, 1, 0);
+    expect(res).toBe('connected');
+    expect(op).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not retry non-transient database errors', async () => {
+    const op = vi
+      .fn<() => Promise<string>>()
+      .mockRejectedValueOnce(Object.assign(new Error('duplicate key'), { code: '23505' }));
+
+    await expect(withDbRetry(op, 1, 0)).rejects.toThrow(/duplicate key/);
+    expect(op).toHaveBeenCalledTimes(1);
+    expect(isTransientDbError({ code: '23505' })).toBe(false);
+    expect(isTransientDbError({ message: 'Connection terminated unexpectedly' })).toBe(true);
+  });
+});
+
+describe('Database seed guard & idempotent seeding', () => {
+  it('refuses to run seed when NODE_ENV is production', () => {
+    expect(() => assertSeedAllowed('production')).toThrow(/NODE_ENV is production/);
+    expect(() => assertSeedAllowed('development')).not.toThrow();
+    expect(() => assertSeedAllowed('test')).not.toThrow();
+  });
+
+  it('rejects seedDatabase in production before touching the database', async () => {
+    const mockDb = {} as Database;
+    await expect(seedDatabase(mockDb, 'production')).rejects.toThrow(/NODE_ENV is production/);
+  });
+
+  it('hashes demo owner password with argon2id during seed', async () => {
+    const insertedValues: Array<Record<string, unknown>> = [];
+    const ids = {
+      tenants: '11111111-1111-4111-8111-111111111111',
+      users: '22222222-2222-4222-8222-222222222222',
+      sites: '33333333-3333-4333-8333-333333333333',
+      pages: '44444444-4444-4444-8444-444444444444',
+    };
+    let insertCount = 0;
+    const idOrder = [ids.tenants, ids.users, ids.sites, ids.pages];
+
+    const mockDb = {
+      select: () => ({
+        from: () => ({
+          where: () => ({
+            limit: async () => [],
+          }),
+        }),
+      }),
+      insert: () => ({
+        values: (vals: Record<string, unknown>) => {
+          insertedValues.push(vals);
+          const id = idOrder[insertCount++] ?? '55555555-5555-4555-8555-555555555555';
+          return {
+            returning: async () => [{ id, ...vals }],
+            onConflictDoNothing: async () => [],
+          };
+        },
+      }),
+    } as unknown as Database;
+
+    const seeded = await seedDatabase(mockDb, 'development');
+    expect(seeded).toEqual({
+      tenantId: ids.tenants,
+      ownerId: ids.users,
+      siteId: ids.sites,
+      pageId: ids.pages,
+    });
+
+    const userRecord = insertedValues.find((v) => v['email'] === DEMO_OWNER_EMAIL);
+    expect(userRecord).toBeDefined();
+    expect(String(userRecord?.['passwordHash'])).toMatch(/^\$argon2id\$/);
+    expect(userRecord?.['passwordHash']).not.toBe(DEMO_OWNER_PASSWORD);
+  });
+});

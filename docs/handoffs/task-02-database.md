@@ -1,0 +1,43 @@
+# Task 2: Database, 2026-12-28
+
+- **Status**: partly done (schema, migrations, tenant-scoping + RLS policy migration, cold-start retry, guarded dev seed script, lint, tests, build, and audit are complete and passing; running `db:migrate` and `db:seed` against a live Neon `dev` branch awaits the owner's `DATABASE_URL` / `DATABASE_URL_DIRECT` in local `backend/.env`)
+- **What was built**:
+  - `backend/src/db/types.ts` — Strongly typed JSONB interfaces (`PageBlock`, `SiteTheme`, `SiteSettings`, `MenuItem`, `TemplatePageDefinition`, `UserRole`, `PageStatus`).
+  - `backend/src/db/schema.ts` — Complete Drizzle PostgreSQL schema (14 tables + 2 enums):
+    - Core tables (Section 5): `tenants`, `users`, `sites`, `pages`, `media`, `menus`, `refresh_tokens` (required per Section 17).
+    - Extended CMS tables (Section 17): `password_resets`, `user_invites`, `page_revisions`, `form_submissions`, `domains`, `audit_logs`, `site_templates`.
+    - Extra columns (Section 17): `tenants.storage_used_bytes` and tenant resource quotas (`max_sites`, `max_pages_per_site`, `max_users`, `max_storage_bytes`); `users` lockout & TOTP fields (`failed_login_attempts`, `locked_until`, `totp_secret`, `totp_enabled`); `sites.settings` & `deleted_at`; `pages` SEO fields (`seo_image_url`, `canonical_url`), `publish_at`, `deleted_at`; `media.folder` & `alt_text`.
+    - Every tenant-owned table has a `tenant_id` foreign key and btree index; `users(email)`, `sites(slug)`, and `pages(site_id, slug)` have unique indexes.
+  - `backend/src/db/client.ts` — `pg` pool (`connectionTimeoutMillis: 10000`, `idleTimeoutMillis: 30000`, `statement_timeout: 15000`), `createDb`, `getMigrationConnectionString` (prefers `DATABASE_URL_DIRECT`), and `withDbRetry` (retries once on Neon scale-to-zero / transient connection errors).
+  - `backend/src/db/tenant-scope.ts` — `parseTenantId` (UUID check), `withTenantFilter` (always injects parameterized `tenant_id` filter), and `withTenantTransaction` (sets transaction-local `app.current_tenant_id` via parameterized `set_config`).
+  - `backend/drizzle.config.ts` & `backend/src/db/migrate.ts` — Drizzle Kit config and standalone migration runner.
+  - `backend/src/db/migrations/0000_bored_tattoo.sql` — Initial schema SQL migration.
+  - `backend/src/db/migrations/0001_enable_tenant_rls.sql` — Enables and forces PostgreSQL Row-Level Security (`ENABLE` + `FORCE ROW LEVEL SECURITY`) with `tenant_isolation_*` policies on all 10 tenant-owned tables.
+  - `backend/src/db/seed.ts` — Idempotent dev seed script (`assertSeedAllowed` refuses to run when `NODE_ENV === 'production'`); hashes demo owner password with `argon2id` and seeds demo tenant, owner user, published demo site, published home page, main navigation menu, and `Business Starter` template.
+  - `backend/package.json` — Added `db:generate`, `db:migrate`, `db:seed` scripts and `argon2`.
+  - `backend/tests/db.test.ts` — 12 unit tests covering schema tenant columns, RLS migration coverage, UUID validation, parameterized `withTenantFilter` SQL, `withTenantTransaction` `set_config`, `withDbRetry`, `DATABASE_URL_DIRECT` preference, production seed refusal, and `argon2id` password hashing.
+- **Decisions made and why**:
+  - **Two-layer tenant isolation**: Combined Drizzle application-level `withTenantFilter` with PostgreSQL `FORCE ROW LEVEL SECURITY` scoped to transaction-local `app.current_tenant_id`. When `app.current_tenant_id` is unset (login email lookup or public slug lookup), non-authenticated lookups still work; inside any `withTenantTransaction`, PostgreSQL blocks cross-tenant reads/writes even if a query forgets a filter.
+  - **Argon2id**: Selected `argon2` (`argon2id`) for password hashing as required by Sections 3, 10, and 18.
+- **Environment variables added or changed**:
+  - No new variable names; `backend/drizzle.config.ts` and `backend/src/db/migrate.ts` use `DATABASE_URL_DIRECT` (with fallback to `DATABASE_URL`).
+- **How to run and test it**:
+  - Generate migrations: `npm --prefix backend run db:generate`
+  - Apply migrations (requires real `DATABASE_URL_DIRECT` / `DATABASE_URL` in `backend/.env`): `npm --prefix backend run db:migrate`
+  - Seed dev database (non-production only): `npm --prefix backend run db:seed`
+  - Dev demo login created by seed: email `owner@demo.local`, password `DemoOwner!ChangeMe2026` (development only; never use in production).
+  - Run all checks: `npm run lint && npm run test && npm run build && npm run audit`
+- **Tests**:
+  - Backend: 3 test files, 19/19 tests passing (`env.test.ts`, `health.test.ts`, `db.test.ts`).
+  - Frontend: 1 test file, 2/2 tests passing (`app.spec.ts`).
+  - Lint: 0 errors, 0 warnings across `backend` and `frontend`.
+  - Build: `backend` `tsc` and `frontend` Angular browser + SSR builds succeed.
+  - Live Neon migration & seed execution was not run because `backend/.env` still holds placeholder Neon URLs pending owner Neon project creation.
+- **Security findings**:
+  - Checked `tests/db.test.ts` with `eslint-plugin-security`: flagged `security/detect-non-literal-fs-filename` warnings on `path.resolve`/`path.join` calls; replaced with literal paths (`./src/db/migrations/...`) so lint passes with 0 warnings.
+  - Verified all SQL in `tenant-scope.ts` uses Drizzle parameterized bindings (`eq`, `sql` template) with strict UUID validation before query execution.
+  - Verified `seed.ts` blocks `NODE_ENV=production` before opening any DB connection and hashes the demo password with `argon2id`.
+- **Known problems and open questions**:
+  - Live PostgreSQL/Neon integration test against a real Neon `dev` branch should be executed once the owner adds real dev `DATABASE_URL` and `DATABASE_URL_DIRECT` to `backend/.env`.
+- **Next task and what it needs from this one**:
+  - **Task 3 (Auth)**: Needs `users`, `tenants`, `refresh_tokens`, `audit_logs`, `argon2`, `withDbRetry`, and `withTenantFilter` / `withTenantTransaction` to implement invite-only auth, login (with account lockout & identical error messages), short-lived JWT access cookies + rotating hashed refresh tokens (`sameSite: 'none'`, `secure`), CSRF protection, logout revocation, and `GET /api/v1/auth/me`.
