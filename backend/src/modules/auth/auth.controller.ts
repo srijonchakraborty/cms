@@ -11,7 +11,15 @@ import {
   getCookie,
   REFRESH_COOKIE_NAME,
 } from '../../utils/tokens.js';
-import { acceptInviteSchema, loginSchema } from './auth.schema.js';
+import {
+  acceptInviteSchema,
+  changePasswordSchema,
+  disableTotpSchema,
+  enableTotpSchema,
+  forgotPasswordSchema,
+  loginSchema,
+  resetPasswordSchema,
+} from './auth.schema.js';
 import type { AuthService, AuthSessionResult } from './auth.service.js';
 
 export class AuthController {
@@ -80,6 +88,82 @@ export class AuthController {
       }
       const user = await this.authService.getMe(req.auth.userId, req.auth.tenantId);
       res.status(200).json({ data: { user } });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  changePassword = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      if (!req.auth) {
+        throw new AppError(401, 'UNAUTHORIZED', 'Authentication required');
+      }
+      const input = changePasswordSchema.parse(req.body);
+      await this.authService.changePassword(req.auth.userId, req.auth.tenantId, input);
+      this.clearSessionCookies(res);
+      res.status(200).json({ data: { success: true } });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  forgotPassword = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const input = forgotPasswordSchema.parse(req.body);
+      await this.authService.forgotPassword(input);
+      res.status(200).json({
+        data: {
+          message: 'If an account exists for that email, a password reset link has been sent.',
+        },
+      });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  resetPassword = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const input = resetPasswordSchema.parse(req.body);
+      await this.authService.resetPassword(input);
+      res.status(200).json({ data: { success: true } });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  setupTotp = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      if (!req.auth) {
+        throw new AppError(401, 'UNAUTHORIZED', 'Authentication required');
+      }
+      const result = await this.authService.setupTotp(req.auth.userId, req.auth.tenantId);
+      res.status(200).json({ data: result });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  enableTotp = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      if (!req.auth) {
+        throw new AppError(401, 'UNAUTHORIZED', 'Authentication required');
+      }
+      const input = enableTotpSchema.parse(req.body);
+      await this.authService.enableTotp(req.auth.userId, req.auth.tenantId, input);
+      res.status(200).json({ data: { totpEnabled: true } });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  disableTotp = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      if (!req.auth) {
+        throw new AppError(401, 'UNAUTHORIZED', 'Authentication required');
+      }
+      const input = disableTotpSchema.parse(req.body);
+      await this.authService.disableTotp(req.auth.userId, req.auth.tenantId, input);
+      res.status(200).json({ data: { totpEnabled: false } });
     } catch (err) {
       next(err);
     }

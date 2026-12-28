@@ -18,5 +18,13 @@ export function createAuthRouter(authService: AuthService, env: Env): Router {
   router.post('/logout', controller.logout);
   router.get('/me', requireAuth, controller.me);
 
+  router.post('/change-password', requireAuth, controller.changePassword);
+  router.post('/forgot-password', authLimiter, controller.forgotPassword);
+  router.post('/reset-password', authLimiter, controller.resetPassword);
+
+  router.post('/2fa/setup', requireAuth, controller.setupTotp);
+  router.post('/2fa/enable', requireAuth, controller.enableTotp);
+  router.post('/2fa/disable', requireAuth, controller.disableTotp);
+
   return router;
 }

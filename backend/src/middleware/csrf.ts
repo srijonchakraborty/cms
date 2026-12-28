@@ -6,8 +6,13 @@ import { AppError } from './error-handler.js';
 
 const STATE_CHANGING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
-// Routes that establish a new session before a CSRF cookie exists
-const PRE_SESSION_PATHS = new Set(['/api/v1/auth/login', '/api/v1/auth/accept-invite']);
+// Routes that establish or recover a session before a CSRF cookie exists
+const PRE_SESSION_PATHS = new Set([
+  '/api/v1/auth/login',
+  '/api/v1/auth/accept-invite',
+  '/api/v1/auth/forgot-password',
+  '/api/v1/auth/reset-password',
+]);
 
 function safeTimingEqual(a: string, b: string): boolean {
   const aBuf = Buffer.from(a, 'utf8');

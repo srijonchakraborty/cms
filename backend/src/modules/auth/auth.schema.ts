@@ -8,10 +8,16 @@ export const passwordPolicySchema = z
   .regex(/[a-z]/, 'Password must contain at least one lowercase letter')
   .regex(/[0-9]/, 'Password must contain at least one number');
 
+export const totpCodeSchema = z
+  .string()
+  .trim()
+  .regex(/^\d{6}$/, 'Two-factor code must be a 6-digit number');
+
 export const loginSchema = z
   .object({
     email: z.string().trim().email('Invalid email address').max(255).toLowerCase(),
     password: z.string().min(1, 'Password is required').max(128),
+    totpCode: totpCodeSchema.optional(),
   })
   .strict();
 
@@ -19,6 +25,39 @@ export const acceptInviteSchema = z
   .object({
     token: z.string().trim().min(16, 'Invalid invite token').max(256),
     password: passwordPolicySchema,
+  })
+  .strict();
+
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1, 'Current password is required').max(128),
+    newPassword: passwordPolicySchema,
+  })
+  .strict();
+
+export const forgotPasswordSchema = z
+  .object({
+    email: z.string().trim().email('Invalid email address').max(255).toLowerCase(),
+  })
+  .strict();
+
+export const resetPasswordSchema = z
+  .object({
+    token: z.string().trim().min(16, 'Invalid reset token').max(256),
+    newPassword: passwordPolicySchema,
+  })
+  .strict();
+
+export const enableTotpSchema = z
+  .object({
+    code: totpCodeSchema,
+  })
+  .strict();
+
+export const disableTotpSchema = z
+  .object({
+    password: z.string().min(1, 'Password is required').max(128),
+    code: totpCodeSchema,
   })
   .strict();
 
@@ -34,4 +73,9 @@ export const authUserSchema = z.object({
 
 export type LoginInput = z.infer<typeof loginSchema>;
 export type AcceptInviteInput = z.infer<typeof acceptInviteSchema>;
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
+export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
+export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
+export type EnableTotpInput = z.infer<typeof enableTotpSchema>;
+export type DisableTotpInput = z.infer<typeof disableTotpSchema>;
 export type AuthUserDto = z.infer<typeof authUserSchema>;

@@ -90,6 +90,28 @@ class InMemoryAuthRepository implements AuthRepository {
     }
   }
 
+  async updatePasswordHash(userId: string, tenantId: string, passwordHash: string): Promise<void> {
+    const user = this.users.get(userId);
+    if (user && user.tenantId === tenantId) {
+      user.passwordHash = passwordHash;
+      user.failedLoginAttempts = 0;
+      user.lockedUntil = null;
+    }
+  }
+
+  async setTotpSecret(
+    userId: string,
+    tenantId: string,
+    totpSecret: string | null,
+    enabled: boolean,
+  ): Promise<void> {
+    const user = this.users.get(userId);
+    if (user && user.tenantId === tenantId) {
+      user.totpSecret = totpSecret;
+      user.totpEnabled = enabled;
+    }
+  }
+
   async createRefreshToken(userId: string, tokenHash: string, expiresAt: Date): Promise<void> {
     this.refreshTokens.push({
       id: crypto.randomUUID(),
@@ -120,6 +142,12 @@ class InMemoryAuthRepository implements AuthRepository {
     }
   }
 
+  async createPasswordReset(): Promise<void> {}
+  async findPasswordResetByHash() {
+    return null;
+  }
+  async markPasswordResetUsed(): Promise<void> {}
+
   async findInviteByTokenHash(tokenHash: string): Promise<UserInviteRecord | null> {
     const found = this.invites.find((i) => i.tokenHash === tokenHash);
     return found ? { ...found } : null;
@@ -145,6 +173,7 @@ class InMemoryAuthRepository implements AuthRepository {
       passwordHash: params.passwordHash,
       role: params.role,
       isActive: true,
+      totpSecret: null,
       totpEnabled: false,
       failedLoginAttempts: 0,
       lockedUntil: null,
@@ -202,6 +231,7 @@ async function createSeededTestHarness() {
     passwordHash,
     role: 'owner',
     isActive: true,
+    totpSecret: null,
     totpEnabled: false,
     failedLoginAttempts: 0,
     lockedUntil: null,
@@ -214,6 +244,7 @@ async function createSeededTestHarness() {
     passwordHash,
     role: 'editor',
     isActive: true,
+    totpSecret: null,
     totpEnabled: false,
     failedLoginAttempts: 0,
     lockedUntil: null,

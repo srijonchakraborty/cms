@@ -1,0 +1,43 @@
+import type { NextFunction, Request, Response } from 'express';
+import { AppError } from '../../middleware/error-handler.js';
+import { createTenantSchema, listTenantsQuerySchema } from './tenants.schema.js';
+import type { TenantsService } from './tenants.service.js';
+
+export class TenantsController {
+  constructor(private readonly service: TenantsService) {}
+
+  getMine = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      if (!req.auth) {
+        throw new AppError(401, 'UNAUTHORIZED', 'Authentication required');
+      }
+      const tenant = await this.service.getMyTenant(req.auth.tenantId);
+      res.status(200).json({ data: { tenant } });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  list = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const query = listTenantsQuerySchema.parse(req.query);
+      const result = await this.service.listTenants(query);
+      res.status(200).json({ data: result });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  create = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      if (!req.auth) {
+        throw new AppError(401, 'UNAUTHORIZED', 'Authentication required');
+      }
+      const input = createTenantSchema.parse(req.body);
+      const created = await this.service.createTenant(req.auth.userId, input);
+      res.status(201).json({ data: created });
+    } catch (err) {
+      next(err);
+    }
+  };
+}

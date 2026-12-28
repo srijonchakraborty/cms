@@ -1,0 +1,42 @@
+# Task 3b: Accounts, 2026-12-28
+
+- **Status**: done
+- **What was built**:
+  - `backend/src/utils/totp.ts` — RFC 6238 TOTP generator/verifier using Node built-in `crypto` (`base32Encode`, `base32Decode`, `generateTotpSecret`, `buildOtpAuthUri`, `generateTotpCode`, `verifyTotpCode` with `crypto.timingSafeEqual`).
+  - `backend/src/utils/email.ts` — `EmailSender` adapter interface (`sendInvite`, `sendPasswordReset`) with `LogOnlyEmailSender` (never logs raw tokens or secrets).
+  - `backend/src/modules/tenants/` — `tenants.schema.ts`, `tenants.repository.ts`, `tenants.service.ts`, `tenants.controller.ts`, `tenants.routes.ts`:
+    - `GET /api/v1/tenants/me` (authenticated tenant members: returns own tenant + resource quotas).
+    - `GET /api/v1/tenants` (`platform_admin` only: paginated tenant list capped at `limit <= 100`).
+    - `POST /api/v1/tenants` (`platform_admin` only: creates tenant + sends initial owner invite token).
+  - `backend/src/modules/accounts/` — `accounts.schema.ts`, `accounts.repository.ts`, `accounts.service.ts`, `accounts.controller.ts`, `accounts.routes.ts`:
+    - `GET /api/v1/users` (`owner` / `platform_admin`: lists users scoped to `req.auth.tenantId`).
+    - `POST /api/v1/users/invites` (`owner` / `platform_admin`: invites `'owner' | 'editor' | 'viewer'`, enforces `maxUsers` limit, blocks inviting `platform_admin`).
+    - `PATCH /api/v1/users/:id/status` (`owner` / `platform_admin`: activates/deactivates user within tenant, revokes active refresh tokens on deactivation, blocks self-deactivation, returns `404` on cross-tenant IDs).
+    - `DELETE /api/v1/users/:id` (`owner` / `platform_admin`: removes user within tenant, blocks self-deletion, returns `404` on cross-tenant IDs).
+  - Extended `backend/src/modules/auth/` with:
+    - `POST /api/v1/auth/change-password` (verifies current password, updates hash, revokes all refresh tokens, clears session cookies).
+    - `POST /api/v1/auth/forgot-password` (identical response for known/unknown emails, stores SHA-256 hashed 30-min one-time token).
+    - `POST /api/v1/auth/reset-password` (consumes one-time token, resets lockout, revokes all refresh tokens).
+    - `POST /api/v1/auth/2fa/setup`, `POST /api/v1/auth/2fa/enable`, `POST /api/v1/auth/2fa/disable`, and `totpCode` verification during `POST /api/v1/auth/login`.
+  - Added plan skills in `.agents/skills/`: `backend/SKILL.md`, `frontend/SKILL.md`, and `database/SKILL.md` (alongside `staff-engineer/SKILL.md`).
+  - `backend/tests/accounts.test.ts` — Integration & security tests for tenants, invites, cross-tenant user isolation, password reset/change, and TOTP 2FA.
+- **Decisions made and why**:
+  - **2FA login error ordering**: Password is verified *before* checking `totpEnabled`, so wrong passwords always return `401 INVALID_CREDENTIALS` without revealing whether an account has 2FA enabled.
+  - **Zero external dependency TOTP**: Implemented RFC 6238 SHA-1 TOTP directly with Node's `node:crypto` to avoid supply-chain bloat.
+- **Environment variables added or changed**:
+  - None (email adapter defaults to `LogOnlyEmailSender` until an SMTP provider is configured).
+- **How to run and test it**:
+  - Run all checks: `npm run lint && npm run test && npm run build && npm run audit`
+- **Tests**:
+  - Backend: 5 test files, **32/32** tests passing (`env.test.ts`, `db.test.ts`, `health.test.ts`, `auth.test.ts`, `accounts.test.ts`).
+  - Frontend: 1 test file, **2/2** tests passing (`app.spec.ts`).
+  - Lint: 0 errors, 0 warnings across `backend` and `frontend`.
+  - Build: `backend` `tsc` and `frontend` Angular browser + SSR builds succeed.
+  - Audit: 0 high/critical vulnerabilities.
+- **Security findings**:
+  - **ReDoS warning (`security/detect-unsafe-regex`)**: `slugSchema` regex `/^[a-z0-9]+(?:-[a-z0-9]+)*$/` flagged by `eslint-plugin-security`. Replaced with linear `/^[a-z0-9-]+$/` plus explicit `.refine(...)` boundary checks; lint now passes with 0 warnings.
+  - Verified cross-tenant `PATCH /users/:id/status` and `DELETE /users/:id` return `404`, owners cannot invite `platform_admin`, password change/reset revokes all active refresh tokens, and forgot-password returns uniform responses.
+- **Known problems and open questions**:
+  - `LogOnlyEmailSender` logs delivery metadata only; real SMTP delivery can plug into `EmailSender` before production launch.
+- **Next task and what it needs from this one**:
+  - **Task 4 (Sites and pages API)**: Needs `createRequireAuth`, `requireRole`, `withTenantFilter` / `withTenantTransaction`, `slugSchema`, and `tenants` limits (`maxSites`, `maxPagesPerSite`) to implement CRUD for sites, pages, and menus plus strict Zod block schemas and rich-text sanitization.

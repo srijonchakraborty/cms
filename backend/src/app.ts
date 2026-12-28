@@ -7,13 +7,29 @@ import { createDb, type Database } from './db/client.js';
 import { createCsrfMiddleware } from './middleware/csrf.js';
 import { AppError, createErrorHandler } from './middleware/error-handler.js';
 import { createGlobalRateLimiter } from './middleware/rate-limit.js';
+import {
+  DrizzleAccountsRepository,
+  type AccountsRepository,
+} from './modules/accounts/accounts.repository.js';
+import { createAccountsRouter } from './modules/accounts/accounts.routes.js';
+import { AccountsService } from './modules/accounts/accounts.service.js';
 import { DrizzleAuthRepository, type AuthRepository } from './modules/auth/auth.repository.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
 import { AuthService } from './modules/auth/auth.service.js';
+import {
+  DrizzleTenantsRepository,
+  type TenantsRepository,
+} from './modules/tenants/tenants.repository.js';
+import { createTenantsRouter } from './modules/tenants/tenants.routes.js';
+import { TenantsService } from './modules/tenants/tenants.service.js';
+import { LogOnlyEmailSender, type EmailSender } from './utils/email.js';
 
 export interface AppDependencies {
   db?: Database;
+  emailSender?: EmailSender;
   authRepository?: AuthRepository;
+  tenantsRepository?: TenantsRepository;
+  accountsRepository?: AccountsRepository;
 }
 
 export function createApp(env: Env, deps?: AppDependencies): Express {
@@ -78,11 +94,30 @@ export function createApp(env: Env, deps?: AppDependencies): Express {
     });
   });
 
+  let sharedDb: Database | undefined = deps?.db;
+  const getDb = (): Database => {
+    if (!sharedDb) {
+      sharedDb = createDb(env.DATABASE_URL).db;
+    }
+    return sharedDb;
+  };
+
+  const emailSender = deps?.emailSender ?? new LogOnlyEmailSender();
+
   // Auth module
-  const authRepository =
-    deps?.authRepository ?? new DrizzleAuthRepository(deps?.db ?? createDb(env.DATABASE_URL).db);
-  const authService = new AuthService(authRepository, env);
+  const authRepository = deps?.authRepository ?? new DrizzleAuthRepository(getDb());
+  const authService = new AuthService(authRepository, env, emailSender);
   app.use('/api/v1/auth', createAuthRouter(authService, env));
+
+  // Tenants module
+  const tenantsRepository = deps?.tenantsRepository ?? new DrizzleTenantsRepository(getDb());
+  const tenantsService = new TenantsService(tenantsRepository, emailSender);
+  app.use('/api/v1/tenants', createTenantsRouter(tenantsService, env));
+
+  // Accounts (tenant user management & invites) module
+  const accountsRepository = deps?.accountsRepository ?? new DrizzleAccountsRepository(getDb());
+  const accountsService = new AccountsService(accountsRepository, emailSender);
+  app.use('/api/v1/users', createAccountsRouter(accountsService, env));
 
   // 404 handler
   app.use((_req, _res, next) => {
