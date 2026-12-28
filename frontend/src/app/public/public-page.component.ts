@@ -1,4 +1,4 @@
-import { NgComponentOutlet } from '@angular/common';
+import { DOCUMENT, NgComponentOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -181,6 +181,7 @@ export class PublicPageComponent implements OnInit {
   private readonly api = inject(CmsApiService);
   private readonly titleService = inject(Title);
   private readonly metaService = inject(Meta);
+  private readonly document = inject(DOCUMENT);
 
   readonly payload = signal<PublicPagePayload | null>(null);
   readonly loading = signal(true);
@@ -288,6 +289,17 @@ export class PublicPageComponent implements OnInit {
       this.metaService.updateTag({ name: 'robots', content: 'noindex, nofollow' });
     } else {
       this.metaService.removeTag("name='robots'");
+    }
+
+    const safeCanonical = safeImageUrl(data.page.canonicalUrl);
+    if (safeCanonical) {
+      let link = this.document.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
+      if (!link) {
+        link = this.document.createElement('link');
+        link.setAttribute('rel', 'canonical');
+        this.document.head.appendChild(link);
+      }
+      link.setAttribute('href', safeCanonical);
     }
   }
 }

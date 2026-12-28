@@ -1,0 +1,32 @@
+# Task 11: Deployment pipeline & credential setup, 2026-12-28
+
+- **Status**: partly done (GitHub Actions `ci.yml` and `deploy.yml` pipelines are written and verified locally; awaiting owner credentials for Neon, Render, Vercel, and GitHub Secrets before first live deploy)
+- **What was built**:
+  - `.github/workflows/ci.yml` — Runs on PRs and pushes to `main`:
+    - `gitleaks` secret scan (`permissions: contents: read`)
+    - `npm run lint`, `npm run test`, `npm run build`, `npm run audit`
+    - Ephemeral Neon PR branch creation, Drizzle migration check, and branch cleanup (non-fork PRs only)
+  - `.github/workflows/deploy.yml` — Manual `workflow_dispatch` production release gated by `environment: production`:
+    - Runs full lint/test/build/audit verification gate
+    - Applies Drizzle migrations to Neon production (`DATABASE_URL_DIRECT`)
+    - Calls `RENDER_DEPLOY_HOOK_URL` silently
+    - Deploys Angular SSR frontend via Vercel CLI (`VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`)
+    - Runs retry smoke check against `BACKEND_HEALTH_URL`
+- **Decisions made and why**:
+  - **`workflow_dispatch` + `environment: production`**: Follows Section 15 fallback for free/private GitHub repositories so production releases never run without explicit owner initiation/approval.
+- **Environment variables & secrets needed (set on platforms only, never in chat or Git)**:
+  - **Neon**: `DATABASE_URL` (pooled -> Render + local `.env`), `DATABASE_URL_DIRECT` (direct -> GitHub secret), `NEON_API_KEY` (GitHub secret), `NEON_PROJECT_ID` (GitHub secret).
+  - **Render**: `DATABASE_URL`, `JWT_SECRET` (48+ random chars), `JWT_EXPIRES_IN=15m`, `REFRESH_TOKEN_EXPIRES_IN=7d`, `FRONTEND_URL`, `NODE_ENV=production`, `CLOUDINARY_URL`, plus `RENDER_DEPLOY_HOOK_URL` -> GitHub secret.
+  - **Vercel**: `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` -> GitHub secrets; update `frontend/src/environments/environment.ts` `apiBaseUrl` to the live Render URL.
+  - **GitHub Repository Variables**: `FRONTEND_URL`, `BACKEND_HEALTH_URL`.
+- **How to run and test it**:
+  - Local checks: `npm run lint && npm run test && npm run build && npm run audit`
+  - Production deploy: Run **Deploy Production** workflow from GitHub Actions tab after all secrets and variables are configured.
+- **Tests**:
+  - All local checks pass (`backend` 44/44, `frontend` 22/22, lint 0 warnings, SSR build clean, 0 high/critical audit issues).
+- **Security findings**:
+  - Workflows enforce minimal `contents: read` permissions, avoid running PR secrets on forks, suppress curl output on deploy hooks, and run `gitleaks` + `npm audit`.
+- **Known problems and open questions**:
+  - **Waiting on owner**: Provide non-secret platform readiness confirmation (Neon/Render/Vercel setup + public Render/Vercel URLs so `environment.ts` can point to the real Render URL) — never paste secret keys or connection strings into chat.
+- **Next task and what it needs from this one**:
+  - Update `frontend/src/environments/environment.ts` with the live Render API URL once provisioned, push branches to GitHub, run the `Deploy Production` workflow, and perform live header + smoke verification.

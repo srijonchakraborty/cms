@@ -22,5 +22,5 @@ Before starting a new task, read the latest completed task handoff file and [Web
 | Task 8: Admin screens | Done | [task-08-admin-screens.md](./task-08-admin-screens.md) | Block registry, 7 block components, block editor (undo/autosave/revisions), media, menus |
 | Task 8b: Forms & templates | Done | [task-08-admin-screens.md](./task-08-admin-screens.md) | Form submissions view, template cloning UI, site theme & settings UI |
 | Task 9: Public renderer & SSR | Done | [task-09-public-renderer-ssr.md](./task-09-public-renderer-ssr.md) | `PublicPageComponent`, `RenderMode.Server` SSR routes, dynamic SEO tags, draft preview banner |
-| Task 10: Security review | Pending | `task-10-security-review.md` | Full vulnerability checklist & hardening |
-| Task 11: Deployment | Pending | `task-11-deployment.md` | GitHub Actions CI/CD, Neon, Render, Vercel live URLs |
+| Task 10: Security review | Done | [task-10-security-review.md](./task-10-security-review.md) | Section 18 audit, PG `23505` -> `409` handler, SSR security headers, canonical SEO tag |
+| Task 11: Deployment | Partly done (CI/CD workflows ready; awaiting owner Neon/Render/Vercel setup & secrets) | [task-11-deployment.md](./task-11-deployment.md) | `.github/workflows/ci.yml` & `deploy.yml`, credential safety guide |

@@ -2,6 +2,7 @@ import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
 import type { Env } from '../src/config/env.js';
+import { createErrorHandler } from '../src/middleware/error-handler.js';
 
 const testEnv: Env = {
   NODE_ENV: 'test',
@@ -49,5 +50,34 @@ describe('API app baseline', () => {
       .set('Origin', 'https://evil.example.com');
     expect(blocked.status).toBe(403);
     expect(blocked.body.error.code).toBe('CORS_NOT_ALLOWED');
+  });
+
+  it('maps PostgreSQL unique constraint violations (23505) to 409 CONFLICT without leaking details', () => {
+    const handler = createErrorHandler(true);
+    let statusCode = 0;
+    let body: unknown;
+    const mockRes = {
+      status(code: number) {
+        statusCode = code;
+        return this;
+      },
+      json(payload: unknown) {
+        body = payload;
+        return this;
+      },
+    };
+    handler(
+      Object.assign(new Error('duplicate key value violates unique constraint'), { code: '23505' }),
+      {} as never,
+      mockRes as never,
+      (() => {}) as never,
+    );
+    expect(statusCode).toBe(409);
+    expect(body).toEqual({
+      error: {
+        code: 'CONFLICT',
+        message: 'A resource with that unique identifier already exists',
+      },
+    });
   });
 });

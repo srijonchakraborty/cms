@@ -36,6 +36,21 @@ export function createErrorHandler(isProduction: boolean) {
       return;
     }
 
+    if (
+      err &&
+      typeof err === 'object' &&
+      'code' in err &&
+      (err as { code?: unknown }).code === '23505'
+    ) {
+      res.status(409).json({
+        error: {
+          code: 'CONFLICT',
+          message: 'A resource with that unique identifier already exists',
+        },
+      });
+      return;
+    }
+
     logger.error({ err }, 'Unhandled application error');
 
     res.status(500).json({
