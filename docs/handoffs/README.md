@@ -1,0 +1,25 @@
+# Handoff Notes Index
+
+All taskwise handoff notes are maintained in `docs/handoffs/` in order, one file per task.
+Before starting a new task, read the latest completed task handoff file and [Website Builder CMS Project Plan.md](../../Website%20Builder%20CMS%20Project%20Plan.md).
+
+## Task Handoffs
+
+| Task | Status | Handoff File | Summary |
+| --- | --- | --- | --- |
+| Task 1: Project setup | Partly done (local setup complete; Neon/GitHub pending owner) | [task-01-project-setup.md](./task-01-project-setup.md) | Monorepo layout, Express TS backend, Angular 22 SSR frontend, ESLint/Vitest/security audit, `.env.example` |
+| Task 2: Database | Pending | `task-02-database.md` | Schema, migrations, tenant scoping helper / RLS, seed data |
+| Task 3: Auth | Pending | `task-03-auth.md` | Invite-only auth, cookies, rotating refresh tokens, CSRF, roles |
+| Task 3b: Accounts | Pending | `task-03b-accounts.md` | Invites, password reset, user management, optional 2FA |
+| Task 4: Sites and pages API | Pending | `task-04-sites-and-pages-api.md` | CRUD with tenant scoping, strict Zod block schemas |
+| Task 4b: Revisions & audit | Pending | `task-04b-revisions-and-audit.md` | Page revisions, soft delete, audit log, tenant limits |
+| Task 5: Publish and public API | Pending | `task-05-publish-and-public-api.md` | Publish flow, public routes, caching |
+| Task 5b: Scheduled publishing | Pending | `task-05b-scheduled-publishing.md` | Scheduled publish, preview links, sitemap & robots |
+| Task 6: Media upload | Pending | `task-06-media-upload.md` | Cloudinary/R2 upload, content validation, size limits |
+| Task 6b: Media improvements | Pending | `task-06b-media-improvements.md` | Folders, alt text, image resizing |
+| Task 7: Angular shell | Pending | `task-07-angular-shell.md` | Routing, login, auth guards, HTTP/CSRF interceptor |
+| Task 8: Admin screens | Pending | `task-08-admin-screens.md` | Site/page screens, block editor, block registry |
+| Task 8b: Forms & templates | Pending | `task-08b-forms-and-templates.md` | Contact form submissions, site templates, site settings |
+| Task 9: Public renderer & SSR | Pending | `task-09-public-renderer-ssr.md` | SSR public site rendering, SEO meta, caching |
+| Task 10: Security review | Pending | `task-10-security-review.md` | Full vulnerability checklist & hardening |
+| Task 11: Deployment | Pending | `task-11-deployment.md` | GitHub Actions CI/CD, Neon, Render, Vercel live URLs |

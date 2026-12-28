@@ -286,7 +286,7 @@ These rules are not optional. An agent must stop and report if a task would brea
 
 ## 12. Handoff Notes
 
-After every task the agent writes a handoff note in a file named HANDOFF.md at the repository root, adding a new section at the top. The next agent reads this file first, then this plan.
+After every task the agent writes a taskwise handoff note in `docs/handoffs/` (for example, `docs/handoffs/task-01-project-setup.md`, `docs/handoffs/task-02-database.md`, `docs/handoffs/task-03b-accounts.md`) and updates the index table in `docs/handoffs/README.md`. The next agent reads `docs/handoffs/README.md` and the latest task handoff file first, then this plan.
 
 ### Handoff template
 
@@ -368,7 +368,7 @@ After every task the agent writes a handoff note in a file named HANDOFF.md at t
 
 ## 14. Instructions for the AI Agent
 
-- Read this whole plan and HANDOFF.md before starting.
+- Read this whole plan, `docs/handoffs/README.md`, and the latest task handoff file in `docs/handoffs/` before starting.
 - Do one task at a time, in order. Do not start a task until the one before it passes lint, tests and build.
 - Follow the skill rules for the area you are working in, and the security guardrails always.
 - If something in this plan is unclear or a guardrail would be broken, stop and ask the owner instead of guessing.

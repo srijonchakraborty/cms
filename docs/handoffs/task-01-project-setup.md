@@ -1,6 +1,4 @@
-# Handoff Notes
-
-## Task 1: Project setup, 2026-12-28
+# Task 1: Project setup, 2026-12-28
 
 - **Status**: partly done (all local repository setup, tooling, linting, tests, and builds are complete and passing; external GitHub repository and Neon project require owner action as the agent cannot create accounts or secrets)
 - **What was built**:
@@ -18,10 +16,12 @@
     - Planned directories: `src/app/{core,shared,admin,blocks,public}`.
     - Environment files: `src/environments/environment.ts` (production) and `src/environments/environment.development.ts` (development, wired via `angular.json` `fileReplacements`), holding only the public `apiBaseUrl`.
     - Tooling: ESLint flat config with `typescript-eslint` (`no-explicit-any: error`) and `eslint-plugin-security`.
+  - Handoff docs: `docs/handoffs/README.md` (index) and `docs/handoffs/task-01-project-setup.md`.
 - **Decisions made and why**:
   - **ORM**: Selected **Drizzle ORM** (`drizzle-orm` + `drizzle-kit` + `pg`) for strict TypeScript safety, native parameterized queries, clean JSONB support, and portability across Neon and any standard PostgreSQL server without vendor lock-in.
   - **Backend testing**: Selected **Vitest + Supertest** (matching Angular 22's built-in Vitest test runner for consistent tooling across the repo).
   - **Git branching**: Initialized `main` with `.gitignore` and the project plan first so `.env` was ignored before any code commit, then created branch `task-1-project-setup`.
+  - **Handoff structure**: Maintained taskwise under `docs/handoffs/task-XX-short-name.md` with `docs/handoffs/README.md` as the index.
 - **Environment variables added or changed**:
   - Defined in `backend/.env.example`: `NODE_ENV`, `PORT`, `DATABASE_URL` (Neon pooled), `DATABASE_URL_DIRECT` (Neon direct for migrations), `JWT_SECRET`, `JWT_EXPIRES_IN`, `REFRESH_TOKEN_EXPIRES_IN`, `COOKIE_DOMAIN`, `FRONTEND_URL`, `CLOUDINARY_URL`.
   - Frontend public config in `frontend/src/environments/environment.ts` and `environment.development.ts`: `production`, `apiBaseUrl`.
