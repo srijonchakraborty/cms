@@ -1,0 +1,33 @@
+# Task 7: Angular shell, 2026-12-28
+
+- **Status**: done
+- **What was built**:
+  - `frontend/src/styles.scss` & `frontend/src/index.html` — Studio design system with neutral stone/white surfaces, 1px hairline borders, tabular numerals, accessible `:focus-visible` states, and clean button/form/badge/alert primitives.
+  - `frontend/src/app/core/models/cms.models.ts` — Shared TypeScript interfaces matching all backend DTOs.
+  - `frontend/src/app/core/services/auth.service.ts` — Signals-based `AuthService` (`loadSession`, `login`, `acceptInvite`, `forgotPassword`, `resetPassword`, `refreshSession`, `logout`, `clearSession`) reading `environment.apiBaseUrl` only, never storing tokens in `localStorage`.
+  - `frontend/src/app/core/interceptors/api.interceptor.ts` — Functional `HttpInterceptorFn` attaching `withCredentials: true`, setting `X-CSRF-Token` from the `cms_csrf_token` cookie on state-changing requests, deduplicating 401 refresh calls, and redirecting to `/login` when refresh fails.
+  - `frontend/src/app/core/guards/auth.guard.ts` — `authGuard`, `guestGuard`, `roleGuard`, and `sanitizeReturnUrl` (blocks open redirects like `//evil.com` or `https://...`).
+  - `frontend/src/app/admin/layout/admin-shell.component.ts` — Responsive studio sidebar & topbar with role-aware navigation and sign-out.
+  - `frontend/src/app/admin/auth/` — `login.component.ts` (supports optional 2FA `TOTP_REQUIRED` prompt), `accept-invite.component.ts`, `forgot-password.component.ts`, `reset-password.component.ts`.
+  - `frontend/src/app/shared/components/status-banner.component.ts` — Reusable loading, error, and empty state component.
+  - `frontend/src/app/app.config.ts`, `app.routes.ts`, `app.routes.server.ts` — Lazy-loaded routes with `provideHttpClient(withFetch(), withInterceptors([apiInterceptor]))`.
+  - Unit tests: `auth.service.spec.ts`, `auth.guard.spec.ts`, `api.interceptor.spec.ts`, `login.component.spec.ts`, `app.spec.ts` (12 frontend tests passing).
+- **Decisions made and why**:
+  - **Client render mode for admin/auth routes**: Admin routes rely on browser-side `httpOnly` session cookies, so `RenderMode.Client` avoids SSR auth flicker while Task 9 will register `RenderMode.Server` for `/sites/**` and `/preview`.
+  - **Single-flight 401 refresh**: Concurrent 401 responses share one `refreshInFlight$` observable (`shareReplay(1)`) so rotating refresh tokens aren't raced and falsely flagged for reuse.
+- **Environment variables added or changed**:
+  - Frontend uses `frontend/src/environments/environment.ts` (`apiBaseUrl`).
+- **How to run and test it**:
+  - Run all checks: `npm run lint && npm run test && npm run build && npm run audit`
+- **Tests**:
+  - Backend: 11 test files, **43/43** tests passing.
+  - Frontend: 5 test files, **12/12** tests passing.
+  - Lint: 0 errors, 0 warnings.
+  - Build: backend `tsc` + Angular browser & SSR builds succeed.
+  - Audit: 0 high/critical vulnerabilities.
+- **Security findings**:
+  - Verified `localStorage` remains untouched, `sanitizeReturnUrl` blocks external/protocol-relative redirects, `X-CSRF-Token` is sent on mutations, and 401 refresh failure clears session and navigates to `/login`.
+- **Known problems and open questions**:
+  - None.
+- **Next task and what it needs from this one**:
+  - **Task 8 & 8b (FE: Admin screens, block registry, block editor, media library, forms, templates & settings)**: Needs `AdminShellComponent`, `StatusBannerComponent`, `apiInterceptor`, `roleGuard`, and `cms.models.ts` to implement the site dashboard, template creation, page/block editor (add, edit, reorder, undo, autosave, unsaved-change guard, publish, schedule, preview, revisions), menu editor, media library, form submissions, trash, team & security screens.
