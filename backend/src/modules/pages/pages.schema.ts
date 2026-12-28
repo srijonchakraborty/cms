@@ -42,6 +42,13 @@ export const updatePageSchema = z
   })
   .strict();
 
+export const schedulePageSchema = z
+  .object({
+    publishAt: z.string().datetime().nullable(),
+  })
+  .strict();
+
 export type CreatePageInput = z.infer<typeof createPageSchema>;
 export type UpdatePageInput = z.infer<typeof updatePageSchema>;
 export type ListPagesQuery = z.infer<typeof listPagesQuerySchema>;
+export type SchedulePageInput = z.infer<typeof schedulePageSchema>;

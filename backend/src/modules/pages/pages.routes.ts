@@ -54,6 +54,24 @@ export function createPagesRouter(service: PagesService, env: Env): Router {
     requireRole('owner', 'editor', 'platform_admin'),
     controller.publish,
   );
+  router.post(
+    '/:id/schedule',
+    requireAuth,
+    requireRole('owner', 'editor', 'platform_admin'),
+    controller.schedule,
+  );
+  router.post(
+    '/:id/preview-token',
+    requireAuth,
+    requireRole('owner', 'editor', 'viewer', 'platform_admin'),
+    controller.createPreviewToken,
+  );
+  router.get(
+    '/:id/preview',
+    requireAuth,
+    requireRole('owner', 'editor', 'viewer', 'platform_admin'),
+    controller.previewDraft,
+  );
 
   return router;
 }

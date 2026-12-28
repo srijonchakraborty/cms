@@ -4,6 +4,7 @@ import {
   createPageSchema,
   listPagesQuerySchema,
   pageIdParamSchema,
+  schedulePageSchema,
   sitePagesParamSchema,
   updatePageSchema,
 } from './pages.schema.js';
@@ -81,6 +82,41 @@ export class PagesController {
       const { id } = pageIdParamSchema.parse(req.params);
       const page = await this.service.publishPage(req.auth.tenantId, id, req.auth.userId);
       res.status(200).json({ data: { page } });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  schedule = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      if (!req.auth) throw new AppError(401, 'UNAUTHORIZED', 'Authentication required');
+      const { id } = pageIdParamSchema.parse(req.params);
+      const input = schedulePageSchema.parse(req.body);
+      const page = await this.service.schedulePage(req.auth.tenantId, id, req.auth.userId, input);
+      res.status(200).json({ data: { page } });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  createPreviewToken = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      if (!req.auth) throw new AppError(401, 'UNAUTHORIZED', 'Authentication required');
+      const { id } = pageIdParamSchema.parse(req.params);
+      const result = await this.service.createPreviewToken(req.auth.tenantId, id);
+      res.status(200).json({ data: result });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  previewDraft = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      if (!req.auth) throw new AppError(401, 'UNAUTHORIZED', 'Authentication required');
+      const { id } = pageIdParamSchema.parse(req.params);
+      const page = await this.service.getPage(req.auth.tenantId, id);
+      res.setHeader('Cache-Control', 'no-store');
+      res.status(200).json({ data: { page, isPreview: true } });
     } catch (err) {
       next(err);
     }

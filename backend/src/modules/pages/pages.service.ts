@@ -1,12 +1,20 @@
+import type { Env } from '../../config/env.js';
 import { AppError } from '../../middleware/error-handler.js';
+import { signPreviewToken } from '../../utils/tokens.js';
 import type { GovernanceRepository } from '../governance/governance.repository.js';
 import type { PageRecord, PagesRepository } from './pages.repository.js';
-import type { CreatePageInput, ListPagesQuery, UpdatePageInput } from './pages.schema.js';
+import type {
+  CreatePageInput,
+  ListPagesQuery,
+  SchedulePageInput,
+  UpdatePageInput,
+} from './pages.schema.js';
 
 export class PagesService {
   constructor(
     private readonly repo: PagesRepository,
     private readonly governanceRepo?: Pick<GovernanceRepository, 'recordPageRevision'>,
+    private readonly env?: Pick<Env, 'JWT_SECRET'>,
   ) {}
 
   async listSitePages(
@@ -118,5 +126,45 @@ export class PagesService {
       throw new AppError(404, 'PAGE_NOT_FOUND', 'Page not found');
     }
     return published;
+  }
+
+  async schedulePage(
+    tenantId: string,
+    pageId: string,
+    actorUserId: string,
+    input: SchedulePageInput,
+  ): Promise<PageRecord> {
+    let publishAtDate: Date | null = null;
+    if (input.publishAt !== null) {
+      publishAtDate = new Date(input.publishAt);
+      if (publishAtDate.getTime() <= Date.now()) {
+        throw new AppError(400, 'INVALID_SCHEDULE_TIME', 'publishAt must be in the future');
+      }
+    }
+
+    const scheduled = await this.repo.schedulePage(tenantId, pageId, actorUserId, publishAtDate);
+    if (!scheduled) {
+      throw new AppError(404, 'PAGE_NOT_FOUND', 'Page not found');
+    }
+    return scheduled;
+  }
+
+  async createPreviewToken(
+    tenantId: string,
+    pageId: string,
+  ): Promise<{ previewToken: string; expiresInSeconds: number }> {
+    if (!this.env) {
+      throw new AppError(500, 'SERVER_MISCONFIGURED', 'JWT configuration unavailable');
+    }
+    const page = await this.repo.findById(tenantId, pageId);
+    if (!page) {
+      throw new AppError(404, 'PAGE_NOT_FOUND', 'Page not found');
+    }
+    const previewToken = await signPreviewToken({ pageId: page.id, tenantId }, this.env, '15m');
+    return { previewToken, expiresInSeconds: 900 };
+  }
+
+  async publishDuePages(now: Date = new Date()): Promise<number> {
+    return this.repo.publishDuePages(now);
   }
 }

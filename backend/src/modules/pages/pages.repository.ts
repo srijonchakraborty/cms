@@ -1,4 +1,4 @@
-import { and, asc, count, eq, isNull } from 'drizzle-orm';
+import { and, asc, count, eq, isNotNull, isNull, lte } from 'drizzle-orm';
 import { withDbRetry, type Database } from '../../db/client.js';
 import { auditLogs, pages, sites, tenants } from '../../db/schema.js';
 import { withTenantFilter, withTenantTransaction } from '../../db/tenant-scope.js';
@@ -65,6 +65,13 @@ export interface PagesRepository {
   ): Promise<PageRecord | null>;
   softDelete(tenantId: string, pageId: string, actorUserId: string): Promise<boolean>;
   publishPage(tenantId: string, pageId: string, actorUserId: string): Promise<PageRecord | null>;
+  schedulePage(
+    tenantId: string,
+    pageId: string,
+    actorUserId: string,
+    publishAt: Date | null,
+  ): Promise<PageRecord | null>;
+  publishDuePages(now: Date): Promise<number>;
 }
 
 export class DrizzlePagesRepository implements PagesRepository {
@@ -340,5 +347,75 @@ export class DrizzlePagesRepository implements PagesRepository {
         return published;
       }),
     );
+  }
+
+  async schedulePage(
+    tenantId: string,
+    pageId: string,
+    actorUserId: string,
+    publishAt: Date | null,
+  ): Promise<PageRecord | null> {
+    return withDbRetry(() =>
+      withTenantTransaction(this.db, tenantId, async (tx) => {
+        const updated = await tx
+          .update(pages)
+          .set({ publishAt, updatedAt: new Date() })
+          .where(withTenantFilter(pages, tenantId, and(eq(pages.id, pageId), isNull(pages.deletedAt))))
+          .returning();
+
+        const scheduled = updated[0] ?? null;
+        if (!scheduled) {
+          return null;
+        }
+
+        await tx.insert(auditLogs).values({
+          tenantId,
+          userId: actorUserId,
+          action: publishAt ? 'page.scheduled' : 'page.schedule_cleared',
+          entity: 'page',
+          entityId: pageId,
+          metadata: { publishAt: publishAt ? publishAt.toISOString() : null },
+        });
+
+        return scheduled;
+      }),
+    );
+  }
+
+  async publishDuePages(now: Date): Promise<number> {
+    return withDbRetry(async () => {
+      const duePages = await this.db
+        .select()
+        .from(pages)
+        .where(and(isNotNull(pages.publishAt), lte(pages.publishAt, now), isNull(pages.deletedAt)));
+
+      let countPublished = 0;
+      for (const page of duePages) {
+        await withTenantTransaction(this.db, page.tenantId, async (tx) => {
+          await tx
+            .update(pages)
+            .set({
+              status: 'published',
+              publishedBlocks: page.blocks,
+              publishedAt: now,
+              publishAt: null,
+              updatedAt: now,
+            })
+            .where(withTenantFilter(pages, page.tenantId, eq(pages.id, page.id)));
+
+          await tx.insert(auditLogs).values({
+            tenantId: page.tenantId,
+            userId: null,
+            action: 'page.scheduled_published',
+            entity: 'page',
+            entityId: page.id,
+            metadata: { siteId: page.siteId, slug: page.slug },
+          });
+        });
+        countPublished += 1;
+      }
+
+      return countPublished;
+    });
   }
 }

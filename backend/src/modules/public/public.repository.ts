@@ -1,6 +1,7 @@
 import { and, asc, eq, isNull } from 'drizzle-orm';
 import { withDbRetry, type Database } from '../../db/client.js';
 import { menus, pages, sites } from '../../db/schema.js';
+import { withTenantFilter, withTenantTransaction } from '../../db/tenant-scope.js';
 import type { MenuItem, PageBlock, SiteSettings, SiteTheme } from '../../db/types.js';
 
 export interface PublicSiteData {
@@ -12,6 +13,7 @@ export interface PublicSiteData {
     slug: string;
     title: string;
     sortOrder: number;
+    updatedAt?: Date;
   }>;
   menus: Array<{
     name: string;
@@ -45,6 +47,7 @@ export interface PublicPageData {
 export interface PublicRepository {
   findPublishedSiteBySlug(slug: string): Promise<PublicSiteData | null>;
   findPublishedPage(siteSlug: string, pageSlug: string): Promise<PublicPageData | null>;
+  findDraftPreviewPage(tenantId: string, pageId: string): Promise<PublicPageData | null>;
 }
 
 export class DrizzlePublicRepository implements PublicRepository {
@@ -75,6 +78,7 @@ export class DrizzlePublicRepository implements PublicRepository {
             slug: pages.slug,
             title: pages.title,
             sortOrder: pages.sortOrder,
+            updatedAt: pages.updatedAt,
           })
           .from(pages)
           .where(
@@ -173,5 +177,79 @@ export class DrizzlePublicRepository implements PublicRepository {
         menus: siteMenus,
       };
     });
+  }
+
+  async findDraftPreviewPage(tenantId: string, pageId: string): Promise<PublicPageData | null> {
+    return withDbRetry(() =>
+      withTenantTransaction(this.db, tenantId, async (tx) => {
+        const pageRows = await tx
+          .select({
+            siteId: pages.siteId,
+            slug: pages.slug,
+            title: pages.title,
+            seoTitle: pages.seoTitle,
+            seoDescription: pages.seoDescription,
+            seoImageUrl: pages.seoImageUrl,
+            canonicalUrl: pages.canonicalUrl,
+            publishedAt: pages.publishedAt,
+            blocks: pages.blocks,
+          })
+          .from(pages)
+          .where(withTenantFilter(pages, tenantId, and(eq(pages.id, pageId), isNull(pages.deletedAt))))
+          .limit(1);
+
+        const page = pageRows[0];
+        if (!page) {
+          return null;
+        }
+
+        const [siteRows, siteMenus] = await Promise.all([
+          tx
+            .select({
+              slug: sites.slug,
+              title: sites.title,
+              theme: sites.theme,
+              settings: sites.settings,
+            })
+            .from(sites)
+            .where(
+              withTenantFilter(
+                sites,
+                tenantId,
+                and(eq(sites.id, page.siteId), isNull(sites.deletedAt)),
+              ),
+            )
+            .limit(1),
+          tx
+            .select({
+              name: menus.name,
+              items: menus.items,
+            })
+            .from(menus)
+            .where(withTenantFilter(menus, tenantId, eq(menus.siteId, page.siteId)))
+            .orderBy(asc(menus.createdAt)),
+        ]);
+
+        const site = siteRows[0];
+        if (!site) {
+          return null;
+        }
+
+        return {
+          site,
+          page: {
+            slug: page.slug,
+            title: page.title,
+            seoTitle: page.seoTitle,
+            seoDescription: page.seoDescription,
+            seoImageUrl: page.seoImageUrl,
+            canonicalUrl: page.canonicalUrl,
+            publishedAt: page.publishedAt,
+            blocks: page.blocks,
+          },
+          menus: siteMenus,
+        };
+      }),
+    );
   }
 }

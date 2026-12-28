@@ -155,7 +155,7 @@ export function createApp(env: Env, deps?: AppDependencies): Express {
   const sitesService = new SitesService(sitesRepository);
 
   const pagesRepository = deps?.pagesRepository ?? new DrizzlePagesRepository(getDb());
-  const pagesService = new PagesService(pagesRepository, governanceRepository);
+  const pagesService = new PagesService(pagesRepository, governanceRepository, env);
 
   const menusRepository = deps?.menusRepository ?? new DrizzleMenusRepository(getDb());
   const menusService = new MenusService(menusRepository);
@@ -172,7 +172,7 @@ export function createApp(env: Env, deps?: AppDependencies): Express {
 
   // Public published-only routes
   const publicRepository = deps?.publicRepository ?? new DrizzlePublicRepository(getDb());
-  const publicService = new PublicService(publicRepository);
+  const publicService = new PublicService(publicRepository, env);
   app.use('/api/v1/public', createPublicRouter(publicService));
 
   // 404 handler

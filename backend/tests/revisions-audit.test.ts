@@ -246,6 +246,12 @@ class MemoryGovernanceStore
     p.publishedAt = new Date();
     return { ...p };
   }
+  async schedulePage() {
+    return null;
+  }
+  async publishDuePages() {
+    return 0;
+  }
 
   // SitesRepository extra methods
   async list(tenantId: string, limit: number, offset: number) {

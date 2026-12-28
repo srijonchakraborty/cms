@@ -62,6 +62,12 @@ class MemoryPublishStore implements PagesRepository, PublicRepository {
     this.pages.set(pageId, updated);
     return { ...updated };
   }
+  async schedulePage() {
+    return null;
+  }
+  async publishDuePages() {
+    return 0;
+  }
   async softDelete() {
     return false;
   }
@@ -79,6 +85,12 @@ class MemoryPublishStore implements PagesRepository, PublicRepository {
     };
     this.pages.set(pageId, updated);
     return { ...updated };
+  }
+  async schedulePage() {
+    return null;
+  }
+  async publishDuePages() {
+    return 0;
   }
 
   async findPublishedSiteBySlug(slug: string): Promise<PublicSiteData | null> {
@@ -132,6 +144,9 @@ class MemoryPublishStore implements PagesRepository, PublicRepository {
       },
       menus: [],
     };
+  }
+  async findDraftPreviewPage() {
+    return null;
   }
 }
 

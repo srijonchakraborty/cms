@@ -272,6 +272,12 @@ class StorePagesAdapter implements PagesRepository {
     p.publishedAt = new Date();
     return { ...p };
   }
+  async schedulePage() {
+    return null;
+  }
+  async publishDuePages() {
+    return 0;
+  }
 }
 
 class StoreMenusAdapter implements MenusRepository {

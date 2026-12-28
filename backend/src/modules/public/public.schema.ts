@@ -9,3 +9,7 @@ export const publicPageParamSchema = z.object({
   slug: slugSchema,
   pageSlug: slugSchema,
 });
+
+export const previewQuerySchema = z.object({
+  token: z.string().trim().min(16, 'Preview token is required').max(4096),
+});

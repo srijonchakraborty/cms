@@ -94,6 +94,56 @@ export async function verifyAccessToken(
   }
 }
 
+export interface PreviewTokenPayload {
+  pageId: string;
+  tenantId: string;
+}
+
+export async function signPreviewToken(
+  payload: PreviewTokenPayload,
+  env: Pick<Env, 'JWT_SECRET'>,
+  expiresIn = '15m',
+): Promise<string> {
+  return new SignJWT({
+    purpose: 'page_preview',
+    tenantId: payload.tenantId,
+  })
+    .setProtectedHeader({ alg: 'HS256' })
+    .setSubject(payload.pageId)
+    .setIssuer(JWT_ISSUER)
+    .setAudience('cms-preview')
+    .setIssuedAt()
+    .setExpirationTime(expiresIn)
+    .sign(getSecretKey(env.JWT_SECRET));
+}
+
+export async function verifyPreviewToken(
+  token: string,
+  env: Pick<Env, 'JWT_SECRET'>,
+): Promise<PreviewTokenPayload> {
+  try {
+    const { payload } = await jwtVerify(token, getSecretKey(env.JWT_SECRET), {
+      issuer: JWT_ISSUER,
+      audience: 'cms-preview',
+    });
+
+    if (
+      payload['purpose'] !== 'page_preview' ||
+      typeof payload.sub !== 'string' ||
+      typeof payload['tenantId'] !== 'string'
+    ) {
+      throw new AppError(401, 'INVALID_PREVIEW_TOKEN', 'Invalid preview token');
+    }
+
+    return { pageId: payload.sub, tenantId: payload['tenantId'] };
+  } catch (err) {
+    if (err instanceof AppError) {
+      throw err;
+    }
+    throw new AppError(401, 'INVALID_PREVIEW_TOKEN', 'Preview link is invalid or expired');
+  }
+}
+
 export function buildAccessCookieOptions(env: Env): CookieOptions {
   const isProduction = env.NODE_ENV === 'production';
   return {

@@ -1,0 +1,29 @@
+# Task 5b: Scheduled publishing, preview links, sitemap and robots, 2026-12-28
+
+- **Status**: done
+- **What was built**:
+  - `backend/src/utils/tokens.ts` — Added `signPreviewToken` and `verifyPreviewToken` with dedicated `purpose: 'page_preview'` claim and `aud: 'cms-preview'` (15-minute expiry).
+  - `backend/src/modules/pages/` — Added `POST /api/v1/pages/:id/schedule` (sets/clears future `publishAt`), `POST /api/v1/pages/:id/preview-token`, `GET /api/v1/pages/:id/preview` (`Cache-Control: no-store`), and `publishDuePages(now)`.
+  - `backend/src/db/publish-due.ts` & `backend/package.json` (`jobs:publish-due`) — Standalone scheduled-publishing runner for Render Cron or GitHub Actions.
+  - `backend/src/modules/public/` — Added `GET /api/v1/public/preview?token=...` (`Cache-Control: no-store`), `GET /api/v1/public/sites/:slug/sitemap.xml` (XML-escaped `<urlset>`), and `GET /api/v1/public/sites/:slug/robots.txt`.
+  - `backend/tests/scheduled-preview.test.ts` — Tests covering past-date rejection, cross-tenant `404`, scheduled due-page publishing, `sitemap.xml` & `robots.txt` output, signed draft preview access, session JWT rejection on preview route, and expired preview token rejection.
+- **Decisions made and why**:
+  - **Audience & purpose isolation**: Preview tokens use `aud: 'cms-preview'` and `purpose: 'page_preview'`, preventing session access tokens (`aud: 'cms-client'`) or preview tokens from being swapped across endpoints.
+  - **No-store caching on previews**: Preview responses explicitly set `Cache-Control: no-store` so unpublished drafts are never cached by intermediaries.
+- **Environment variables added or changed**:
+  - None.
+- **How to run and test it**:
+  - Run scheduled job manually: `npm --prefix backend run jobs:publish-due`
+  - Run all checks: `npm run lint && npm run test && npm run build && npm run audit`
+- **Tests**:
+  - Backend: 9 test files, **39/39** tests passing.
+  - Frontend: 1 test file, **2/2** tests passing.
+  - Lint: 0 errors, 0 warnings.
+  - Build: backend `tsc` + Angular browser & SSR builds succeed.
+  - Audit: 0 high/critical vulnerabilities.
+- **Security findings**:
+  - Verified session JWTs are rejected (`401`) on `/api/v1/public/preview`, expired preview tokens fail, `sitemap.xml` XML-escapes URLs, and `/pages/:id/schedule` enforces tenant ownership (`404` cross-tenant).
+- **Known problems and open questions**:
+  - None.
+- **Next task and what it needs from this one**:
+  - **Task 6 & 6b (Media upload, folders, alt text & image resizing)**: Needs `createRequireAuth`, `requireRole`, `withTenantFilter` / `withTenantTransaction`, `tenants.storageUsedBytes` / `maxStorageBytes`, and `CLOUDINARY_URL` to validate uploads by magic bytes, enforce per-tenant storage limits, rename files safely, and support folders, alt text, and resize transform URLs.
