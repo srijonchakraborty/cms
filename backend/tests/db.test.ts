@@ -20,7 +20,14 @@ import {
   userInvites,
   users,
 } from '../src/db/schema.js';
-import { assertSeedAllowed, DEMO_OWNER_EMAIL, DEMO_OWNER_PASSWORD, seedDatabase } from '../src/db/seed.js';
+import {
+  assertSeedAllowed,
+  DEMO_OWNER_EMAIL,
+  DEMO_OWNER_PASSWORD,
+  SYSTEM_ADMIN_EMAIL,
+  SYSTEM_ADMIN_PASSWORD,
+  seedDatabase,
+} from '../src/db/seed.js';
 import { parseTenantId, withTenantFilter, withTenantTransaction } from '../src/db/tenant-scope.js';
 
 const TENANT_A = '11111111-1111-4111-8111-111111111111';
@@ -163,16 +170,29 @@ describe('Database seed guard & idempotent seeding', () => {
     await expect(seedDatabase(mockDb, 'production')).rejects.toThrow(/NODE_ENV is production/);
   });
 
-  it('hashes demo owner password with argon2id during seed', async () => {
+  it('hashes demo owner and system admin passwords with argon2id during seed', async () => {
     const insertedValues: Array<Record<string, unknown>> = [];
     const ids = {
       tenants: '11111111-1111-4111-8111-111111111111',
       users: '22222222-2222-4222-8222-222222222222',
       sites: '33333333-3333-4333-8333-333333333333',
       pages: '44444444-4444-4444-8444-444444444444',
+      menu: '55555555-5555-4555-8555-555555555555',
+      template: '66666666-6666-4666-8666-666666666666',
+      systemTenant: '77777777-7777-4777-8777-777777777777',
+      systemAdmin: '88888888-8888-4888-8888-888888888888',
     };
     let insertCount = 0;
-    const idOrder = [ids.tenants, ids.users, ids.sites, ids.pages];
+    const idOrder = [
+      ids.tenants,
+      ids.users,
+      ids.sites,
+      ids.pages,
+      ids.menu,
+      ids.template,
+      ids.systemTenant,
+      ids.systemAdmin,
+    ];
 
     const mockDb = {
       select: () => ({
@@ -185,7 +205,7 @@ describe('Database seed guard & idempotent seeding', () => {
       insert: () => ({
         values: (vals: Record<string, unknown>) => {
           insertedValues.push(vals);
-          const id = idOrder[insertCount++] ?? '55555555-5555-4555-8555-555555555555';
+          const id = idOrder[insertCount++] ?? '99999999-9999-4999-8999-999999999999';
           return {
             returning: async () => [{ id, ...vals }],
             onConflictDoNothing: async () => [],
@@ -200,11 +220,20 @@ describe('Database seed guard & idempotent seeding', () => {
       ownerId: ids.users,
       siteId: ids.sites,
       pageId: ids.pages,
+      systemTenantId: ids.systemTenant,
+      systemAdminId: ids.systemAdmin,
     });
 
     const userRecord = insertedValues.find((v) => v['email'] === DEMO_OWNER_EMAIL);
     expect(userRecord).toBeDefined();
+    expect(userRecord?.['role']).toBe('owner');
     expect(String(userRecord?.['passwordHash'])).toMatch(/^\$argon2id\$/);
     expect(userRecord?.['passwordHash']).not.toBe(DEMO_OWNER_PASSWORD);
+
+    const adminRecord = insertedValues.find((v) => v['email'] === SYSTEM_ADMIN_EMAIL);
+    expect(adminRecord).toBeDefined();
+    expect(adminRecord?.['role']).toBe('platform_admin');
+    expect(String(adminRecord?.['passwordHash'])).toMatch(/^\$argon2id\$/);
+    expect(adminRecord?.['passwordHash']).not.toBe(SYSTEM_ADMIN_PASSWORD);
   });
 });
