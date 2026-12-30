@@ -25,8 +25,8 @@ import { asString } from './safe-url';
     `
       .text-block {
         padding: 24px 28px;
-        background: #ffffff;
-        border: 1px solid rgba(0, 0, 0, 0.08);
+        background: var(--site-surface, #ffffff);
+        border: 1px solid var(--site-border, rgba(0, 0, 0, 0.08));
         border-radius: 14px;
         box-shadow: 0 4px 14px rgba(24, 24, 27, 0.04);
       }
@@ -35,16 +35,16 @@ import { asString } from './safe-url';
         font-size: 24px;
         font-weight: 700;
         letter-spacing: -0.02em;
-        color: var(--ink-primary);
+        color: var(--site-ink, var(--ink-primary));
       }
       .text-body {
         font-size: 15px;
         line-height: 1.75;
-        color: var(--ink-secondary);
+        color: var(--site-ink-muted, var(--ink-secondary));
         max-width: 78ch;
       }
       .text-body :where(h2, h3, h4) {
-        color: var(--ink-primary);
+        color: var(--site-ink, var(--ink-primary));
         margin: 18px 0 8px;
       }
       .text-body :where(ul, ol) {

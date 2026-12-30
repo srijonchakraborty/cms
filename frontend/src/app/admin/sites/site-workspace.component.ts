@@ -25,7 +25,8 @@ import { CmsApiService } from '../../core/services/cms-api.service';
         <a class="tab" routerLink="pages" routerLinkActive="active">Pages</a>
         <a class="tab" routerLink="media" routerLinkActive="active">Media</a>
         <a class="tab" routerLink="menus" routerLinkActive="active">Menus</a>
-        <a class="tab" routerLink="settings" routerLinkActive="active">Theme &amp; Settings</a>
+        <a class="tab" routerLink="themes" routerLinkActive="active">Themes</a>
+        <a class="tab" routerLink="settings" routerLinkActive="active">Settings</a>
         <a class="tab" routerLink="submissions" routerLinkActive="active">Submissions</a>
       </nav>
     </div>

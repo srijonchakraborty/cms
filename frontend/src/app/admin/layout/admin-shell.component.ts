@@ -30,6 +30,14 @@ import { AuthService } from '../../core/services/auth.service';
           </a>
           <a
             class="nav-item"
+            routerLink="/admin/themes"
+            routerLinkActive="active"
+            (click)="mobileNavOpen.set(false)"
+          >
+            Themes
+          </a>
+          <a
+            class="nav-item"
             routerLink="/admin/trash"
             routerLinkActive="active"
             (click)="mobileNavOpen.set(false)"

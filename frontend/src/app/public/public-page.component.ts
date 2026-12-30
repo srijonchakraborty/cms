@@ -13,6 +13,7 @@ import { getBlockComponent } from '../blocks/block-registry';
 import { safeHref, safeImageUrl } from '../blocks/safe-url';
 import type { MenuItem, PageBlock, PublicPagePayload } from '../core/models/cms.models';
 import { CmsApiService } from '../core/services/cms-api.service';
+import { isHexColorDark } from '../core/themes/theme-presets';
 import { StatusBannerComponent } from '../shared/components/status-banner.component';
 
 @Component({
@@ -25,6 +26,11 @@ import { StatusBannerComponent } from '../shared/components/status-banner.compon
       class="public-site"
       [style.--site-primary]="primaryColor()"
       [style.--site-secondary]="secondaryColor()"
+      [style.--site-surface]="surfaceColor()"
+      [style.--site-border]="borderColor()"
+      [style.--site-ink]="textColor()"
+      [style.--site-ink-muted]="mutedColor()"
+      [style.--site-header-bg]="headerBgColor()"
       [style.background-color]="bgColor()"
       [style.color]="textColor()"
       [style.font-family]="fontFamily()"
@@ -183,8 +189,8 @@ import { StatusBannerComponent } from '../shared/components/status-banner.compon
         position: sticky;
         top: 0;
         z-index: 20;
-        border-bottom: 1px solid rgba(0, 0, 0, 0.08);
-        background: rgba(255, 255, 255, 0.94);
+        border-bottom: 1px solid var(--site-border, rgba(0, 0, 0, 0.08));
+        background: var(--site-header-bg, rgba(255, 255, 255, 0.94));
         backdrop-filter: blur(10px);
       }
       .site-header-inner {
@@ -229,7 +235,7 @@ import { StatusBannerComponent } from '../shared/components/status-banner.compon
         flex-wrap: wrap;
       }
       .nav-link {
-        color: var(--ink-primary);
+        color: var(--site-ink, var(--ink-primary));
         font-size: 14px;
         font-weight: 600;
         padding: 7px 14px;
@@ -253,11 +259,11 @@ import { StatusBannerComponent } from '../shared/components/status-banner.compon
         gap: 32px;
       }
       .site-footer {
-        border-top: 1px solid rgba(0, 0, 0, 0.08);
-        background: rgba(255, 255, 255, 0.86);
+        border-top: 1px solid var(--site-border, rgba(0, 0, 0, 0.08));
+        background: var(--site-surface, rgba(255, 255, 255, 0.86));
         padding: 32px 20px;
         font-size: 13px;
-        color: var(--ink-secondary);
+        color: var(--site-ink-muted, var(--ink-secondary));
       }
       .site-footer-inner {
         max-width: 1120px;
@@ -268,7 +274,7 @@ import { StatusBannerComponent } from '../shared/components/status-banner.compon
       }
       .footer-title {
         font-size: 16px;
-        color: var(--ink-primary);
+        color: var(--site-ink, var(--ink-primary));
       }
       .footer-copy {
         margin: 6px 0 0;
@@ -279,7 +285,7 @@ import { StatusBannerComponent } from '../shared/components/status-banner.compon
         font-weight: 700;
         text-transform: uppercase;
         letter-spacing: 0.05em;
-        color: var(--ink-primary);
+        color: var(--site-ink, var(--ink-primary));
         margin-bottom: 8px;
       }
       .footer-socials {
@@ -317,6 +323,15 @@ export class PublicPageComponent implements OnInit {
   );
   readonly textColor = computed(
     () => this.payload()?.site.theme.textColor ?? '#18181b',
+  );
+  readonly isDark = computed(() => isHexColorDark(this.bgColor()));
+  readonly surfaceColor = computed(() => (this.isDark() ? '#131c31' : '#ffffff'));
+  readonly borderColor = computed(() =>
+    this.isDark() ? 'rgba(255, 255, 255, 0.14)' : 'rgba(0, 0, 0, 0.08)',
+  );
+  readonly mutedColor = computed(() => (this.isDark() ? '#cbd5e1' : '#52525b'));
+  readonly headerBgColor = computed(() =>
+    this.isDark() ? 'rgba(11, 17, 32, 0.9)' : 'rgba(255, 255, 255, 0.94)',
   );
   readonly fontFamily = computed(
     () => this.payload()?.site.theme.fontFamily ?? 'Inter, system-ui, sans-serif',

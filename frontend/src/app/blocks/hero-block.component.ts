@@ -28,10 +28,10 @@ import { asString, safeHref, safeImageUrl } from './safe-url';
       .hero-block {
         padding: 64px 36px;
         border-radius: 18px;
-        background: linear-gradient(135deg, rgba(157, 23, 77, 0.06), rgba(255, 255, 255, 0.96));
+        background: var(--site-surface, #ffffff);
         background-size: cover;
         background-position: center;
-        border: 1px solid rgba(0, 0, 0, 0.08);
+        border: 1px solid var(--site-border, rgba(0, 0, 0, 0.08));
         box-shadow: 0 12px 32px rgba(24, 24, 27, 0.06);
       }
       .hero-block.has-bg {
@@ -60,7 +60,7 @@ import { asString, safeHref, safeImageUrl } from './safe-url';
         margin: 0 0 24px;
         font-size: 17px;
         line-height: 1.6;
-        color: var(--ink-secondary);
+        color: var(--site-ink-muted, var(--ink-secondary));
       }
       .hero-block.has-bg .hero-sub {
         color: rgba(255, 255, 255, 0.92);

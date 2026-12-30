@@ -48,9 +48,9 @@ interface GalleryItem {
       }
       .gallery-card {
         margin: 0;
-        background: #ffffff;
+        background: var(--site-surface, #ffffff);
         border-radius: 14px;
-        border: 1px solid rgba(0, 0, 0, 0.08);
+        border: 1px solid var(--site-border, rgba(0, 0, 0, 0.08));
         overflow: hidden;
         box-shadow: 0 4px 16px rgba(24, 24, 27, 0.05);
         transition: transform 0.16s ease, box-shadow 0.16s ease;
@@ -79,7 +79,7 @@ interface GalleryItem {
       .gallery-title {
         font-size: 15px;
         font-weight: 700;
-        color: var(--ink-primary);
+        color: var(--site-ink, var(--ink-primary));
       }
       .gallery-caption {
         margin-top: 4px;

@@ -27,14 +27,14 @@ interface FooterLink {
       .footer-block {
         margin-top: 24px;
         padding: 20px 0;
-        border-top: 1px solid var(--border-hairline);
+        border-top: 1px solid var(--site-border, var(--border-hairline));
         display: flex;
         flex-wrap: wrap;
         justify-content: space-between;
         align-items: center;
         gap: 12px;
         font-size: 13px;
-        color: var(--ink-muted);
+        color: var(--site-ink-muted, var(--ink-muted));
       }
       .copyright {
         margin: 0;

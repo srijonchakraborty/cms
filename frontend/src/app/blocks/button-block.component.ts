@@ -43,12 +43,12 @@ import { asString, safeHref } from './safe-url';
         text-decoration: none;
       }
       .btn-link.secondary {
-        background: var(--ink-primary);
+        background: var(--site-secondary, var(--ink-primary));
       }
       .btn-link.outline {
         background: transparent;
-        color: var(--ink-primary);
-        border: 1px solid var(--border-strong);
+        color: var(--site-ink, var(--ink-primary));
+        border: 1px solid var(--site-border, var(--border-strong));
       }
     `,
   ],

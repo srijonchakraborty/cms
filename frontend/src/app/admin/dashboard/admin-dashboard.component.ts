@@ -131,6 +131,9 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
               <a class="studio-btn studio-btn-primary" [routerLink]="['/admin/sites', site.id, 'pages']">
                 Open Studio
               </a>
+              <a class="studio-btn" [routerLink]="['/admin/sites', site.id, 'themes']">
+                Themes
+              </a>
               @if (site.isPublished) {
                 <a class="studio-btn" [routerLink]="['/sites', site.slug, 'home']" target="_blank">
                   View live

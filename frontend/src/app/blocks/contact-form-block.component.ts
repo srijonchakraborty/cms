@@ -97,7 +97,13 @@ interface FormFieldConfig {
         max-width: 620px;
         border-radius: 14px;
         padding: 26px 28px;
+        background: var(--site-surface, #ffffff);
+        border-color: var(--site-border, var(--border-hairline));
+        color: var(--site-ink, var(--ink-primary));
         box-shadow: 0 6px 20px rgba(24, 24, 27, 0.05);
+      }
+      .form-block .field-label {
+        color: var(--site-ink-muted, var(--ink-secondary));
       }
       .form-heading {
         margin: 0 0 14px;

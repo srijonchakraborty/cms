@@ -38,6 +38,11 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'themes',
+        loadComponent: () =>
+          import('./admin/sites/site-themes.component').then((m) => m.SiteThemesComponent),
+      },
+      {
         path: 'trash',
         loadComponent: () =>
           import('./admin/governance/trash-page.component').then((m) => m.TrashPageComponent),
@@ -83,6 +88,11 @@ export const routes: Routes = [
             path: 'menus',
             loadComponent: () =>
               import('./admin/menus/menu-editor.component').then((m) => m.MenuEditorComponent),
+          },
+          {
+            path: 'themes',
+            loadComponent: () =>
+              import('./admin/sites/site-themes.component').then((m) => m.SiteThemesComponent),
           },
           {
             path: 'settings',

@@ -33,8 +33,16 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
             <input id="set-primary" class="studio-input" type="text" formControlName="primaryColor" placeholder="#1d4ed8" />
           </div>
           <div class="field-group">
+            <label class="field-label" for="set-secondary">Secondary color (#RRGGBB)</label>
+            <input id="set-secondary" class="studio-input" type="text" formControlName="secondaryColor" placeholder="#0f172a" />
+          </div>
+          <div class="field-group">
             <label class="field-label" for="set-bg">Background color (#RRGGBB)</label>
             <input id="set-bg" class="studio-input" type="text" formControlName="backgroundColor" placeholder="#ffffff" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="set-text">Text color (#RRGGBB)</label>
+            <input id="set-text" class="studio-input" type="text" formControlName="textColor" placeholder="#18181b" />
           </div>
           <div class="field-group">
             <label class="field-label" for="set-font">Font family</label>
@@ -47,6 +55,10 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
           <div class="field-group">
             <label class="field-label" for="set-email">Contact email</label>
             <input id="set-email" class="studio-input" type="email" formControlName="contactEmail" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="set-phone">Contact phone</label>
+            <input id="set-phone" class="studio-input" type="text" formControlName="contactPhone" />
           </div>
         </div>
 
@@ -104,10 +116,13 @@ export class SiteSettingsComponent implements OnInit {
   readonly form = this.fb.nonNullable.group({
     title: ['', [Validators.required]],
     primaryColor: ['#1d4ed8'],
+    secondaryColor: ['#0f172a'],
     backgroundColor: ['#ffffff'],
+    textColor: ['#18181b'],
     fontFamily: ['Inter, sans-serif'],
     logoUrl: [''],
     contactEmail: [''],
+    contactPhone: [''],
     footerText: [''],
     isPublished: [false],
   });
@@ -121,10 +136,13 @@ export class SiteSettingsComponent implements OnInit {
         this.form.patchValue({
           title: site.title,
           primaryColor: site.theme.primaryColor ?? '#1d4ed8',
+          secondaryColor: site.theme.secondaryColor ?? '#0f172a',
           backgroundColor: site.theme.backgroundColor ?? '#ffffff',
+          textColor: site.theme.textColor ?? '#18181b',
           fontFamily: site.theme.fontFamily ?? 'Inter, sans-serif',
           logoUrl: site.theme.logoUrl ?? '',
           contactEmail: site.settings.contactEmail ?? '',
+          contactPhone: site.settings.contactPhone ?? '',
           footerText: site.settings.footerText ?? '',
           isPublished: site.isPublished,
         });
@@ -150,12 +168,15 @@ export class SiteSettingsComponent implements OnInit {
         isPublished: v.isPublished,
         theme: {
           ...(v.primaryColor.trim() ? { primaryColor: v.primaryColor.trim() } : {}),
+          ...(v.secondaryColor.trim() ? { secondaryColor: v.secondaryColor.trim() } : {}),
           ...(v.backgroundColor.trim() ? { backgroundColor: v.backgroundColor.trim() } : {}),
+          ...(v.textColor.trim() ? { textColor: v.textColor.trim() } : {}),
           ...(v.fontFamily.trim() ? { fontFamily: v.fontFamily.trim() } : {}),
           ...(v.logoUrl.trim() ? { logoUrl: v.logoUrl.trim() } : {}),
         },
         settings: {
           ...(v.contactEmail.trim() ? { contactEmail: v.contactEmail.trim() } : {}),
+          ...(v.contactPhone.trim() ? { contactPhone: v.contactPhone.trim() } : {}),
           ...(v.footerText.trim() ? { footerText: v.footerText.trim() } : {}),
         },
       })
