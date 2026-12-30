@@ -1,11 +1,11 @@
 import type { MenuItem, PageBlock, SiteSettings, SiteTheme, TemplatePageDefinition } from './types.js';
 
 export const CAKE_SHOP_THEME: SiteTheme = {
-  primaryColor: '#9d174d',
-  secondaryColor: '#3f1d2b',
-  backgroundColor: '#fffaf7',
-  textColor: '#27121b',
-  fontFamily: 'Inter, system-ui, sans-serif',
+  primaryColor: '#be185d',
+  secondaryColor: '#4c1d3d',
+  backgroundColor: '#fdf8f9',
+  textColor: '#2b1720',
+  fontFamily: 'Georgia, Cambria, serif',
 };
 
 export const CAKE_SHOP_SETTINGS: SiteSettings = {

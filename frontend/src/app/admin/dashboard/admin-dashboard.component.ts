@@ -6,6 +6,7 @@ import { map } from 'rxjs';
 import type { ApiErrorBody, Site, SiteTemplate, TenantInfo } from '../../core/models/cms.models';
 import { AuthService } from '../../core/services/auth.service';
 import { CmsApiService } from '../../core/services/cms-api.service';
+import { toUrlSlug } from '../../core/utils/slugify';
 import { StatusBannerComponent } from '../../shared/components/status-banner.component';
 
 @Component({
@@ -16,13 +17,13 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
   template: `
     <div class="page-head">
       <div>
-        <h1 class="page-title">Sites</h1>
-        <p class="page-subtitle">Manage your websites, themes, pages, and publishing state.</p>
+        <h1 class="page-title">Your Websites</h1>
+        <p class="page-subtitle">Pick a website below to edit pages, change its look, or share it live.</p>
       </div>
       <div class="head-actions">
         @if (canExport()) {
           <button class="studio-btn" type="button" (click)="downloadExport()">
-            Export JSON
+            Backup Data
           </button>
         }
         @if (canCreate()) {
@@ -31,11 +32,17 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
             type="button"
             (click)="showCreatePanel.set(!showCreatePanel())"
           >
-            {{ showCreatePanel() ? 'Close' : 'New site' }}
+            {{ showCreatePanel() ? 'Close' : '+ Create New Website' }}
           </button>
         }
       </div>
     </div>
+
+    <section class="studio-card guide-strip" aria-label="How it works">
+      <div class="guide-step"><strong>1. Pick a site</strong><span>Click <em>Edit Site</em> on any card below</span></div>
+      <div class="guide-step"><strong>2. Change look &amp; text</strong><span>Edit words, photos, or choose a Theme</span></div>
+      <div class="guide-step"><strong>3. Go live</strong><span>Click <em>Make Live</em> to share with visitors</span></div>
+    </section>
 
     @if (tenant(); as t) {
       <section class="quota-strip studio-card" aria-label="Workspace quotas">
@@ -62,29 +69,31 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
         <form [formGroup]="createForm" (ngSubmit)="createSite()" novalidate>
           <div class="form-grid">
             <div class="field-group">
-              <label class="field-label" for="site-title">Site title</label>
+              <label class="field-label" for="site-title">Website name</label>
               <input
                 id="site-title"
                 class="studio-input"
                 type="text"
                 formControlName="title"
-                placeholder="Acme Studio"
+                placeholder="e.g. Maria Cake Shop"
+                (input)="onTitleInput()"
               />
             </div>
             <div class="field-group">
-              <label class="field-label" for="site-slug">URL slug</label>
+              <label class="field-label" for="site-slug">Website address (auto-filled)</label>
               <input
                 id="site-slug"
                 class="studio-input"
                 type="text"
                 formControlName="slug"
-                placeholder="acme-studio"
+                placeholder="maria-cake-shop"
+                (input)="slugTouched = true"
               />
             </div>
             <div class="field-group">
-              <label class="field-label" for="site-template">Starter template</label>
+              <label class="field-label" for="site-template">Starting layout</label>
               <select id="site-template" class="studio-select" formControlName="templateId">
-                <option value="">Blank site</option>
+                <option value="">Empty website</option>
                 @for (tpl of templates(); track tpl.id) {
                   <option [value]="tpl.id">{{ tpl.name }}</option>
                 }
@@ -129,19 +138,19 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
 
             <div class="site-actions">
               <a class="studio-btn studio-btn-primary" [routerLink]="['/admin/sites', site.id, 'pages']">
-                Open Studio
+                Edit Site
               </a>
               <a class="studio-btn" [routerLink]="['/admin/sites', site.id, 'themes']">
                 Themes
               </a>
               @if (site.isPublished) {
                 <a class="studio-btn" [routerLink]="['/sites', site.slug, 'home']" target="_blank">
-                  View live
+                  View Live ↗
                 </a>
               }
               @if (canCreate()) {
                 <button class="studio-btn" type="button" (click)="togglePublish(site)">
-                  {{ site.isPublished ? 'Unpublish' : 'Publish' }}
+                  {{ site.isPublished ? 'Hide Site' : 'Make Live' }}
                 </button>
                 <button class="studio-btn studio-btn-danger" type="button" (click)="deleteSite(site)">
                   Trash
@@ -177,6 +186,21 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
       .head-actions {
         display: flex;
         gap: 8px;
+      }
+      .guide-strip {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+        gap: 12px;
+        margin-bottom: 16px;
+        padding: 14px 18px;
+        background: var(--accent-soft);
+        border-color: #bfdbfe;
+      }
+      .guide-step {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        font-size: 13px;
       }
       .quota-strip {
         display: grid;
@@ -264,6 +288,7 @@ export class AdminDashboardComponent implements OnInit {
   readonly creating = signal(false);
   readonly showCreatePanel = signal(false);
   readonly error = signal<string | null>(null);
+  slugTouched = false;
 
   readonly createForm = this.fb.nonNullable.group({
     title: ['', [Validators.required, Validators.maxLength(120)]],
@@ -315,6 +340,12 @@ export class AdminDashboardComponent implements OnInit {
     });
   }
 
+  onTitleInput(): void {
+    if (this.slugTouched) return;
+    const title = this.createForm.controls.title.value;
+    this.createForm.controls.slug.setValue(toUrlSlug(title));
+  }
+
   createSite(): void {
     if (this.createForm.invalid) {
       this.error.set('Enter a valid site title and lowercase alphanumeric slug.');
@@ -335,6 +366,7 @@ export class AdminDashboardComponent implements OnInit {
       next: () => {
         this.creating.set(false);
         this.showCreatePanel.set(false);
+        this.slugTouched = false;
         this.createForm.reset({ title: '', slug: '', templateId: '' });
         this.loadDashboard();
       },

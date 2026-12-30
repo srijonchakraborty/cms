@@ -98,7 +98,7 @@ export class HeroBlockComponent {
   readonly bgStyle = computed(() => {
     const url = safeImageUrl(this.props()['backgroundImageUrl']);
     return url
-      ? `linear-gradient(115deg, rgba(39, 18, 27, 0.78), rgba(157, 23, 77, 0.48)), url("${url}")`
+      ? `linear-gradient(115deg, rgba(15, 23, 42, 0.78), rgba(15, 23, 42, 0.36)), url("${url}")`
       : 'none';
   });
 }

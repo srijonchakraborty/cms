@@ -17,11 +17,11 @@ const sampleSite: Site = {
   slug: 'maria-cake',
   title: 'Maria Cake',
   theme: {
-    primaryColor: '#9d174d',
-    secondaryColor: '#3f1d2b',
-    backgroundColor: '#fffaf7',
-    textColor: '#27121b',
-    fontFamily: 'Inter, system-ui, sans-serif',
+    primaryColor: '#be185d',
+    secondaryColor: '#4c1d3d',
+    backgroundColor: '#fdf8f9',
+    textColor: '#2b1720',
+    fontFamily: 'Georgia, Cambria, serif',
     logoUrl: 'https://example.com/logo.png',
   },
   settings: {},
@@ -41,9 +41,9 @@ describe('Default themes & SiteThemesComponent', () => {
       expect(preset.theme.textColor).toMatch(hexRegex);
       expect(preset.theme.fontFamily.length).toBeGreaterThan(0);
     }
-    expect(detectActiveThemeId(sampleSite.theme)).toBe('warm-artisan');
+    expect(detectActiveThemeId(sampleSite.theme)).toBe('patisserie-blush');
     expect(isHexColorDark('#0b1120')).toBe(true);
-    expect(isHexColorDark('#fffaf7')).toBe(false);
+    expect(isHexColorDark('#fdf8f9')).toBe(false);
   });
 
   it('displays 5 themes, highlights the active theme, and activates a new theme preserving logoUrl', () => {
@@ -74,9 +74,9 @@ describe('Default themes & SiteThemesComponent', () => {
 
     const component = fixture.componentInstance;
     expect(component.themes).toHaveLength(5);
-    expect(component.activeThemeId()).toBe('warm-artisan');
+    expect(component.activeThemeId()).toBe('patisserie-blush');
 
-    const midnight = DEFAULT_THEMES.find((t) => t.id === 'midnight-pro');
+    const midnight = DEFAULT_THEMES.find((t) => t.id === 'midnight-atelier');
     expect(midnight).toBeDefined();
     component.activateTheme(midnight!);
 
@@ -86,6 +86,6 @@ describe('Default themes & SiteThemesComponent', () => {
         logoUrl: 'https://example.com/logo.png',
       },
     });
-    expect(component.activeThemeId()).toBe('midnight-pro');
+    expect(component.activeThemeId()).toBe('midnight-atelier');
   });
 });

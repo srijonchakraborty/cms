@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
-import type { ApiErrorBody, MenuItem } from '../../core/models/cms.models';
+import type { ApiErrorBody, MenuItem, Page } from '../../core/models/cms.models';
 import { CmsApiService } from '../../core/services/cms-api.service';
 import { StatusBannerComponent } from '../../shared/components/status-banner.component';
 
@@ -13,11 +13,14 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="section-bar">
-      <h2 class="section-heading">Navigation Menu</h2>
+      <div>
+        <h2 class="section-heading">Top Navigation Menu</h2>
+        <p class="helper-note">Choose the buttons visitors see at the top of your website.</p>
+      </div>
       <div class="actions">
-        <button class="studio-btn" type="button" (click)="addItem()">+ Add link</button>
+        <button class="studio-btn" type="button" (click)="addItem()">+ Add Button</button>
         <button class="studio-btn studio-btn-primary" type="button" [disabled]="saving()" (click)="save()">
-          {{ saving() ? 'Saving…' : 'Save menu' }}
+          {{ saving() ? 'Saving…' : 'Save Menu' }}
         </button>
       </div>
     </div>
@@ -39,12 +42,26 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
 
         @for (item of items(); track item.id; let idx = $index) {
           <div class="menu-row">
-            <input class="studio-input" type="text" [(ngModel)]="item.label" placeholder="Label (e.g. About)" />
-            <input class="studio-input" type="text" [(ngModel)]="item.pageSlug" placeholder="Page slug (e.g. about)" />
-            <input class="studio-input" type="text" [(ngModel)]="item.url" placeholder="Or external URL (https://...)" />
+            <div>
+              <label class="field-label" [for]="'menu-lbl-' + idx">Button text</label>
+              <input [id]="'menu-lbl-' + idx" class="studio-input" type="text" [(ngModel)]="item.label" placeholder="e.g. Our Cakes" />
+            </div>
+            <div>
+              <label class="field-label" [for]="'menu-page-' + idx">Go to page</label>
+              <select [id]="'menu-page-' + idx" class="studio-select" [(ngModel)]="item.pageSlug">
+                <option [ngValue]="undefined">— Custom web link —</option>
+                @for (p of sitePages(); track p.id) {
+                  <option [value]="p.slug">{{ p.title }} (/{{ p.slug }})</option>
+                }
+              </select>
+            </div>
+            <div>
+              <label class="field-label" [for]="'menu-url-' + idx">Or custom link (optional)</label>
+              <input [id]="'menu-url-' + idx" class="studio-input" type="text" [(ngModel)]="item.url" placeholder="https://..." />
+            </div>
             <div class="row-btns">
-              <button class="studio-btn" type="button" [disabled]="idx === 0" (click)="move(idx, -1)">↑</button>
-              <button class="studio-btn" type="button" [disabled]="idx === items().length - 1" (click)="move(idx, 1)">↓</button>
+              <button class="studio-btn" type="button" [disabled]="idx === 0" aria-label="Move up" (click)="move(idx, -1)">↑</button>
+              <button class="studio-btn" type="button" [disabled]="idx === items().length - 1" aria-label="Move down" (click)="move(idx, 1)">↓</button>
               <button class="studio-btn studio-btn-danger" type="button" (click)="remove(idx)">Remove</button>
             </div>
           </div>
@@ -98,6 +115,7 @@ export class MenuEditorComponent implements OnInit {
   menuName = 'Main Navigation';
 
   readonly items = signal<MenuItem[]>([]);
+  readonly sitePages = signal<Page[]>([]);
   readonly loading = signal(true);
   readonly saving = signal(false);
   readonly error = signal<string | null>(null);
@@ -106,6 +124,11 @@ export class MenuEditorComponent implements OnInit {
   ngOnInit(): void {
     this.siteId = this.route.parent?.snapshot.paramMap.get('siteId') ?? '';
     if (!this.siteId) return;
+
+    this.api.listPages(this.siteId).subscribe({
+      next: (res) => this.sitePages.set(res.items),
+      error: () => {},
+    });
 
     this.api.listMenus(this.siteId).subscribe({
       next: (menus) => {

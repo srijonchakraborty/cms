@@ -13,7 +13,7 @@ import { getBlockComponent } from '../blocks/block-registry';
 import { safeHref, safeImageUrl } from '../blocks/safe-url';
 import type { MenuItem, PageBlock, PublicPagePayload } from '../core/models/cms.models';
 import { CmsApiService } from '../core/services/cms-api.service';
-import { isHexColorDark } from '../core/themes/theme-presets';
+import { resolveSiteThemeTokens } from '../core/themes/theme-presets';
 import { StatusBannerComponent } from '../shared/components/status-banner.component';
 
 @Component({
@@ -312,30 +312,16 @@ export class PublicPageComponent implements OnInit {
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
 
-  readonly primaryColor = computed(
-    () => this.payload()?.site.theme.primaryColor ?? '#1d4ed8',
-  );
-  readonly secondaryColor = computed(
-    () => this.payload()?.site.theme.secondaryColor ?? '#0f172a',
-  );
-  readonly bgColor = computed(
-    () => this.payload()?.site.theme.backgroundColor ?? '#ffffff',
-  );
-  readonly textColor = computed(
-    () => this.payload()?.site.theme.textColor ?? '#18181b',
-  );
-  readonly isDark = computed(() => isHexColorDark(this.bgColor()));
-  readonly surfaceColor = computed(() => (this.isDark() ? '#131c31' : '#ffffff'));
-  readonly borderColor = computed(() =>
-    this.isDark() ? 'rgba(255, 255, 255, 0.14)' : 'rgba(0, 0, 0, 0.08)',
-  );
-  readonly mutedColor = computed(() => (this.isDark() ? '#cbd5e1' : '#52525b'));
-  readonly headerBgColor = computed(() =>
-    this.isDark() ? 'rgba(11, 17, 32, 0.9)' : 'rgba(255, 255, 255, 0.94)',
-  );
-  readonly fontFamily = computed(
-    () => this.payload()?.site.theme.fontFamily ?? 'Inter, system-ui, sans-serif',
-  );
+  readonly themeTokens = computed(() => resolveSiteThemeTokens(this.payload()?.site.theme));
+  readonly primaryColor = computed(() => this.themeTokens().primaryColor);
+  readonly secondaryColor = computed(() => this.themeTokens().secondaryColor);
+  readonly bgColor = computed(() => this.themeTokens().backgroundColor);
+  readonly textColor = computed(() => this.themeTokens().textColor);
+  readonly surfaceColor = computed(() => this.themeTokens().surfaceColor);
+  readonly borderColor = computed(() => this.themeTokens().borderColor);
+  readonly mutedColor = computed(() => this.themeTokens().mutedColor);
+  readonly headerBgColor = computed(() => this.themeTokens().headerBgColor);
+  readonly fontFamily = computed(() => this.themeTokens().fontFamily);
   readonly logoUrl = computed(() => safeImageUrl(this.payload()?.site.theme.logoUrl));
   readonly navItems = computed<MenuItem[]>(() => this.payload()?.menus[0]?.items ?? []);
   readonly socialEntries = computed(() => {

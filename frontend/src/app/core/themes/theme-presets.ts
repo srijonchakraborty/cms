@@ -6,61 +6,63 @@ export interface ThemePreset {
   tagline: string;
   description: string;
   bestFor: string;
-  theme: Required<Pick<SiteTheme, 'primaryColor' | 'secondaryColor' | 'backgroundColor' | 'textColor' | 'fontFamily'>>;
+  theme: Required<
+    Pick<SiteTheme, 'primaryColor' | 'secondaryColor' | 'backgroundColor' | 'textColor' | 'fontFamily'>
+  >;
 }
 
 export const DEFAULT_THEMES: readonly ThemePreset[] = [
   {
-    id: 'modern-studio',
-    name: 'Modern Studio',
-    tagline: 'Crisp geometric clarity',
+    id: 'marketplace-trust',
+    name: 'Marketplace Trust',
+    tagline: 'Crisp showcase & high-contrast clarity',
     description:
-      'Clean slate surfaces, royal blue accents, and balanced sans-serif typography built for universal pages.',
-    bestFor: 'Business, SaaS, Agencies',
+      'Pure white canvas with deep trust blue headers and vibrant sky accents that make photography pop.',
+    bestFor: 'Food Portals, Stores, Catalogues',
     theme: {
-      primaryColor: '#1d4ed8',
-      secondaryColor: '#0f172a',
-      backgroundColor: '#f8fafc',
-      textColor: '#0f172a',
+      primaryColor: '#1e4494',
+      secondaryColor: '#0088cc',
+      backgroundColor: '#ffffff',
+      textColor: '#1f2937',
       fontFamily: 'Inter, system-ui, sans-serif',
     },
   },
   {
-    id: 'warm-artisan',
-    name: 'Warm Artisan',
-    tagline: 'Inviting boutique storefront',
+    id: 'patisserie-blush',
+    name: 'Patisserie Blush',
+    tagline: 'Soft pastel & modern-retro elegance',
     description:
-      'Soft vanilla cream canvas paired with rich berry-rose highlights and warm espresso ink.',
-    bestFor: 'Bakeries, Cafes, Boutiques',
+      'Delicate blush-tinted canvas with rich rose accents and refined serif typography for crafted brands.',
+    bestFor: 'Patisseries, Boutiques, Weddings',
     theme: {
-      primaryColor: '#9d174d',
-      secondaryColor: '#3f1d2b',
-      backgroundColor: '#fffaf7',
-      textColor: '#27121b',
-      fontFamily: 'Inter, system-ui, sans-serif',
-    },
-  },
-  {
-    id: 'editorial-serif',
-    name: 'Editorial Serif',
-    tagline: 'Classic publishing elegance',
-    description:
-      'Warm paper tones with refined serif headings and amber accents for readable long-form pages.',
-    bestFor: 'Blogs, Portfolios, Consulting',
-    theme: {
-      primaryColor: '#b45309',
-      secondaryColor: '#292524',
-      backgroundColor: '#faf7f2',
-      textColor: '#1c1917',
+      primaryColor: '#be185d',
+      secondaryColor: '#4c1d3d',
+      backgroundColor: '#fdf8f9',
+      textColor: '#2b1720',
       fontFamily: 'Georgia, Cambria, serif',
     },
   },
   {
-    id: 'midnight-pro',
-    name: 'Midnight Pro',
+    id: 'artisan-cocoa',
+    name: 'Artisan Cocoa',
+    tagline: 'Warm appetizing bakery & cafe palette',
+    description:
+      'Warm vanilla cream surfaces paired with deep crimson highlights and dark chocolate ink.',
+    bestFor: 'Bakeries, Cafes, Restaurants',
+    theme: {
+      primaryColor: '#991b1b',
+      secondaryColor: '#3e2723',
+      backgroundColor: '#fffaf5',
+      textColor: '#241410',
+      fontFamily: 'Inter, system-ui, sans-serif',
+    },
+  },
+  {
+    id: 'midnight-atelier',
+    name: 'Midnight Atelier',
     tagline: 'High-contrast dark studio',
     description:
-      'Deep midnight canvas with crisp slate cards and electric indigo actions for bold modern brands.',
+      'Deep midnight canvas with slate cards and electric indigo actions for bold modern brands.',
     bestFor: 'Tech, Creative, Luxury',
     theme: {
       primaryColor: '#6366f1',
@@ -75,8 +77,8 @@ export const DEFAULT_THEMES: readonly ThemePreset[] = [
     name: 'Fresh Botanical',
     tagline: 'Calm organic balance',
     description:
-      'Soft mint-tinted canvas with emerald accents and clean contrast suited to community and lifestyle sites.',
-    bestFor: 'Wellness, Education, Local Shops',
+      'Soft mint-tinted canvas with forest emerald accents suited to wellness, lifestyle, and local shops.',
+    bestFor: 'Wellness, Organic, Education',
     theme: {
       primaryColor: '#15803d',
       secondaryColor: '#14532d',
@@ -110,4 +112,34 @@ export function isHexColorDark(hex: string | undefined): boolean {
   const b = Number.parseInt(clean.slice(4, 6), 16);
   const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
   return luminance < 0.45;
+}
+
+export interface ResolvedSiteThemeTokens {
+  primaryColor: string;
+  secondaryColor: string;
+  backgroundColor: string;
+  textColor: string;
+  fontFamily: string;
+  isDark: boolean;
+  surfaceColor: string;
+  borderColor: string;
+  mutedColor: string;
+  headerBgColor: string;
+}
+
+export function resolveSiteThemeTokens(theme?: SiteTheme): ResolvedSiteThemeTokens {
+  const backgroundColor = theme?.backgroundColor ?? '#ffffff';
+  const isDark = isHexColorDark(backgroundColor);
+  return {
+    primaryColor: theme?.primaryColor ?? '#1d4ed8',
+    secondaryColor: theme?.secondaryColor ?? '#0f172a',
+    backgroundColor,
+    textColor: theme?.textColor ?? (isDark ? '#f1f5f9' : '#18181b'),
+    fontFamily: theme?.fontFamily ?? 'Inter, system-ui, sans-serif',
+    isDark,
+    surfaceColor: isDark ? '#131c31' : '#ffffff',
+    borderColor: isDark ? 'rgba(255, 255, 255, 0.14)' : 'rgba(0, 0, 0, 0.08)',
+    mutedColor: isDark ? '#cbd5e1' : '#52525b',
+    headerBgColor: isDark ? 'rgba(11, 17, 32, 0.9)' : 'rgba(255, 255, 255, 0.94)',
+  };
 }

@@ -36,7 +36,26 @@ describe('PageEditorComponent', () => {
           tenantId: 'tenant-1',
           slug: 'demo-site',
           title: 'Demo Site',
-          theme: {},
+          theme: {
+            primaryColor: '#be185d',
+            secondaryColor: '#4c1d3d',
+            backgroundColor: '#fdf8f9',
+            textColor: '#2b1720',
+            fontFamily: 'Georgia, Cambria, serif',
+          },
+          settings: {},
+          isPublished: true,
+          createdAt: '2026-12-28T00:00:00.000Z',
+          updatedAt: '2026-12-28T00:00:00.000Z',
+        }),
+      ),
+      updateSite: vi.fn((_id: string, patch: Record<string, unknown>) =>
+        of({
+          id: 'site-1',
+          tenantId: 'tenant-1',
+          slug: 'demo-site',
+          title: 'Demo Site',
+          theme: (patch['theme'] as Record<string, unknown>) ?? {},
           settings: {},
           isPublished: true,
           createdAt: '2026-12-28T00:00:00.000Z',
@@ -134,5 +153,19 @@ describe('PageEditorComponent', () => {
     expect(apiMock.publishPage).toHaveBeenCalledWith('page-1');
     expect(component.dirty()).toBe(false);
     expect(component.page()?.status).toBe('published');
+  });
+
+  it('applies active site theme tokens to the studio canvas and switches themes live', () => {
+    const { component, apiMock } = setup();
+
+    expect(component.activeThemeId()).toBe('patisserie-blush');
+    expect(component.themeTokens().primaryColor).toBe('#be185d');
+    expect(component.themeTokens().isDark).toBe(false);
+
+    component.applyStudioThemeById('midnight-atelier');
+    expect(apiMock.updateSite).toHaveBeenCalledTimes(1);
+    expect(component.activeThemeId()).toBe('midnight-atelier');
+    expect(component.themeTokens().isDark).toBe(true);
+    expect(component.themeTokens().backgroundColor).toBe('#0b1120');
   });
 });

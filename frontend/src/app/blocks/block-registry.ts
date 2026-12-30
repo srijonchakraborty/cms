@@ -19,8 +19,8 @@ export interface BlockDefinition {
 const REGISTRY_ENTRIES: BlockDefinition[] = [
   {
     type: 'hero',
-    label: 'Hero',
-    description: 'Large headline banner with optional subtitle and CTA button.',
+    label: 'Top Banner',
+    description: 'Big headline, short intro & main button at the top.',
     component: HeroBlockComponent,
     defaultProps: () => ({
       heading: 'Build clarity at scale',
@@ -32,8 +32,8 @@ const REGISTRY_ENTRIES: BlockDefinition[] = [
   },
   {
     type: 'text',
-    label: 'Rich Text',
-    description: 'Formatted editorial copy with headings and links.',
+    label: 'Text & Story',
+    description: 'Write paragraphs, headings, lists, or owner details.',
     component: TextBlockComponent,
     defaultProps: () => ({
       heading: 'Section title',
@@ -42,8 +42,8 @@ const REGISTRY_ENTRIES: BlockDefinition[] = [
   },
   {
     type: 'image',
-    label: 'Image',
-    description: 'Single media image with alt text and caption.',
+    label: 'Single Photo',
+    description: 'Show one large photo with a title.',
     component: ImageBlockComponent,
     defaultProps: () => ({
       url: 'https://placehold.co/960x540/png',
@@ -53,8 +53,8 @@ const REGISTRY_ENTRIES: BlockDefinition[] = [
   },
   {
     type: 'gallery',
-    label: 'Gallery',
-    description: 'Responsive grid of curated images.',
+    label: 'Photo Grid',
+    description: 'Display multiple cakes or products in neat cards.',
     component: GalleryBlockComponent,
     defaultProps: () => ({
       heading: 'Gallery',
@@ -66,8 +66,8 @@ const REGISTRY_ENTRIES: BlockDefinition[] = [
   },
   {
     type: 'button',
-    label: 'Button',
-    description: 'Standalone call-to-action link button.',
+    label: 'Action Button',
+    description: 'A clickable button that opens another page or link.',
     component: ButtonBlockComponent,
     defaultProps: () => ({
       label: 'Learn more',
@@ -78,8 +78,8 @@ const REGISTRY_ENTRIES: BlockDefinition[] = [
   },
   {
     type: 'contact_form',
-    label: 'Contact Form',
-    description: 'Lead capture form with spam protection.',
+    label: 'Contact / Order Form',
+    description: 'Let visitors send you messages or orders.',
     component: ContactFormBlockComponent,
     defaultProps: () => ({
       formKey: 'contact',
@@ -94,8 +94,8 @@ const REGISTRY_ENTRIES: BlockDefinition[] = [
   },
   {
     type: 'footer',
-    label: 'Footer',
-    description: 'Copyright line and footer navigation links.',
+    label: 'Bottom Footer',
+    description: 'Copyright line and helpful links at the bottom.',
     component: FooterBlockComponent,
     defaultProps: () => ({
       copyrightText: '© 2026 Company Name. All rights reserved.',

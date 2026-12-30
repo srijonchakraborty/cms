@@ -4,6 +4,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import type { ApiErrorBody, Page } from '../../core/models/cms.models';
 import { CmsApiService } from '../../core/services/cms-api.service';
+import { toUrlSlug } from '../../core/utils/slugify';
 import { StatusBannerComponent } from '../../shared/components/status-banner.component';
 
 @Component({
@@ -13,9 +14,12 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="section-bar">
-      <h2 class="section-heading">Pages</h2>
+      <div>
+        <h2 class="section-heading">Website Pages</h2>
+        <p class="helper-note">Click <strong>Edit Page</strong> to add text, photos, or forms.</p>
+      </div>
       <button class="studio-btn studio-btn-primary" type="button" (click)="showNew.set(!showNew())">
-        {{ showNew() ? 'Cancel' : 'New page' }}
+        {{ showNew() ? 'Cancel' : '+ New Page' }}
       </button>
     </div>
 
@@ -23,16 +27,30 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
       <form class="studio-card create-box" [formGroup]="form" (ngSubmit)="createPage()" novalidate>
         <div class="create-grid">
           <div class="field-group">
-            <label class="field-label" for="page-title">Page title</label>
-            <input id="page-title" class="studio-input" type="text" formControlName="title" placeholder="About Us" />
+            <label class="field-label" for="page-title">Page name</label>
+            <input
+              id="page-title"
+              class="studio-input"
+              type="text"
+              formControlName="title"
+              placeholder="e.g. Our Cakes"
+              (input)="onTitleInput()"
+            />
           </div>
           <div class="field-group">
-            <label class="field-label" for="page-slug">Slug</label>
-            <input id="page-slug" class="studio-input" type="text" formControlName="slug" placeholder="about" />
+            <label class="field-label" for="page-slug">Page web address (auto-filled)</label>
+            <input
+              id="page-slug"
+              class="studio-input"
+              type="text"
+              formControlName="slug"
+              placeholder="our-cakes"
+              (input)="slugTouched = true"
+            />
           </div>
         </div>
         <button class="studio-btn studio-btn-primary" type="submit" [disabled]="creating()">
-          {{ creating() ? 'Creating…' : 'Create page' }}
+          {{ creating() ? 'Creating…' : 'Create Page' }}
         </button>
       </form>
     }
@@ -51,10 +69,10 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
         <table class="studio-table">
           <thead>
             <tr>
-              <th>Title</th>
-              <th>Slug</th>
-              <th>Status</th>
-              <th>Blocks</th>
+              <th>Page</th>
+              <th>Web Address</th>
+              <th>Visibility</th>
+              <th>Sections</th>
               <th class="actions-col">Actions</th>
             </tr>
           </thead>
@@ -65,16 +83,18 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
                 <td class="mono">/{{ page.slug }}</td>
                 <td>
                   <span class="badge" [class.badge-published]="page.status === 'published'" [class.badge-draft]="page.status !== 'published'">
-                    {{ page.status }}
+                    {{ page.status === 'published' ? 'Live' : 'Draft' }}
                   </span>
                 </td>
                 <td class="tabular-nums">{{ page.blocks.length }}</td>
                 <td class="actions-col">
                   <div class="row-actions">
                     <a class="studio-btn studio-btn-primary" [routerLink]="['/admin/pages', page.id, 'edit']">
-                      Edit blocks
+                      Edit Page
                     </a>
-                    <button class="studio-btn" type="button" (click)="publish(page)">Publish</button>
+                    <button class="studio-btn" type="button" (click)="publish(page)">
+                      {{ page.status === 'published' ? 'Update Live' : 'Make Live' }}
+                    </button>
                     <button class="studio-btn studio-btn-danger" type="button" (click)="remove(page)">
                       Trash
                     </button>
@@ -157,6 +177,7 @@ export class SitePagesComponent implements OnInit {
   readonly creating = signal(false);
   readonly showNew = signal(false);
   readonly error = signal<string | null>(null);
+  slugTouched = false;
 
   readonly form = this.fb.nonNullable.group({
     title: ['', [Validators.required]],
@@ -183,6 +204,12 @@ export class SitePagesComponent implements OnInit {
     });
   }
 
+  onTitleInput(): void {
+    if (this.slugTouched) return;
+    const title = this.form.controls.title.value;
+    this.form.controls.slug.setValue(toUrlSlug(title));
+  }
+
   createPage(): void {
     if (this.form.invalid || !this.siteId) {
       this.error.set('Enter a valid page title and lowercase slug.');
@@ -196,6 +223,7 @@ export class SitePagesComponent implements OnInit {
       next: (created) => {
         this.creating.set(false);
         this.showNew.set(false);
+        this.slugTouched = false;
         this.form.reset({ title: '', slug: '' });
         this.pages.update((list) => [...list, created]);
       },

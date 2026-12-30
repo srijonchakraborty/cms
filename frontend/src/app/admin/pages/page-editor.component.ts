@@ -26,8 +26,14 @@ import type {
   Page,
   PageBlock,
   PageRevision,
+  Site,
 } from '../../core/models/cms.models';
 import { CmsApiService } from '../../core/services/cms-api.service';
+import {
+  DEFAULT_THEMES,
+  detectActiveThemeId,
+  resolveSiteThemeTokens,
+} from '../../core/themes/theme-presets';
 import { StatusBannerComponent } from '../../shared/components/status-banner.component';
 import {
   BlockInspectorComponent,
@@ -56,8 +62,8 @@ type EditorMediaTarget = MediaPickTarget | { kind: 'seo_image' };
     <header class="editor-topbar studio-card">
       <div class="topbar-left">
         @if (page(); as p) {
-          <a class="studio-btn" [routerLink]="['/admin/sites', p.siteId, 'pages']">← Pages</a>
-          <div class="doc-summary">
+          <a class="studio-btn" [routerLink]="['/admin/sites', p.siteId, 'pages']">← Back</a>
+          <div>
             <div class="doc-title-line">
               <h1 class="editor-title">{{ title() || p.title }}</h1>
               <span
@@ -65,30 +71,30 @@ type EditorMediaTarget = MediaPickTarget | { kind: 'seo_image' };
                 [class.badge-published]="p.status === 'published'"
                 [class.badge-draft]="p.status !== 'published'"
               >
-                {{ p.status }}
+                {{ p.status === 'published' ? 'Live' : 'Draft' }}
               </span>
             </div>
-            <div class="save-state">
+            <div class="helper-note">
               @if (saving()) {
                 Saving changes…
               } @else if (dirty()) {
-                Unsaved changes
+                Not saved yet
               } @else {
-                All changes saved
+                Saved
               }
             </div>
           </div>
         }
       </div>
 
-      <div class="topbar-center" role="group" aria-label="Preview viewport">
+      <div class="topbar-center" role="group" aria-label="Screen size preview">
         <button
           type="button"
           class="vp-btn"
           [class.active]="deviceMode() === 'desktop'"
           (click)="deviceMode.set('desktop')"
         >
-          Desktop
+          Computer
         </button>
         <button
           type="button"
@@ -104,7 +110,7 @@ type EditorMediaTarget = MediaPickTarget | { kind: 'seo_image' };
           [class.active]="deviceMode() === 'mobile'"
           (click)="deviceMode.set('mobile')"
         >
-          Mobile
+          Phone
         </button>
       </div>
 
@@ -134,7 +140,7 @@ type EditorMediaTarget = MediaPickTarget | { kind: 'seo_image' };
         </button>
         @if (livePagePath(); as livePath) {
           <a class="studio-btn" [href]="livePath" target="_blank" rel="noopener">
-            View live ↗
+            View Live ↗
           </a>
         }
         <button
@@ -143,7 +149,7 @@ type EditorMediaTarget = MediaPickTarget | { kind: 'seo_image' };
           [disabled]="saving() || !page()"
           (click)="saveDraft()"
         >
-          Save draft
+          Save
         </button>
         <button
           class="studio-btn studio-btn-primary"
@@ -151,7 +157,7 @@ type EditorMediaTarget = MediaPickTarget | { kind: 'seo_image' };
           [disabled]="saving() || !page()"
           (click)="publish()"
         >
-          {{ page()?.status === 'published' ? 'Update' : 'Publish' }}
+          {{ page()?.status === 'published' ? 'Save & Update' : 'Make Live' }}
         </button>
       </div>
     </header>
@@ -162,7 +168,7 @@ type EditorMediaTarget = MediaPickTarget | { kind: 'seo_image' };
       </div>
     }
 
-    <app-status-banner [loading]="loading()" [error]="error()" loadingText="Loading page editor…" />
+    <app-status-banner [loading]="loading()" [error]="error()" loadingText="Opening your page…" />
 
     @if (!loading() && page()) {
       <div
@@ -170,8 +176,7 @@ type EditorMediaTarget = MediaPickTarget | { kind: 'seo_image' };
         [class.left-collapsed]="!leftPanelOpen()"
         [class.right-collapsed]="!rightPanelOpen()"
       >
-        <!-- Left Rail: Block Inserter & Document Outline -->
-        <aside class="studio-card side-panel" aria-label="Block inserter and document outline">
+        <aside class="studio-card side-panel" aria-label="Add parts and page order">
           <div class="panel-tabs" role="tablist">
             <button
               type="button"
@@ -181,7 +186,7 @@ type EditorMediaTarget = MediaPickTarget | { kind: 'seo_image' };
               [class.active]="leftPanelTab() === 'blocks'"
               (click)="leftPanelTab.set('blocks')"
             >
-              + Blocks
+              + Add Part
             </button>
             <button
               type="button"
@@ -191,7 +196,7 @@ type EditorMediaTarget = MediaPickTarget | { kind: 'seo_image' };
               [class.active]="leftPanelTab() === 'outline'"
               (click)="leftPanelTab.set('outline')"
             >
-              Outline ({{ blocks().length }})
+              Page Order ({{ blocks().length }})
             </button>
           </div>
 
@@ -216,7 +221,7 @@ type EditorMediaTarget = MediaPickTarget | { kind: 'seo_image' };
                   <span class="tile-desc">{{ def.description }}</span>
                 </button>
               } @empty {
-                <p class="muted-note">No blocks match "{{ blockSearch() }}".</p>
+                <p class="helper-note">No blocks match "{{ blockSearch() }}".</p>
               }
             </div>
           } @else {
@@ -267,7 +272,7 @@ type EditorMediaTarget = MediaPickTarget | { kind: 'seo_image' };
                   </div>
                 </div>
               } @empty {
-                <p class="muted-note">No blocks yet. Switch to "+ Blocks" to add one.</p>
+                <p class="helper-note">No sections yet. Switch to "+ Add Part" to add one.</p>
               }
             </div>
           }
@@ -283,9 +288,22 @@ type EditorMediaTarget = MediaPickTarget | { kind: 'seo_image' };
             >
               {{ leftPanelOpen() ? 'Hide inserter' : 'Show inserter' }}
             </button>
-            <span class="canvas-hint">
-              Click any block to edit • Drag blocks or use ↑↓ to reorder
-            </span>
+            <div class="theme-bar-pick">
+              <label class="theme-bar-label" for="studio-theme-select">Theme</label>
+              <select
+                id="studio-theme-select"
+                class="studio-select theme-bar-select"
+                [ngModel]="activeThemeId() ?? ''"
+                (ngModelChange)="applyStudioThemeById($event)"
+              >
+                @if (!activeThemeId()) {
+                  <option value="">Custom theme</option>
+                }
+                @for (t of defaultThemes; track t.id) {
+                  <option [value]="t.id">{{ t.name }}</option>
+                }
+              </select>
+            </div>
             <button
               type="button"
               class="studio-btn"
@@ -300,6 +318,15 @@ type EditorMediaTarget = MediaPickTarget | { kind: 'seo_image' };
             [class.vp-desktop]="deviceMode() === 'desktop'"
             [class.vp-tablet]="deviceMode() === 'tablet'"
             [class.vp-mobile]="deviceMode() === 'mobile'"
+            [style.--site-primary]="themeTokens().primaryColor"
+            [style.--site-secondary]="themeTokens().secondaryColor"
+            [style.--site-surface]="themeTokens().surfaceColor"
+            [style.--site-border]="themeTokens().borderColor"
+            [style.--site-ink]="themeTokens().textColor"
+            [style.--site-ink-muted]="themeTokens().mutedColor"
+            [style.background-color]="themeTokens().backgroundColor"
+            [style.color]="themeTokens().textColor"
+            [style.font-family]="themeTokens().fontFamily"
           >
             <div class="canvas-doc-header">
               <label class="sr-only" for="canvas-page-title">Page title</label>
@@ -319,7 +346,7 @@ type EditorMediaTarget = MediaPickTarget | { kind: 'seo_image' };
             @if (blocks().length === 0) {
               <div class="empty-canvas">
                 <p class="empty-heading">Start building your page</p>
-                <p class="muted-note" style="margin-bottom: 14px;">
+                <p class="helper-note" style="margin-bottom: 14px;">
                   Choose a starter block below or pick any block from the left panel.
                 </p>
                 <div class="quick-starter-row">
@@ -455,26 +482,26 @@ type EditorMediaTarget = MediaPickTarget | { kind: 'seo_image' };
         <!-- Right Rail: Block Inspector & Page Settings -->
         <aside class="studio-card side-panel" aria-label="Block and page inspector">
           <div class="panel-tabs" role="tablist">
-            <button
-              type="button"
-              role="tab"
-              class="panel-tab"
-              [attr.aria-selected]="inspectorTab() === 'block'"
-              [class.active]="inspectorTab() === 'block'"
-              (click)="inspectorTab.set('block')"
-            >
-              Block
-            </button>
-            <button
-              type="button"
-              role="tab"
-              class="panel-tab"
-              [attr.aria-selected]="inspectorTab() === 'page'"
-              [class.active]="inspectorTab() === 'page'"
-              (click)="openPageTab()"
-            >
-              Page &amp; SEO
-            </button>
+              <button
+                type="button"
+                role="tab"
+                class="panel-tab"
+                [attr.aria-selected]="inspectorTab() === 'block'"
+                [class.active]="inspectorTab() === 'block'"
+                (click)="inspectorTab.set('block')"
+              >
+                Edit Part
+              </button>
+              <button
+                type="button"
+                role="tab"
+                class="panel-tab"
+                [attr.aria-selected]="inspectorTab() === 'page'"
+                [class.active]="inspectorTab() === 'page'"
+                (click)="openPageTab()"
+              >
+                Page &amp; Look
+              </button>
           </div>
 
           @if (inspectorTab() === 'block') {
@@ -485,6 +512,23 @@ type EditorMediaTarget = MediaPickTarget | { kind: 'seo_image' };
             />
           } @else {
             <div class="page-settings">
+              <h2 class="rail-heading">Site Theme</h2>
+              <div class="theme-chip-list">
+                @for (t of defaultThemes; track t.id) {
+                  <button
+                    type="button"
+                    class="theme-chip"
+                    [class.active]="activeThemeId() === t.id"
+                    (click)="applyStudioThemeById(t.id)"
+                  >
+                    <span class="chip-dot" [style.background-color]="t.theme.primaryColor"></span>
+                    <span>{{ t.name }}</span>
+                  </button>
+                }
+              </div>
+
+              <hr class="divider" />
+
               <h2 class="rail-heading">URL &amp; Visibility</h2>
               <div class="field-group">
                 <label class="field-label" for="ed-slug">URL slug</label>
@@ -609,7 +653,7 @@ type EditorMediaTarget = MediaPickTarget | { kind: 'seo_image' };
                   </button>
                 </div>
               } @empty {
-                <p class="muted-note">No revisions saved yet.</p>
+                <p class="helper-note">No revisions saved yet.</p>
               }
             </div>
           }
@@ -631,464 +675,91 @@ type EditorMediaTarget = MediaPickTarget | { kind: 'seo_image' };
         display: flex;
         justify-content: space-between;
         align-items: center;
-        gap: 12px;
+        gap: 10px;
         flex-wrap: wrap;
-        margin-bottom: 14px;
-        padding: 12px 16px;
+        margin-bottom: 12px;
+        padding: 10px 14px;
         position: sticky;
-        top: 8px;
+        top: 6px;
         z-index: 25;
       }
-      .topbar-left {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-      }
-      .doc-title-line {
+      .topbar-left, .doc-title-line, .topbar-actions, .bar-left, .bar-right, .quick-seg, .btn-row, .input-with-btn, .rev-head {
         display: flex;
         align-items: center;
         gap: 8px;
-      }
-      .editor-title {
-        margin: 0;
-        font-size: 16px;
-        font-weight: 600;
-      }
-      .save-state {
-        font-size: 12px;
-        color: var(--ink-muted);
-      }
-      .topbar-center {
-        display: inline-flex;
-        padding: 3px;
-        border-radius: var(--radius-md);
-        background: var(--bg-subtle);
-        border: 1px solid var(--border-hairline);
-      }
-      .vp-btn {
-        border: 0;
-        background: transparent;
-        padding: 5px 10px;
-        border-radius: var(--radius-sm);
-        font-family: inherit;
-        font-size: 12px;
-        font-weight: 500;
-        color: var(--ink-secondary);
-        cursor: pointer;
-      }
-      .vp-btn.active {
-        background: var(--bg-surface);
-        color: var(--ink-primary);
-        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
-      }
-      .topbar-actions {
-        display: flex;
         flex-wrap: wrap;
-        gap: 8px;
+      }
+      .rev-head, .block-floating-bar, .revision-row, .canvas-controls-bar {
+        display: flex;
+        justify-content: space-between;
         align-items: center;
-      }
-      .studio-layout {
-        display: grid;
-        grid-template-columns: 264px 1fr 310px;
-        gap: 16px;
-        align-items: start;
-      }
-      .studio-layout.left-collapsed {
-        grid-template-columns: 1fr 310px;
-      }
-      .studio-layout.left-collapsed aside:first-child {
-        display: none;
-      }
-      .studio-layout.right-collapsed {
-        grid-template-columns: 264px 1fr;
-      }
-      .studio-layout.right-collapsed aside:last-child {
-        display: none;
-      }
-      .studio-layout.left-collapsed.right-collapsed {
-        grid-template-columns: 1fr;
-      }
-      .side-panel {
-        padding: 14px;
-        position: sticky;
-        top: 84px;
-        max-height: calc(100vh - 104px);
-        overflow-y: auto;
-      }
-      .panel-tabs {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 4px;
-        padding: 3px;
-        background: var(--bg-subtle);
-        border-radius: var(--radius-md);
-        margin-bottom: 14px;
-      }
-      .panel-tab {
-        border: 0;
-        background: transparent;
-        padding: 7px 10px;
-        border-radius: var(--radius-sm);
-        font-family: inherit;
-        font-size: 12px;
-        font-weight: 600;
-        color: var(--ink-secondary);
-        cursor: pointer;
-      }
-      .panel-tab.active {
-        background: var(--bg-surface);
-        color: var(--ink-primary);
-        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
-      }
-      .palette-grid {
-        display: grid;
-        grid-template-columns: 1fr;
         gap: 8px;
+        width: 100%;
       }
+      .editor-title { margin: 0; font-size: 16px; font-weight: 600; }
+      .topbar-center { display: inline-flex; padding: 3px; border-radius: var(--radius-md); background: var(--bg-subtle); border: 1px solid var(--border-hairline); }
+      .vp-btn { border: 0; background: transparent; padding: 5px 10px; border-radius: var(--radius-sm); font: inherit; font-size: 13px; font-weight: 500; color: var(--ink-secondary); cursor: pointer; }
+      .vp-btn.active { background: var(--bg-surface); color: var(--ink-primary); box-shadow: 0 1px 2px rgba(0,0,0,0.08); }
+      .studio-layout { display: grid; grid-template-columns: 260px 1fr 300px; gap: 14px; align-items: start; }
+      .studio-layout.left-collapsed { grid-template-columns: 1fr 300px; }
+      .studio-layout.left-collapsed aside:first-child,
+      .studio-layout.right-collapsed aside:last-child { display: none; }
+      .studio-layout.right-collapsed { grid-template-columns: 260px 1fr; }
+      .studio-layout.left-collapsed.right-collapsed { grid-template-columns: 1fr; }
+      .side-panel { padding: 14px; position: sticky; top: 80px; max-height: calc(100vh - 96px); overflow-y: auto; }
+      .palette-grid, .outline-list { display: flex; flex-direction: column; gap: 8px; }
       .palette-tile {
-        text-align: left;
-        padding: 10px;
-        border-radius: var(--radius-md);
-        border: 1px solid var(--border-hairline);
-        background: var(--bg-canvas);
-        cursor: pointer;
-        display: grid;
-        grid-template-columns: 24px 1fr;
-        column-gap: 8px;
-        row-gap: 2px;
-        align-items: start;
+        text-align: left; padding: 10px; border-radius: var(--radius-md); border: 1px solid var(--border-hairline);
+        background: var(--bg-canvas); cursor: pointer; display: grid; grid-template-columns: 24px 1fr; column-gap: 8px;
       }
-      .palette-tile:hover {
-        border-color: var(--accent-primary);
-        background: var(--accent-soft);
-      }
-      .tile-icon {
-        grid-row: 1 / span 2;
-        font-size: 15px;
-        line-height: 1.3;
-      }
-      .tile-label {
-        font-size: 13px;
-        font-weight: 600;
-        color: var(--ink-primary);
-      }
-      .tile-desc {
-        font-size: 11px;
-        color: var(--ink-muted);
-      }
-      .outline-list {
-        display: flex;
-        flex-direction: column;
-        gap: 6px;
-      }
-      .outline-row {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 6px;
-        padding: 6px 8px;
-        border-radius: var(--radius-md);
-        border: 1px solid var(--border-hairline);
-        background: var(--bg-canvas);
-      }
-      .outline-row.selected {
-        border-color: var(--accent-primary);
-        background: var(--accent-soft);
-      }
-      .outline-select {
-        border: 0;
-        background: transparent;
-        padding: 0;
-        text-align: left;
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        flex: 1;
-        min-width: 0;
-        cursor: pointer;
-      }
-      .outline-info {
-        display: flex;
-        flex-direction: column;
-        min-width: 0;
-      }
-      .outline-info strong {
-        font-size: 12px;
-        color: var(--ink-primary);
-      }
-      .outline-info span {
-        font-size: 11px;
-        color: var(--ink-muted);
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-      .outline-actions {
-        display: flex;
-        gap: 2px;
-      }
-      .canvas-stage {
-        min-width: 0;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 10px;
-      }
-      .canvas-controls-bar {
-        width: 100%;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 10px;
-        flex-wrap: wrap;
-      }
-      .canvas-hint {
-        font-size: 12px;
-        color: var(--ink-muted);
-      }
-      .canvas-sheet {
-        width: 100%;
-        padding: 28px;
-        transition: max-width 0.18s ease;
-      }
-      .canvas-sheet.vp-desktop {
-        max-width: 880px;
-      }
-      .canvas-sheet.vp-tablet {
-        max-width: 768px;
-      }
-      .canvas-sheet.vp-mobile {
-        max-width: 390px;
-        padding: 16px;
-      }
-      .canvas-doc-header {
-        margin-bottom: 22px;
-        padding-bottom: 14px;
-        border-bottom: 1px solid var(--border-hairline);
-      }
-      .canvas-title-input {
-        width: 100%;
-        border: 0;
-        background: transparent;
-        font-family: inherit;
-        font-size: clamp(24px, 3vw, 32px);
-        font-weight: 700;
-        letter-spacing: -0.02em;
-        color: var(--ink-primary);
-        padding: 4px 0;
-      }
-      .canvas-title-input:focus {
-        outline: none;
-        box-shadow: inset 0 -2px 0 var(--accent-primary);
-      }
-      .canvas-permalink {
-        font-family: var(--font-mono);
-        font-size: 12px;
-        color: var(--ink-muted);
-        margin-top: 4px;
-      }
-      .empty-canvas {
-        text-align: center;
-        padding: 36px 20px;
-        border: 1px dashed var(--border-strong);
-        border-radius: var(--radius-lg);
-        background: var(--bg-canvas);
-      }
-      .empty-heading {
-        margin: 0 0 6px;
-        font-size: 16px;
-        font-weight: 600;
-      }
-      .quick-starter-row {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: center;
-        gap: 8px;
-      }
-      .canvas-block {
-        position: relative;
-        border: 1.5px solid transparent;
-        border-radius: var(--radius-lg);
-        padding: 10px 12px;
-        transition: border-color 0.12s ease, box-shadow 0.12s ease;
-        cursor: pointer;
-      }
-      .canvas-block:hover {
-        border-color: var(--border-strong);
-      }
-      .canvas-block.selected {
-        border-color: var(--accent-primary);
-        box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.1);
-      }
-      .canvas-block.drag-over {
-        border-top: 3px solid var(--accent-primary);
-      }
-      .block-floating-bar {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 8px;
-        flex-wrap: wrap;
-        padding-bottom: 8px;
-        margin-bottom: 8px;
-        border-bottom: 1px solid var(--border-hairline);
-      }
-      .bar-left,
-      .bar-right {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        flex-wrap: wrap;
-      }
-      .drag-grip {
-        cursor: grab;
-        color: var(--ink-muted);
-        font-weight: 700;
-        user-select: none;
-      }
-      .quick-seg {
-        display: inline-flex;
-        gap: 2px;
-      }
-      .mini-btn {
-        border: 1px solid var(--border-hairline);
-        background: var(--bg-surface);
-        color: var(--ink-secondary);
-        border-radius: var(--radius-sm);
-        padding: 3px 7px;
-        font-family: inherit;
-        font-size: 11px;
-        font-weight: 600;
-        cursor: pointer;
-      }
-      .mini-btn:hover:not(:disabled) {
-        background: var(--bg-subtle);
-        color: var(--ink-primary);
-      }
-      .mini-btn.active {
-        background: var(--accent-soft);
-        border-color: #bfdbfe;
-        color: var(--accent-primary);
-      }
-      .mini-btn:disabled {
-        opacity: 0.4;
-        cursor: not-allowed;
-      }
-      .mini-btn.danger {
-        color: var(--status-danger);
-        border-color: #fecaca;
-      }
-      .inserter-gap {
-        position: relative;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        padding: 6px 0;
-      }
-      .gap-plus-btn {
-        border: 1px dashed var(--border-strong);
-        background: var(--bg-canvas);
-        color: var(--ink-muted);
-        border-radius: 999px;
-        padding: 2px 12px;
-        font-family: inherit;
-        font-size: 11px;
-        font-weight: 600;
-        cursor: pointer;
-        opacity: 0.72;
-      }
-      .gap-plus-btn:hover {
-        opacity: 1;
-        border-color: var(--accent-primary);
-        color: var(--accent-primary);
-        background: var(--accent-soft);
-      }
-      .gap-popover {
-        margin-top: 8px;
-        padding: 10px;
-        display: flex;
-        flex-wrap: wrap;
-        gap: 6px;
-        justify-content: center;
-        z-index: 15;
-      }
-      .gap-option {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        padding: 6px 10px;
-        border-radius: var(--radius-md);
-        border: 1px solid var(--border-hairline);
-        background: var(--bg-canvas);
-        font-family: inherit;
-        font-size: 12px;
-        font-weight: 600;
-        cursor: pointer;
-      }
-      .gap-option:hover {
-        border-color: var(--accent-primary);
-        background: var(--accent-soft);
-      }
-      .rail-heading {
-        margin: 0 0 10px;
-        font-size: 12px;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-        color: var(--ink-muted);
-      }
-      .divider {
-        border: 0;
-        border-top: 1px solid var(--border-hairline);
-        margin: 14px 0;
-      }
-      .btn-row {
-        display: flex;
-        gap: 6px;
-      }
-      .input-with-btn {
-        display: flex;
-        gap: 6px;
-      }
-      .input-with-btn .studio-input {
-        flex: 1;
-        min-width: 0;
-      }
-      .rev-head {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: 8px;
-      }
-      .revision-row {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 8px;
-        padding: 7px 0;
-        border-bottom: 1px solid var(--border-hairline);
-        font-size: 11px;
-      }
-      .rev-time {
-        color: var(--ink-secondary);
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-      .muted-note {
-        margin: 0;
-        font-size: 12px;
-        color: var(--ink-muted);
-      }
+      .palette-tile:hover, .gap-option:hover { border-color: var(--accent-primary); background: var(--accent-soft); }
+      .tile-icon { grid-row: 1 / span 2; font-size: 16px; }
+      .tile-label { font-size: 14px; font-weight: 600; color: var(--ink-primary); }
+      .tile-desc { font-size: 12px; color: var(--ink-muted); }
+      .outline-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 8px; border-radius: var(--radius-md); border: 1px solid var(--border-hairline); background: var(--bg-canvas); }
+      .outline-row.selected { border-color: var(--accent-primary); background: var(--accent-soft); }
+      .outline-select { border: 0; background: transparent; padding: 0; text-align: left; display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; cursor: pointer; }
+      .outline-info { display: flex; flex-direction: column; min-width: 0; font-size: 12px; }
+      .outline-info span { font-size: 11px; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .outline-actions { display: flex; gap: 2px; }
+      .canvas-stage { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+      .theme-bar-pick { display: inline-flex; align-items: center; gap: 6px; }
+      .theme-bar-label { font-size: 13px; font-weight: 600; color: var(--ink-muted); }
+      .theme-bar-select { width: auto; padding: 5px 10px; font-size: 13px; }
+      .theme-chip-list { display: flex; flex-wrap: wrap; gap: 6px; }
+      .theme-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 999px; border: 1px solid var(--border-hairline); background: var(--bg-canvas); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+      .theme-chip.active { border-color: var(--accent-primary); background: var(--accent-soft); color: var(--accent-primary); }
+      .chip-dot { width: 10px; height: 10px; border-radius: 999px; }
+      .canvas-sheet { width: 100%; padding: 26px; transition: max-width 0.18s ease; }
+      .canvas-sheet.vp-desktop { max-width: 880px; }
+      .canvas-sheet.vp-tablet { max-width: 768px; }
+      .canvas-sheet.vp-mobile { max-width: 390px; padding: 16px; }
+      .canvas-doc-header { margin-bottom: 20px; padding-bottom: 12px; border-bottom: 1px solid var(--site-border, var(--border-hairline)); }
+      .canvas-title-input { width: 100%; border: 0; background: transparent; font: inherit; font-size: clamp(24px, 3vw, 32px); font-weight: 700; color: var(--site-ink, var(--ink-primary)); padding: 4px 0; }
+      .canvas-title-input:focus { outline: none; box-shadow: inset 0 -2px 0 var(--site-primary, var(--accent-primary)); }
+      .canvas-permalink { font-family: var(--font-mono); font-size: 12px; color: var(--site-ink-muted, var(--ink-muted)); margin-top: 4px; }
+      .empty-canvas { text-align: center; padding: 32px 18px; border: 1px dashed var(--border-strong); border-radius: var(--radius-lg); background: var(--bg-canvas); }
+      .empty-heading { margin: 0 0 6px; font-size: 16px; font-weight: 600; }
+      .quick-starter-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+      .canvas-block { border: 1.5px solid transparent; border-radius: var(--radius-lg); padding: 10px; cursor: pointer; }
+      .canvas-block:hover { border-color: var(--border-strong); }
+      .canvas-block.selected { border-color: var(--accent-primary); box-shadow: 0 0 0 3px rgba(29,78,216,0.1); }
+      .canvas-block.drag-over { border-top: 3px solid var(--accent-primary); }
+      .block-floating-bar { padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid var(--border-hairline); flex-wrap: wrap; }
+      .drag-grip { cursor: grab; color: var(--ink-muted); font-weight: 700; user-select: none; }
+      .inserter-gap { display: flex; flex-direction: column; align-items: center; padding: 6px 0; }
+      .gap-plus-btn { border: 1px dashed var(--border-strong); background: var(--bg-canvas); color: var(--ink-muted); border-radius: 999px; padding: 3px 12px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+      .gap-plus-btn:hover { border-color: var(--accent-primary); color: var(--accent-primary); background: var(--accent-soft); }
+      .gap-popover { margin-top: 8px; padding: 10px; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+      .gap-option { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: var(--radius-md); border: 1px solid var(--border-hairline); background: var(--bg-canvas); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+      .rail-heading { margin: 0 0 10px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink-muted); }
+      .divider { border: 0; border-top: 1px solid var(--border-hairline); margin: 14px 0; }
+      .input-with-btn .studio-input { flex: 1; min-width: 0; }
+      .revision-row { padding: 7px 0; border-bottom: 1px solid var(--border-hairline); font-size: 12px; }
+      .rev-time { color: var(--ink-secondary); overflow: hidden; text-overflow: ellipsis; }
       @media (max-width: 1180px) {
-        .studio-layout,
-        .studio-layout.left-collapsed,
-        .studio-layout.right-collapsed {
-          grid-template-columns: 1fr;
-        }
-        .side-panel {
-          position: static;
-          max-height: none;
-        }
+        .studio-layout, .studio-layout.left-collapsed, .studio-layout.right-collapsed { grid-template-columns: 1fr; }
+        .side-panel { position: static; max-height: none; }
       }
     `,
   ],
@@ -1098,8 +769,10 @@ export class PageEditorComponent implements OnInit, OnDestroy, HasUnsavedChanges
   private readonly api = inject(CmsApiService);
 
   readonly blockDefinitions = BLOCK_DEFINITIONS;
+  readonly defaultThemes = DEFAULT_THEMES;
 
   readonly page = signal<Page | null>(null);
+  readonly site = signal<Site | null>(null);
   readonly siteSlug = signal<string | null>(null);
   readonly blocks = signal<PageBlock[]>([]);
   readonly selectedBlockId = signal<string | null>(null);
@@ -1158,6 +831,9 @@ export class PageEditorComponent implements OnInit, OnDestroy, HasUnsavedChanges
     return `/sites/${sSlug}/${p.slug}`;
   });
 
+  readonly themeTokens = computed(() => resolveSiteThemeTokens(this.site()?.theme));
+  readonly activeThemeId = computed(() => detectActiveThemeId(this.site()?.theme));
+
   @HostListener('window:beforeunload', ['$event'])
   onBeforeUnload(event: BeforeUnloadEvent): void {
     if (this.dirty()) {
@@ -1205,7 +881,10 @@ export class PageEditorComponent implements OnInit, OnDestroy, HasUnsavedChanges
 
         if (typeof this.api.getSite === 'function') {
           this.api.getSite(p.siteId).subscribe({
-            next: (site) => this.siteSlug.set(site.slug),
+            next: (site) => {
+              this.site.set(site);
+              this.siteSlug.set(site.slug);
+            },
             error: () => {},
           });
         }
@@ -1552,6 +1231,27 @@ export class PageEditorComponent implements OnInit, OnDestroy, HasUnsavedChanges
   openPageTab(): void {
     this.inspectorTab.set('page');
     this.loadRevisions();
+  }
+
+  applyStudioThemeById(themeId: string): void {
+    const currentSite = this.site();
+    const preset = this.defaultThemes.find((t) => t.id === themeId);
+    if (!currentSite || !preset) return;
+
+    const nextTheme = {
+      ...preset.theme,
+      ...(currentSite.theme.logoUrl ? { logoUrl: currentSite.theme.logoUrl } : {}),
+    };
+
+    this.api.updateSite(currentSite.id, { theme: nextTheme }).subscribe({
+      next: (updated) => {
+        this.site.set(updated);
+        this.feedback.set(`Applied "${preset.name}" theme to ${updated.title}.`);
+      },
+      error: (err: unknown) => {
+        this.error.set(this.extractError(err, 'Failed to apply theme.'));
+      },
+    });
   }
 
   loadRevisions(): void {

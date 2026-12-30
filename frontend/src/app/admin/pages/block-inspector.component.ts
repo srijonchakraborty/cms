@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import type { PageBlock } from '../../core/models/cms.models';
+import { toFieldKey } from '../../core/utils/slugify';
 import { RichTextEditorComponent } from './rich-text-editor.component';
 
 export interface GalleryImageItem {
@@ -359,36 +360,26 @@ export type MediaPickTarget =
                 </button>
               </div>
               <div class="field-group">
-                <label class="field-label" [for]="'cf-lbl-' + idx">Label</label>
+                <label class="field-label" [for]="'cf-lbl-' + idx">Question / Label</label>
                 <input
                   [id]="'cf-lbl-' + idx"
                   class="studio-input"
                   type="text"
                   [ngModel]="field.label"
-                  (ngModelChange)="updateContactField(b, idx, { label: $event })"
+                  (ngModelChange)="onFieldLabelChange(b, idx, $event)"
                 />
               </div>
               <div class="field-group">
-                <label class="field-label" [for]="'cf-name-' + idx">Field name (a-z0-9_)</label>
-                <input
-                  [id]="'cf-name-' + idx"
-                  class="studio-input"
-                  type="text"
-                  [ngModel]="field.name"
-                  (ngModelChange)="updateContactField(b, idx, { name: $event })"
-                />
-              </div>
-              <div class="field-group">
-                <label class="field-label" [for]="'cf-type-' + idx">Type</label>
+                <label class="field-label" [for]="'cf-type-' + idx">Answer box type</label>
                 <select
                   [id]="'cf-type-' + idx"
                   class="studio-select"
                   [ngModel]="field.type"
                   (ngModelChange)="updateContactField(b, idx, { type: $event })"
                 >
-                  <option value="text">Short text</option>
-                  <option value="email">Email</option>
-                  <option value="textarea">Long text</option>
+                  <option value="text">Short answer</option>
+                  <option value="email">Email address</option>
+                  <option value="textarea">Long message</option>
                 </select>
               </div>
               <label class="checkbox-row">
@@ -631,6 +622,11 @@ export class BlockInspectorComponent {
       i === index ? { ...f, ...patch } : f,
     );
     this.propChange.emit({ key: 'fields', value: next });
+  }
+
+  onFieldLabelChange(block: PageBlock, index: number, label: string): void {
+    const name = toFieldKey(label, `field_${index + 1}`);
+    this.updateContactField(block, index, { label, name });
   }
 
   removeContactField(block: PageBlock, index: number): void {
