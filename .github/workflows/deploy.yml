@@ -50,6 +50,21 @@ jobs:
           FRONTEND_URL: ${{ vars.FRONTEND_URL }}
         run: npm --prefix backend run db:migrate
 
+      - name: Bootstrap production system and default users
+        env:
+          NODE_ENV: production
+          DATABASE_URL: ${{ secrets.DATABASE_URL_DIRECT }}
+          DATABASE_URL_DIRECT: ${{ secrets.DATABASE_URL_DIRECT }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET_MIGRATION_PLACEHOLDER || 'migration-only-placeholder-at-least-48-characters-long' }}
+          FRONTEND_URL: ${{ vars.FRONTEND_URL }}
+          BOOTSTRAP_ADMIN_EMAIL: ${{ secrets.BOOTSTRAP_ADMIN_EMAIL }}
+          BOOTSTRAP_ADMIN_PASSWORD: ${{ secrets.BOOTSTRAP_ADMIN_PASSWORD }}
+          BOOTSTRAP_DEFAULT_OWNER_EMAIL: ${{ secrets.BOOTSTRAP_DEFAULT_OWNER_EMAIL }}
+          BOOTSTRAP_DEFAULT_OWNER_PASSWORD: ${{ secrets.BOOTSTRAP_DEFAULT_OWNER_PASSWORD }}
+          BOOTSTRAP_DEFAULT_TENANT_SLUG: ${{ vars.BOOTSTRAP_DEFAULT_TENANT_SLUG }}
+          BOOTSTRAP_DEFAULT_TENANT_NAME: ${{ vars.BOOTSTRAP_DEFAULT_TENANT_NAME }}
+        run: npm --prefix backend run db:bootstrap-admin
+
   deploy-render:
     name: Deploy Backend to Render
     needs: migrate-neon

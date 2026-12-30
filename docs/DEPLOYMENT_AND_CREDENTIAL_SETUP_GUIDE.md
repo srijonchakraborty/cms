@@ -33,6 +33,10 @@ This guide walks step by step through configuring **Neon PostgreSQL**, **Render*
 | **Vercel** | `VERCEL_TOKEN` | GitHub Secret `VERCEL_TOKEN` | Yes |
 | **Vercel** | `VERCEL_ORG_ID` | GitHub Secret `VERCEL_ORG_ID` | Private |
 | **Vercel** | `VERCEL_PROJECT_ID` | GitHub Secret `VERCEL_PROJECT_ID` | Private |
+| **Bootstrap (Prod)** | `BOOTSTRAP_ADMIN_EMAIL` | GitHub Secret `BOOTSTRAP_ADMIN_EMAIL` | Private |
+| **Bootstrap (Prod)** | `BOOTSTRAP_ADMIN_PASSWORD` | GitHub Secret `BOOTSTRAP_ADMIN_PASSWORD` | Yes |
+| **Bootstrap (Prod)** | `BOOTSTRAP_DEFAULT_OWNER_EMAIL` | GitHub Secret `BOOTSTRAP_DEFAULT_OWNER_EMAIL` | Private |
+| **Bootstrap (Prod)** | `BOOTSTRAP_DEFAULT_OWNER_PASSWORD` | GitHub Secret `BOOTSTRAP_DEFAULT_OWNER_PASSWORD` | Yes |
 | **GitHub Vars** | `FRONTEND_URL` (Vercel URL) | GitHub Repository Variables | No |
 | **GitHub Vars** | `BACKEND_HEALTH_URL` (`<render-url>/api/v1/health`) | GitHub Repository Variables | No |
 
@@ -117,7 +121,7 @@ This guide walks step by step through configuring **Neon PostgreSQL**, **Render*
 
 In `https://github.com/srijonchakraborty/cms` -> **Settings -> Secrets and variables -> Actions**:
 
-1. **Secrets** (7 required):
+1. **Secrets** (7 required + 4 optional bootstrap secrets for initial production logins):
    - `NEON_API_KEY`
    - `NEON_PROJECT_ID`
    - `DATABASE_URL_DIRECT` *(Neon `main` branch Direct URL)*
@@ -125,9 +129,15 @@ In `https://github.com/srijonchakraborty/cms` -> **Settings -> Secrets and varia
    - `VERCEL_TOKEN`
    - `VERCEL_ORG_ID`
    - `VERCEL_PROJECT_ID`
-2. **Variables** (2 non-secret URLs):
+   - `BOOTSTRAP_ADMIN_EMAIL` *(initial `platform_admin` login email)*
+   - `BOOTSTRAP_ADMIN_PASSWORD` *(initial `platform_admin` password: min 12 chars, upper/lower/number)*
+   - `BOOTSTRAP_DEFAULT_OWNER_EMAIL` *(initial default workspace `owner` login email)*
+   - `BOOTSTRAP_DEFAULT_OWNER_PASSWORD` *(initial default workspace `owner` password: min 12 chars, upper/lower/number)*
+2. **Variables** (2 required URLs + 2 optional bootstrap workspace labels):
    - `FRONTEND_URL` = `https://<your-vercel-app>.vercel.app`
    - `BACKEND_HEALTH_URL` = `https://<your-render-service>.onrender.com/api/v1/health`
+   - `BOOTSTRAP_DEFAULT_TENANT_SLUG` *(optional, defaults to `default-workspace`)*
+   - `BOOTSTRAP_DEFAULT_TENANT_NAME` *(optional, defaults to `Default Workspace`)*
 3. Under **Settings -> Environments**, create an environment named **`production`** (add yourself as a required reviewer if available on your GitHub plan).
 
 ---

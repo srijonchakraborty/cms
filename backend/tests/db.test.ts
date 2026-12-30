@@ -28,6 +28,7 @@ import {
   SYSTEM_ADMIN_PASSWORD,
   seedDatabase,
 } from '../src/db/seed.js';
+import { bootstrapProductionUsers } from '../src/db/bootstrap-admin.js';
 import { parseTenantId, withTenantFilter, withTenantTransaction } from '../src/db/tenant-scope.js';
 
 const TENANT_A = '11111111-1111-4111-8111-111111111111';
@@ -235,5 +236,80 @@ describe('Database seed guard & idempotent seeding', () => {
     expect(adminRecord?.['role']).toBe('platform_admin');
     expect(String(adminRecord?.['passwordHash'])).toMatch(/^\$argon2id\$/);
     expect(adminRecord?.['passwordHash']).not.toBe(SYSTEM_ADMIN_PASSWORD);
+  });
+});
+
+describe('Production user bootstrap', () => {
+  it('skips cleanly when bootstrap env vars are not set', async () => {
+    const mockDb = {} as Database;
+    const result = await bootstrapProductionUsers(mockDb, {});
+    expect(result).toEqual({
+      skipped: true,
+      systemAdminCreated: false,
+      defaultOwnerCreated: false,
+    });
+  });
+
+  it('rejects partial credentials or weak passwords', async () => {
+    const mockDb = {} as Database;
+    await expect(
+      bootstrapProductionUsers(mockDb, {
+        BOOTSTRAP_ADMIN_EMAIL: 'admin@example.com',
+      }),
+    ).rejects.toThrow(/must both be set together/);
+
+    await expect(
+      bootstrapProductionUsers(mockDb, {
+        BOOTSTRAP_ADMIN_EMAIL: 'admin@example.com',
+        BOOTSTRAP_ADMIN_PASSWORD: 'weak',
+      }),
+    ).rejects.toThrow(/BOOTSTRAP_ADMIN_PASSWORD/);
+  });
+
+  it('creates platform_admin and default owner idempotently with argon2id in production', async () => {
+    const insertedValues: Array<Record<string, unknown>> = [];
+    let counter = 0;
+    const mockDb = {
+      select: () => ({
+        from: () => ({
+          where: () => ({
+            limit: async () => [],
+          }),
+        }),
+      }),
+      insert: () => ({
+        values: (vals: Record<string, unknown>) => {
+          insertedValues.push(vals);
+          counter += 1;
+          return {
+            returning: async () => [
+              { id: `00000000-0000-4000-8000-00000000000${counter}`, ...vals },
+            ],
+          };
+        },
+      }),
+    } as unknown as Database;
+
+    const result = await bootstrapProductionUsers(mockDb, {
+      NODE_ENV: 'production',
+      BOOTSTRAP_ADMIN_EMAIL: 'SysAdmin@Example.com',
+      BOOTSTRAP_ADMIN_PASSWORD: 'ProdSystemAdmin!2026',
+      BOOTSTRAP_DEFAULT_OWNER_EMAIL: 'Owner@Example.com',
+      BOOTSTRAP_DEFAULT_OWNER_PASSWORD: 'ProdDefaultOwner!2026',
+    });
+
+    expect(result).toEqual({
+      skipped: false,
+      systemAdminCreated: true,
+      defaultOwnerCreated: true,
+    });
+
+    const sysAdmin = insertedValues.find((v) => v['email'] === 'sysadmin@example.com');
+    expect(sysAdmin?.['role']).toBe('platform_admin');
+    expect(String(sysAdmin?.['passwordHash'])).toMatch(/^\$argon2id\$/);
+
+    const defOwner = insertedValues.find((v) => v['email'] === 'owner@example.com');
+    expect(defOwner?.['role']).toBe('owner');
+    expect(String(defOwner?.['passwordHash'])).toMatch(/^\$argon2id\$/);
   });
 });

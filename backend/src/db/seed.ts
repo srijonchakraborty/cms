@@ -1,17 +1,22 @@
-import argon2 from 'argon2';
 import { eq } from 'drizzle-orm';
 import { pathToFileURL } from 'node:url';
 import { parseEnv } from '../config/env.js';
 import { logger } from '../utils/logger.js';
+import {
+  SYSTEM_TENANT_NAME,
+  SYSTEM_TENANT_SLUG,
+  ensureTenant,
+  ensureUser,
+} from './bootstrap-helpers.js';
 import { createDb, type Database } from './client.js';
-import { menus, pages, siteTemplates, sites, tenants, users } from './schema.js';
+import { menus, pages, siteTemplates, sites } from './schema.js';
 import type { PageBlock } from './types.js';
 
 export const DEMO_TENANT_SLUG = 'demo-agency';
 export const DEMO_OWNER_EMAIL = 'owner@demo.local';
 export const DEMO_OWNER_PASSWORD = 'DemoOwner!ChangeMe2026';
 export const DEMO_SITE_SLUG = 'demo-site';
-export const SYSTEM_TENANT_SLUG = 'platform-system';
+export { SYSTEM_TENANT_SLUG };
 export const SYSTEM_ADMIN_EMAIL = 'admin@platform.local';
 export const SYSTEM_ADMIN_PASSWORD = 'SystemAdmin!ChangeMe2026';
 
@@ -19,57 +24,6 @@ export function assertSeedAllowed(nodeEnv: string | undefined): void {
   if (nodeEnv === 'production') {
     throw new Error('Refusing to run database seed when NODE_ENV is production');
   }
-}
-
-async function ensureTenant(
-  db: Database,
-  slug: string,
-  name: string,
-): Promise<typeof tenants.$inferSelect> {
-  const existing = await db.select().from(tenants).where(eq(tenants.slug, slug)).limit(1);
-  if (existing[0]) {
-    return existing[0];
-  }
-
-  const inserted = await db.insert(tenants).values({ name, slug }).returning();
-  if (!inserted[0]) {
-    throw new Error(`Failed to create or load tenant ${slug}`);
-  }
-  return inserted[0];
-}
-
-async function ensureUser(
-  db: Database,
-  params: {
-    tenantId: string;
-    email: string;
-    password: string;
-    role: 'platform_admin' | 'owner' | 'editor' | 'viewer';
-  },
-): Promise<typeof users.$inferSelect> {
-  const existing = await db
-    .select()
-    .from(users)
-    .where(eq(users.email, params.email))
-    .limit(1);
-  if (existing[0]) {
-    return existing[0];
-  }
-
-  const inserted = await db
-    .insert(users)
-    .values({
-      tenantId: params.tenantId,
-      email: params.email,
-      passwordHash: await argon2.hash(params.password, { type: argon2.argon2id }),
-      role: params.role,
-      isActive: true,
-    })
-    .returning();
-  if (!inserted[0]) {
-    throw new Error(`Failed to create or load user ${params.email}`);
-  }
-  return inserted[0];
 }
 
 export async function seedDatabase(
@@ -85,8 +39,8 @@ export async function seedDatabase(
 }> {
   assertSeedAllowed(nodeEnv);
 
-  const tenant = await ensureTenant(db, DEMO_TENANT_SLUG, 'Demo Agency');
-  const owner = await ensureUser(db, {
+  const { tenant } = await ensureTenant(db, DEMO_TENANT_SLUG, 'Demo Agency');
+  const { user: owner } = await ensureUser(db, {
     tenantId: tenant.id,
     email: DEMO_OWNER_EMAIL,
     password: DEMO_OWNER_PASSWORD,
@@ -216,8 +170,12 @@ export async function seedDatabase(
     })
     .onConflictDoNothing({ target: siteTemplates.name });
 
-  const systemTenant = await ensureTenant(db, SYSTEM_TENANT_SLUG, 'Platform System');
-  const systemAdmin = await ensureUser(db, {
+  const { tenant: systemTenant } = await ensureTenant(
+    db,
+    SYSTEM_TENANT_SLUG,
+    SYSTEM_TENANT_NAME,
+  );
+  const { user: systemAdmin } = await ensureUser(db, {
     tenantId: systemTenant.id,
     email: SYSTEM_ADMIN_EMAIL,
     password: SYSTEM_ADMIN_PASSWORD,
