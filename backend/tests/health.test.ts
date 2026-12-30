@@ -45,6 +45,16 @@ describe('API app baseline', () => {
     expect(allowed.headers['access-control-allow-origin']).toBe('http://localhost:4200');
     expect(allowed.headers['access-control-allow-credentials']).toBe('true');
 
+    const trailingSlashApp = createApp({
+      ...testEnv,
+      FRONTEND_URL: 'http://localhost:4200/',
+    });
+    const allowedTrailing = await request(trailingSlashApp)
+      .get('/api/v1/health')
+      .set('Origin', 'http://localhost:4200');
+    expect(allowedTrailing.status).toBe(200);
+    expect(allowedTrailing.headers['access-control-allow-origin']).toBe('http://localhost:4200');
+
     const blocked = await request(app)
       .get('/api/v1/health')
       .set('Origin', 'https://evil.example.com');

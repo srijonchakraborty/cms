@@ -108,11 +108,12 @@ export function createApp(env: Env, deps?: AppDependencies): Express {
     }),
   );
 
-  // Strict CORS: exact FRONTEND_URL only, never wildcard with credentials
+  // Strict CORS: exact FRONTEND_URL origin only, never wildcard with credentials
+  const allowedOrigin = new URL(env.FRONTEND_URL).origin;
   app.use(
     cors({
       origin: (origin, callback) => {
-        if (!origin || origin === env.FRONTEND_URL) {
+        if (!origin || origin === allowedOrigin) {
           callback(null, true);
           return;
         }
