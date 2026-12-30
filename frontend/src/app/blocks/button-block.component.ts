@@ -27,12 +27,19 @@ import { asString, safeHref } from './safe-url';
       .btn-link {
         display: inline-flex;
         align-items: center;
-        padding: 10px 18px;
-        border-radius: var(--radius-md);
-        font-weight: 600;
+        padding: 11px 22px;
+        border-radius: 999px;
+        font-weight: 700;
         font-size: 14px;
         background: var(--site-primary, var(--accent-primary));
         color: #ffffff;
+        text-decoration: none;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+        transition: transform 0.14s ease, opacity 0.14s ease;
+      }
+      .btn-link:hover {
+        transform: translateY(-1px);
+        opacity: 0.94;
         text-decoration: none;
       }
       .btn-link.secondary {

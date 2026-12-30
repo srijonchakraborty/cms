@@ -24,6 +24,7 @@ import { StatusBannerComponent } from '../shared/components/status-banner.compon
     <div
       class="public-site"
       [style.--site-primary]="primaryColor()"
+      [style.--site-secondary]="secondaryColor()"
       [style.background-color]="bgColor()"
       [style.color]="textColor()"
       [style.font-family]="fontFamily()"
@@ -41,11 +42,29 @@ import { StatusBannerComponent } from '../shared/components/status-banner.compon
       />
 
       @if (!loading() && payload(); as data) {
+        @if (data.site.settings.contactPhone || data.site.settings.contactEmail) {
+          <div class="promo-strip">
+            <div class="promo-inner">
+              <span>Freshly baked daily • Click &amp; Collect or Local Delivery</span>
+              <span class="promo-contacts">
+                @if (data.site.settings.contactPhone) {
+                  <span>Call: {{ data.site.settings.contactPhone }}</span>
+                }
+                @if (data.site.settings.contactEmail) {
+                  <span>Email: {{ data.site.settings.contactEmail }}</span>
+                }
+              </span>
+            </div>
+          </div>
+        }
+
         <header class="site-header">
           <div class="site-header-inner">
             <a class="site-brand" [routerLink]="['/sites', data.site.slug, 'home']">
               @if (logoUrl(); as logo) {
                 <img class="site-logo" [src]="logo" [alt]="data.site.title" />
+              } @else {
+                <span class="brand-badge" aria-hidden="true">{{ data.site.title.slice(0, 1) }}</span>
               }
               <span>{{ data.site.title }}</span>
             </a>
@@ -86,10 +105,38 @@ import { StatusBannerComponent } from '../shared/components/status-banner.compon
           }
         </main>
 
-        @if (data.site.settings.footerText) {
+        @if (hasFooterInfo()) {
           <footer class="site-footer">
             <div class="site-footer-inner">
-              <span>{{ data.site.settings.footerText }}</span>
+              <div class="footer-brand-col">
+                <strong class="footer-title">{{ data.site.title }}</strong>
+                @if (data.site.settings.footerText) {
+                  <p class="footer-copy">{{ data.site.settings.footerText }}</p>
+                }
+              </div>
+
+              @if (data.site.settings.contactEmail || data.site.settings.contactPhone) {
+                <div class="footer-col">
+                  <div class="footer-heading">Contact &amp; Orders</div>
+                  @if (data.site.settings.contactPhone) {
+                    <div>{{ data.site.settings.contactPhone }}</div>
+                  }
+                  @if (data.site.settings.contactEmail) {
+                    <div>{{ data.site.settings.contactEmail }}</div>
+                  }
+                </div>
+              }
+
+              @if (socialEntries().length > 0) {
+                <div class="footer-col">
+                  <div class="footer-heading">Follow Us</div>
+                  <div class="footer-socials">
+                    @for (soc of socialEntries(); track soc.label) {
+                      <a [href]="soc.href" target="_blank" rel="noopener noreferrer">{{ soc.label }}</a>
+                    }
+                  </div>
+                </div>
+              }
             </div>
           </footer>
         }
@@ -111,12 +158,37 @@ import { StatusBannerComponent } from '../shared/components/status-banner.compon
         font-size: 12px;
         font-weight: 500;
       }
+      .promo-strip {
+        background: var(--site-primary, var(--accent-primary));
+        color: #ffffff;
+        font-size: 12px;
+        font-weight: 500;
+      }
+      .promo-inner {
+        max-width: 1120px;
+        margin: 0 auto;
+        padding: 7px 20px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      .promo-contacts {
+        display: flex;
+        gap: 14px;
+        flex-wrap: wrap;
+      }
       .site-header {
-        border-bottom: 1px solid var(--border-hairline);
-        background: rgba(255, 255, 255, 0.92);
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+        background: rgba(255, 255, 255, 0.94);
+        backdrop-filter: blur(10px);
       }
       .site-header-inner {
-        max-width: 1040px;
+        max-width: 1120px;
         margin: 0 auto;
         padding: 14px 20px;
         display: flex;
@@ -129,49 +201,96 @@ import { StatusBannerComponent } from '../shared/components/status-banner.compon
         display: inline-flex;
         align-items: center;
         gap: 10px;
-        font-size: 16px;
-        font-weight: 700;
+        font-size: 18px;
+        font-weight: 800;
+        letter-spacing: -0.02em;
         color: inherit;
         text-decoration: none;
       }
+      .brand-badge {
+        width: 32px;
+        height: 32px;
+        border-radius: 999px;
+        background: var(--site-primary, var(--accent-primary));
+        color: #ffffff;
+        display: grid;
+        place-items: center;
+        font-size: 15px;
+        font-weight: 700;
+      }
       .site-logo {
-        height: 28px;
+        height: 32px;
         width: auto;
         object-fit: contain;
       }
       .site-nav {
         display: flex;
-        gap: 18px;
+        gap: 8px;
         flex-wrap: wrap;
       }
       .nav-link {
-        color: var(--ink-secondary);
+        color: var(--ink-primary);
         font-size: 14px;
-        font-weight: 500;
+        font-weight: 600;
+        padding: 7px 14px;
+        border-radius: 999px;
         text-decoration: none;
+        transition: background-color 0.14s ease, color 0.14s ease;
       }
       .nav-link:hover {
+        background: rgba(0, 0, 0, 0.05);
         color: var(--site-primary, var(--accent-primary));
+        text-decoration: none;
       }
       .site-main {
         flex: 1;
-        max-width: 1040px;
+        max-width: 1120px;
         width: 100%;
         margin: 0 auto;
-        padding: 28px 20px 48px;
+        padding: 28px 20px 56px;
         display: flex;
         flex-direction: column;
-        gap: 24px;
+        gap: 32px;
       }
       .site-footer {
-        border-top: 1px solid var(--border-hairline);
-        padding: 18px 20px;
+        border-top: 1px solid rgba(0, 0, 0, 0.08);
+        background: rgba(255, 255, 255, 0.86);
+        padding: 32px 20px;
         font-size: 13px;
-        color: var(--ink-muted);
+        color: var(--ink-secondary);
       }
       .site-footer-inner {
-        max-width: 1040px;
+        max-width: 1120px;
         margin: 0 auto;
+        display: grid;
+        grid-template-columns: 1.6fr 1fr 1fr;
+        gap: 24px;
+      }
+      .footer-title {
+        font-size: 16px;
+        color: var(--ink-primary);
+      }
+      .footer-copy {
+        margin: 6px 0 0;
+        line-height: 1.6;
+      }
+      .footer-heading {
+        font-size: 12px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--ink-primary);
+        margin-bottom: 8px;
+      }
+      .footer-socials {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      @media (max-width: 768px) {
+        .site-footer-inner {
+          grid-template-columns: 1fr;
+        }
       }
     `,
   ],
@@ -190,6 +309,9 @@ export class PublicPageComponent implements OnInit {
   readonly primaryColor = computed(
     () => this.payload()?.site.theme.primaryColor ?? '#1d4ed8',
   );
+  readonly secondaryColor = computed(
+    () => this.payload()?.site.theme.secondaryColor ?? '#0f172a',
+  );
   readonly bgColor = computed(
     () => this.payload()?.site.theme.backgroundColor ?? '#ffffff',
   );
@@ -201,6 +323,22 @@ export class PublicPageComponent implements OnInit {
   );
   readonly logoUrl = computed(() => safeImageUrl(this.payload()?.site.theme.logoUrl));
   readonly navItems = computed<MenuItem[]>(() => this.payload()?.menus[0]?.items ?? []);
+  readonly socialEntries = computed(() => {
+    const links = this.payload()?.site.settings.socialLinks;
+    if (!links) return [];
+    const entries: Array<{ label: string; href: string }> = [];
+    if (links.instagram) entries.push({ label: 'Instagram', href: safeHref(links.instagram) });
+    if (links.facebook) entries.push({ label: 'Facebook', href: safeHref(links.facebook) });
+    if (links.twitter) entries.push({ label: 'Twitter', href: safeHref(links.twitter) });
+    if (links.linkedin) entries.push({ label: 'LinkedIn', href: safeHref(links.linkedin) });
+    return entries;
+  });
+  readonly hasFooterInfo = computed(() => {
+    const s = this.payload()?.site.settings;
+    return Boolean(
+      s?.footerText || s?.contactEmail || s?.contactPhone || this.socialEntries().length > 0,
+    );
+  });
 
   ngOnInit(): void {
     this.route.paramMap.subscribe((params) => {

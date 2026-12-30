@@ -18,11 +18,16 @@ interface GalleryItem {
       }
       <div class="gallery-grid">
         @for (item of images(); track $index) {
-          <figure class="gallery-item">
-            <img [src]="item.url" [alt]="item.alt" loading="lazy" />
-            @if (item.caption) {
-              <figcaption>{{ item.caption }}</figcaption>
-            }
+          <figure class="gallery-card">
+            <div class="gallery-img-wrap">
+              <img [src]="item.url" [alt]="item.alt" loading="lazy" />
+            </div>
+            <figcaption class="gallery-body">
+              <div class="gallery-title">{{ item.alt }}</div>
+              @if (item.caption) {
+                <div class="gallery-caption">{{ item.caption }}</div>
+              }
+            </figcaption>
           </figure>
         }
       </div>
@@ -31,28 +36,56 @@ interface GalleryItem {
   styles: [
     `
       .gallery-heading {
-        margin: 0 0 14px;
-        font-size: 20px;
+        margin: 0 0 18px;
+        font-size: 24px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
       }
       .gallery-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-        gap: 14px;
+        grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+        gap: 18px;
       }
-      .gallery-item {
+      .gallery-card {
         margin: 0;
+        background: #ffffff;
+        border-radius: 14px;
+        border: 1px solid rgba(0, 0, 0, 0.08);
+        overflow: hidden;
+        box-shadow: 0 4px 16px rgba(24, 24, 27, 0.05);
+        transition: transform 0.16s ease, box-shadow 0.16s ease;
+      }
+      .gallery-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 12px 26px rgba(24, 24, 27, 0.1);
+      }
+      .gallery-img-wrap {
+        overflow: hidden;
+        background: var(--bg-subtle);
       }
       img {
+        display: block;
         width: 100%;
-        height: 180px;
+        height: 210px;
         object-fit: cover;
-        border-radius: var(--radius-md);
-        border: 1px solid var(--border-hairline);
+        transition: transform 0.25s ease;
       }
-      figcaption {
-        margin-top: 6px;
-        font-size: 12px;
-        color: var(--ink-muted);
+      .gallery-card:hover img {
+        transform: scale(1.04);
+      }
+      .gallery-body {
+        padding: 14px 16px;
+      }
+      .gallery-title {
+        font-size: 15px;
+        font-weight: 700;
+        color: var(--ink-primary);
+      }
+      .gallery-caption {
+        margin-top: 4px;
+        font-size: 13px;
+        color: var(--site-primary, var(--ink-secondary));
+        font-weight: 600;
       }
     `,
   ],

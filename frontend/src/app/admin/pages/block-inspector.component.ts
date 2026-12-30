@@ -1,0 +1,670 @@
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import type { PageBlock } from '../../core/models/cms.models';
+import { RichTextEditorComponent } from './rich-text-editor.component';
+
+export interface GalleryImageItem {
+  url: string;
+  alt: string;
+  caption?: string;
+}
+
+export interface ContactFieldItem {
+  name: string;
+  label: string;
+  type: 'text' | 'email' | 'textarea';
+  required?: boolean;
+}
+
+export interface FooterLinkItem {
+  label: string;
+  href: string;
+}
+
+export type MediaPickTarget =
+  | { kind: 'hero_bg' }
+  | { kind: 'image_url' }
+  | { kind: 'gallery_item'; index: number };
+
+@Component({
+  selector: 'app-block-inspector',
+  standalone: true,
+  imports: [FormsModule, RichTextEditorComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    @if (block(); as b) {
+      <div class="inspector-head">
+        <span class="badge badge-draft">{{ b.type }}</span>
+        <span class="insp-id">{{ b.id }}</span>
+      </div>
+
+      @switch (b.type) {
+        @case ('hero') {
+          <div class="field-group">
+            <label class="field-label" for="insp-hero-heading">Heading</label>
+            <input
+              id="insp-hero-heading"
+              class="studio-input"
+              type="text"
+              [ngModel]="strProp(b, 'heading')"
+              (ngModelChange)="propChange.emit({ key: 'heading', value: $event })"
+            />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="insp-hero-sub">Subheading</label>
+            <textarea
+              id="insp-hero-sub"
+              class="studio-textarea"
+              rows="2"
+              [ngModel]="strProp(b, 'subheading')"
+              (ngModelChange)="optionalStrChange('subheading', $event)"
+            ></textarea>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="insp-hero-cta">Button label</label>
+            <input
+              id="insp-hero-cta"
+              class="studio-input"
+              type="text"
+              [ngModel]="strProp(b, 'ctaLabel')"
+              (ngModelChange)="optionalStrChange('ctaLabel', $event)"
+            />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="insp-hero-href">Button link</label>
+            <input
+              id="insp-hero-href"
+              class="studio-input"
+              type="text"
+              placeholder="#contact or /about"
+              [ngModel]="strProp(b, 'ctaHref')"
+              (ngModelChange)="optionalStrChange('ctaHref', $event)"
+            />
+          </div>
+          <div class="field-group">
+            <span class="field-label">Alignment</span>
+            <div class="segmented">
+              <button
+                type="button"
+                class="seg-btn"
+                [class.active]="(strProp(b, 'align') || 'left') === 'left'"
+                (click)="propChange.emit({ key: 'align', value: 'left' })"
+              >
+                Left
+              </button>
+              <button
+                type="button"
+                class="seg-btn"
+                [class.active]="strProp(b, 'align') === 'center'"
+                (click)="propChange.emit({ key: 'align', value: 'center' })"
+              >
+                Center
+              </button>
+            </div>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="insp-hero-bg">Background image URL</label>
+            <div class="input-with-btn">
+              <input
+                id="insp-hero-bg"
+                class="studio-input"
+                type="url"
+                placeholder="https://..."
+                [ngModel]="strProp(b, 'backgroundImageUrl')"
+                (ngModelChange)="optionalStrChange('backgroundImageUrl', $event)"
+              />
+              <button
+                class="studio-btn"
+                type="button"
+                (click)="pickMedia.emit({ kind: 'hero_bg' })"
+              >
+                Media
+              </button>
+            </div>
+          </div>
+        }
+
+        @case ('text') {
+          <div class="field-group">
+            <label class="field-label" for="insp-text-heading">Section heading</label>
+            <input
+              id="insp-text-heading"
+              class="studio-input"
+              type="text"
+              [ngModel]="strProp(b, 'heading')"
+              (ngModelChange)="optionalStrChange('heading', $event)"
+            />
+          </div>
+          <div class="field-group">
+            <span class="field-label">Content</span>
+            <app-rich-text-editor
+              [value]="strProp(b, 'body')"
+              (valueChange)="propChange.emit({ key: 'body', value: $event })"
+            />
+          </div>
+        }
+
+        @case ('image') {
+          <div class="field-group">
+            <label class="field-label" for="insp-img-url">Image URL (https://)</label>
+            <div class="input-with-btn">
+              <input
+                id="insp-img-url"
+                class="studio-input"
+                type="url"
+                [ngModel]="strProp(b, 'url')"
+                (ngModelChange)="propChange.emit({ key: 'url', value: $event })"
+              />
+              <button
+                class="studio-btn"
+                type="button"
+                (click)="pickMedia.emit({ kind: 'image_url' })"
+              >
+                Media
+              </button>
+            </div>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="insp-img-alt">Alt text</label>
+            <input
+              id="insp-img-alt"
+              class="studio-input"
+              type="text"
+              [ngModel]="strProp(b, 'alt')"
+              (ngModelChange)="propChange.emit({ key: 'alt', value: $event })"
+            />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="insp-img-cap">Caption</label>
+            <input
+              id="insp-img-cap"
+              class="studio-input"
+              type="text"
+              [ngModel]="strProp(b, 'caption')"
+              (ngModelChange)="optionalStrChange('caption', $event)"
+            />
+          </div>
+        }
+
+        @case ('gallery') {
+          <div class="field-group">
+            <label class="field-label" for="insp-gal-head">Gallery heading</label>
+            <input
+              id="insp-gal-head"
+              class="studio-input"
+              type="text"
+              [ngModel]="strProp(b, 'heading')"
+              (ngModelChange)="optionalStrChange('heading', $event)"
+            />
+          </div>
+
+          <div class="sublist-header">
+            <span class="field-label">Images ({{ galleryImages(b).length }})</span>
+            <button class="studio-btn" type="button" (click)="addGalleryImage(b)">
+              + Add image
+            </button>
+          </div>
+
+          @for (img of galleryImages(b); track $index; let idx = $index) {
+            <div class="subitem-card">
+              <div class="subitem-bar">
+                <span class="subitem-idx">Image {{ idx + 1 }}</span>
+                <div class="subitem-actions">
+                  <button
+                    class="studio-btn"
+                    type="button"
+                    (click)="pickMedia.emit({ kind: 'gallery_item', index: idx })"
+                  >
+                    Media
+                  </button>
+                  <button
+                    class="studio-btn studio-btn-danger"
+                    type="button"
+                    aria-label="Remove gallery image"
+                    (click)="removeGalleryImage(b, idx)"
+                  >
+                    ✕
+                  </button>
+                </div>
+              </div>
+              <div class="field-group">
+                <label class="field-label" [for]="'gal-url-' + idx">URL</label>
+                <input
+                  [id]="'gal-url-' + idx"
+                  class="studio-input"
+                  type="url"
+                  [ngModel]="img.url"
+                  (ngModelChange)="updateGalleryImage(b, idx, 'url', $event)"
+                />
+              </div>
+              <div class="field-group">
+                <label class="field-label" [for]="'gal-alt-' + idx">Alt text</label>
+                <input
+                  [id]="'gal-alt-' + idx"
+                  class="studio-input"
+                  type="text"
+                  [ngModel]="img.alt"
+                  (ngModelChange)="updateGalleryImage(b, idx, 'alt', $event)"
+                />
+              </div>
+              <div class="field-group" style="margin-bottom: 0;">
+                <label class="field-label" [for]="'gal-cap-' + idx">Caption</label>
+                <input
+                  [id]="'gal-cap-' + idx"
+                  class="studio-input"
+                  type="text"
+                  [ngModel]="img.caption ?? ''"
+                  (ngModelChange)="updateGalleryImage(b, idx, 'caption', $event)"
+                />
+              </div>
+            </div>
+          }
+        }
+
+        @case ('button') {
+          <div class="field-group">
+            <label class="field-label" for="insp-btn-label">Label</label>
+            <input
+              id="insp-btn-label"
+              class="studio-input"
+              type="text"
+              [ngModel]="strProp(b, 'label')"
+              (ngModelChange)="propChange.emit({ key: 'label', value: $event })"
+            />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="insp-btn-href">Link URL</label>
+            <input
+              id="insp-btn-href"
+              class="studio-input"
+              type="text"
+              [ngModel]="strProp(b, 'href')"
+              (ngModelChange)="propChange.emit({ key: 'href', value: $event })"
+            />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="insp-btn-var">Style variant</label>
+            <select
+              id="insp-btn-var"
+              class="studio-select"
+              [ngModel]="strProp(b, 'variant') || 'primary'"
+              (ngModelChange)="propChange.emit({ key: 'variant', value: $event })"
+            >
+              <option value="primary">Primary</option>
+              <option value="secondary">Secondary</option>
+              <option value="outline">Outline</option>
+            </select>
+          </div>
+          <label class="checkbox-row">
+            <input
+              type="checkbox"
+              [ngModel]="boolProp(b, 'openInNewTab')"
+              (ngModelChange)="propChange.emit({ key: 'openInNewTab', value: $event })"
+            />
+            <span>Open link in new tab</span>
+          </label>
+        }
+
+        @case ('contact_form') {
+          <div class="field-group">
+            <label class="field-label" for="insp-cf-head">Form heading</label>
+            <input
+              id="insp-cf-head"
+              class="studio-input"
+              type="text"
+              [ngModel]="strProp(b, 'heading')"
+              (ngModelChange)="optionalStrChange('heading', $event)"
+            />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="insp-cf-key">Form key (a-z, 0-9, _ or -)</label>
+            <input
+              id="insp-cf-key"
+              class="studio-input"
+              type="text"
+              [ngModel]="strProp(b, 'formKey')"
+              (ngModelChange)="propChange.emit({ key: 'formKey', value: $event })"
+            />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="insp-cf-btn">Submit button label</label>
+            <input
+              id="insp-cf-btn"
+              class="studio-input"
+              type="text"
+              [ngModel]="strProp(b, 'submitLabel')"
+              (ngModelChange)="optionalStrChange('submitLabel', $event)"
+            />
+          </div>
+
+          <div class="sublist-header">
+            <span class="field-label">Fields ({{ contactFields(b).length }})</span>
+            <button class="studio-btn" type="button" (click)="addContactField(b)">
+              + Add field
+            </button>
+          </div>
+
+          @for (field of contactFields(b); track $index; let idx = $index) {
+            <div class="subitem-card">
+              <div class="subitem-bar">
+                <span class="subitem-idx">Field {{ idx + 1 }}</span>
+                <button
+                  class="studio-btn studio-btn-danger"
+                  type="button"
+                  [disabled]="contactFields(b).length <= 1"
+                  aria-label="Remove form field"
+                  (click)="removeContactField(b, idx)"
+                >
+                  ✕
+                </button>
+              </div>
+              <div class="field-group">
+                <label class="field-label" [for]="'cf-lbl-' + idx">Label</label>
+                <input
+                  [id]="'cf-lbl-' + idx"
+                  class="studio-input"
+                  type="text"
+                  [ngModel]="field.label"
+                  (ngModelChange)="updateContactField(b, idx, { label: $event })"
+                />
+              </div>
+              <div class="field-group">
+                <label class="field-label" [for]="'cf-name-' + idx">Field name (a-z0-9_)</label>
+                <input
+                  [id]="'cf-name-' + idx"
+                  class="studio-input"
+                  type="text"
+                  [ngModel]="field.name"
+                  (ngModelChange)="updateContactField(b, idx, { name: $event })"
+                />
+              </div>
+              <div class="field-group">
+                <label class="field-label" [for]="'cf-type-' + idx">Type</label>
+                <select
+                  [id]="'cf-type-' + idx"
+                  class="studio-select"
+                  [ngModel]="field.type"
+                  (ngModelChange)="updateContactField(b, idx, { type: $event })"
+                >
+                  <option value="text">Short text</option>
+                  <option value="email">Email</option>
+                  <option value="textarea">Long text</option>
+                </select>
+              </div>
+              <label class="checkbox-row">
+                <input
+                  type="checkbox"
+                  [ngModel]="!!field.required"
+                  (ngModelChange)="updateContactField(b, idx, { required: $event })"
+                />
+                <span>Required field</span>
+              </label>
+            </div>
+          }
+        }
+
+        @case ('footer') {
+          <div class="field-group">
+            <label class="field-label" for="insp-ft-copy">Copyright text</label>
+            <input
+              id="insp-ft-copy"
+              class="studio-input"
+              type="text"
+              [ngModel]="strProp(b, 'copyrightText')"
+              (ngModelChange)="propChange.emit({ key: 'copyrightText', value: $event })"
+            />
+          </div>
+
+          <div class="sublist-header">
+            <span class="field-label">Footer links ({{ footerLinks(b).length }})</span>
+            <button class="studio-btn" type="button" (click)="addFooterLink(b)">
+              + Add link
+            </button>
+          </div>
+
+          @for (link of footerLinks(b); track $index; let idx = $index) {
+            <div class="subitem-card">
+              <div class="subitem-bar">
+                <span class="subitem-idx">Link {{ idx + 1 }}</span>
+                <button
+                  class="studio-btn studio-btn-danger"
+                  type="button"
+                  aria-label="Remove footer link"
+                  (click)="removeFooterLink(b, idx)"
+                >
+                  ✕
+                </button>
+              </div>
+              <div class="field-group">
+                <label class="field-label" [for]="'ft-lbl-' + idx">Label</label>
+                <input
+                  [id]="'ft-lbl-' + idx"
+                  class="studio-input"
+                  type="text"
+                  [ngModel]="link.label"
+                  (ngModelChange)="updateFooterLink(b, idx, 'label', $event)"
+                />
+              </div>
+              <div class="field-group" style="margin-bottom: 0;">
+                <label class="field-label" [for]="'ft-href-' + idx">URL</label>
+                <input
+                  [id]="'ft-href-' + idx"
+                  class="studio-input"
+                  type="text"
+                  [ngModel]="link.href"
+                  (ngModelChange)="updateFooterLink(b, idx, 'href', $event)"
+                />
+              </div>
+            </div>
+          }
+        }
+      }
+    } @else {
+      <p class="empty-insp">
+        Click any block on the canvas to customize its content, media, and settings.
+      </p>
+    }
+  `,
+  styles: [
+    `
+      .inspector-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 14px;
+        padding-bottom: 10px;
+        border-bottom: 1px solid var(--border-hairline);
+      }
+      .insp-id {
+        font-family: var(--font-mono);
+        font-size: 11px;
+        color: var(--ink-muted);
+      }
+      .input-with-btn {
+        display: flex;
+        gap: 6px;
+      }
+      .input-with-btn .studio-input {
+        flex: 1;
+        min-width: 0;
+      }
+      .segmented {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 4px;
+        padding: 3px;
+        background: var(--bg-subtle);
+        border-radius: var(--radius-md);
+      }
+      .seg-btn {
+        border: 0;
+        background: transparent;
+        padding: 6px 8px;
+        border-radius: var(--radius-sm);
+        font-family: inherit;
+        font-size: 12px;
+        font-weight: 500;
+        cursor: pointer;
+        color: var(--ink-secondary);
+      }
+      .seg-btn.active {
+        background: var(--bg-surface);
+        color: var(--ink-primary);
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+      }
+      .checkbox-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 12px;
+        color: var(--ink-secondary);
+        cursor: pointer;
+        margin-bottom: 8px;
+      }
+      .sublist-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin: 12px 0 8px;
+      }
+      .subitem-card {
+        padding: 10px;
+        border: 1px solid var(--border-hairline);
+        border-radius: var(--radius-md);
+        background: var(--bg-canvas);
+        margin-bottom: 8px;
+      }
+      .subitem-bar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 8px;
+      }
+      .subitem-idx {
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        color: var(--ink-muted);
+      }
+      .subitem-actions {
+        display: flex;
+        gap: 4px;
+      }
+      .empty-insp {
+        margin: 0;
+        font-size: 13px;
+        color: var(--ink-secondary);
+      }
+    `,
+  ],
+})
+export class BlockInspectorComponent {
+  readonly block = input<PageBlock | null>(null);
+  readonly propChange = output<{ key: string; value: unknown }>();
+  readonly pickMedia = output<MediaPickTarget>();
+
+  strProp(block: PageBlock, key: string): string {
+    const entry = Object.entries(block.props).find(([k]) => k === key);
+    return typeof entry?.[1] === 'string' ? entry[1] : '';
+  }
+
+  boolProp(block: PageBlock, key: string): boolean {
+    const entry = Object.entries(block.props).find(([k]) => k === key);
+    return entry?.[1] === true;
+  }
+
+  optionalStrChange(key: string, value: string): void {
+    this.propChange.emit({ key, value: value.trim().length > 0 ? value : undefined });
+  }
+
+  galleryImages(block: PageBlock): GalleryImageItem[] {
+    const raw = block.props['images'];
+    return Array.isArray(raw) ? (raw as GalleryImageItem[]) : [];
+  }
+
+  addGalleryImage(block: PageBlock): void {
+    const next = [
+      ...this.galleryImages(block),
+      { url: 'https://placehold.co/600x400/png', alt: 'New gallery image', caption: '' },
+    ];
+    this.propChange.emit({ key: 'images', value: next });
+  }
+
+  updateGalleryImage(
+    block: PageBlock,
+    index: number,
+    field: keyof GalleryImageItem,
+    value: string,
+  ): void {
+    const next = this.galleryImages(block).map((item, i) =>
+      i === index ? { ...item, [field]: value } : item,
+    );
+    this.propChange.emit({ key: 'images', value: next });
+  }
+
+  removeGalleryImage(block: PageBlock, index: number): void {
+    const next = this.galleryImages(block).filter((_, i) => i !== index);
+    this.propChange.emit({ key: 'images', value: next });
+  }
+
+  contactFields(block: PageBlock): ContactFieldItem[] {
+    const raw = block.props['fields'];
+    return Array.isArray(raw) ? (raw as ContactFieldItem[]) : [];
+  }
+
+  addContactField(block: PageBlock): void {
+    const idx = this.contactFields(block).length + 1;
+    const next: ContactFieldItem[] = [
+      ...this.contactFields(block),
+      { name: `field_${idx}`, label: `Field ${idx}`, type: 'text', required: false },
+    ];
+    this.propChange.emit({ key: 'fields', value: next });
+  }
+
+  updateContactField(
+    block: PageBlock,
+    index: number,
+    patch: Partial<ContactFieldItem>,
+  ): void {
+    const next = this.contactFields(block).map((f, i) =>
+      i === index ? { ...f, ...patch } : f,
+    );
+    this.propChange.emit({ key: 'fields', value: next });
+  }
+
+  removeContactField(block: PageBlock, index: number): void {
+    const current = this.contactFields(block);
+    if (current.length <= 1) return;
+    this.propChange.emit({ key: 'fields', value: current.filter((_, i) => i !== index) });
+  }
+
+  footerLinks(block: PageBlock): FooterLinkItem[] {
+    const raw = block.props['links'];
+    return Array.isArray(raw) ? (raw as FooterLinkItem[]) : [];
+  }
+
+  addFooterLink(block: PageBlock): void {
+    const next = [...this.footerLinks(block), { label: 'New link', href: '/' }];
+    this.propChange.emit({ key: 'links', value: next });
+  }
+
+  updateFooterLink(
+    block: PageBlock,
+    index: number,
+    field: keyof FooterLinkItem,
+    value: string,
+  ): void {
+    const next = this.footerLinks(block).map((item, i) =>
+      i === index ? { ...item, [field]: value } : item,
+    );
+    this.propChange.emit({ key: 'links', value: next });
+  }
+
+  removeFooterLink(block: PageBlock, index: number): void {
+    this.propChange.emit({
+      key: 'links',
+      value: this.footerLinks(block).filter((_, i) => i !== index),
+    });
+  }
+}

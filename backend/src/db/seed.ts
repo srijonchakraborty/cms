@@ -8,6 +8,7 @@ import {
   ensureTenant,
   ensureUser,
 } from './bootstrap-helpers.js';
+import { buildCakeShopPages } from './cake-shop-preset.js';
 import { createDb, type Database } from './client.js';
 import { menus, pages, siteTemplates, sites } from './schema.js';
 import type { PageBlock } from './types.js';
@@ -181,6 +182,16 @@ export async function seedDatabase(
     password: SYSTEM_ADMIN_PASSWORD,
     role: 'platform_admin',
   });
+
+  await db
+    .insert(siteTemplates)
+    .values({
+      name: 'Cake Shop Bakery',
+      description:
+        'Modern fresh-cream cake shop portal with cake gallery, owner details, and custom order form.',
+      pages: buildCakeShopPages('demo-site', 'Cake Shop Bakery'),
+    })
+    .onConflictDoNothing({ target: siteTemplates.name });
 
   return {
     tenantId: tenant.id,

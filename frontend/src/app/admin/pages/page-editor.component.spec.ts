@@ -30,11 +30,25 @@ describe('PageEditorComponent', () => {
   function setup() {
     const apiMock = {
       getPage: vi.fn(() => of(samplePage)),
+      getSite: vi.fn(() =>
+        of({
+          id: 'site-1',
+          tenantId: 'tenant-1',
+          slug: 'demo-site',
+          title: 'Demo Site',
+          theme: {},
+          settings: {},
+          isPublished: true,
+          createdAt: '2026-12-28T00:00:00.000Z',
+          updatedAt: '2026-12-28T00:00:00.000Z',
+        }),
+      ),
       updatePage: vi.fn((_id: string, patch: Partial<Page>) =>
         of({ ...samplePage, ...patch }),
       ),
       publishPage: vi.fn(() => of({ ...samplePage, status: 'published' as const })),
       listRevisions: vi.fn(() => of([])),
+      listMedia: vi.fn(() => of({ items: [], total: 0 })),
     };
 
     TestBed.configureTestingModule({
@@ -54,7 +68,7 @@ describe('PageEditorComponent', () => {
     return { fixture, component: fixture.componentInstance, apiMock };
   }
 
-  it('adds blocks, reorders them, undoes changes, and tracks unsaved dirty state', () => {
+  it('adds blocks, reorders them, supports undo/redo, and tracks unsaved dirty state', () => {
     const { component, apiMock } = setup();
 
     expect(component.blocks()).toHaveLength(1);
@@ -71,10 +85,14 @@ describe('PageEditorComponent', () => {
     expect(component.blocks()[0]?.type).toBe('text');
     expect(component.blocks()[1]?.type).toBe('hero');
 
-    // Undo reorder -> hero back on top
+    // Undo reorder -> hero back on top, then redo -> text back on top
     component.undo();
     expect(component.blocks()[0]?.type).toBe('hero');
     expect(component.blocks()[1]?.type).toBe('text');
+
+    component.redo();
+    expect(component.blocks()[0]?.type).toBe('text');
+    expect(component.blocks()[1]?.type).toBe('hero');
 
     // Save draft clears dirty flag
     component.saveDraft();
@@ -84,5 +102,37 @@ describe('PageEditorComponent', () => {
     // Remove second block
     component.removeBlock(1);
     expect(component.blocks()).toHaveLength(1);
+  });
+
+  it('duplicates blocks, inserts at a specific index, filters palette, and switches viewport', () => {
+    const { component } = setup();
+
+    component.duplicateBlock(0);
+    expect(component.blocks()).toHaveLength(2);
+    expect(component.blocks()[1]?.type).toBe('hero');
+    expect(component.blocks()[1]?.id).not.toBe(component.blocks()[0]?.id);
+
+    component.insertBlockAt('button', 1);
+    expect(component.blocks()).toHaveLength(3);
+    expect(component.blocks()[1]?.type).toBe('button');
+
+    component.blockSearch.set('contact');
+    expect(component.filteredDefinitions().map((d) => d.type)).toEqual(['contact_form']);
+
+    component.deviceMode.set('mobile');
+    expect(component.deviceMode()).toBe('mobile');
+  });
+
+  it('saves dirty changes before publishing', () => {
+    const { component, apiMock } = setup();
+
+    component.addBlock('button');
+    expect(component.dirty()).toBe(true);
+
+    component.publish();
+    expect(apiMock.updatePage).toHaveBeenCalledTimes(1);
+    expect(apiMock.publishPage).toHaveBeenCalledWith('page-1');
+    expect(component.dirty()).toBe(false);
+    expect(component.page()?.status).toBe('published');
   });
 });

@@ -24,19 +24,38 @@ import { asString } from './safe-url';
   styles: [
     `
       .text-block {
-        padding: 12px 0;
-        max-width: 72ch;
+        padding: 24px 28px;
+        background: #ffffff;
+        border: 1px solid rgba(0, 0, 0, 0.08);
+        border-radius: 14px;
+        box-shadow: 0 4px 14px rgba(24, 24, 27, 0.04);
       }
       .text-heading {
-        margin: 0 0 10px;
-        font-size: 22px;
-        font-weight: 600;
-        letter-spacing: -0.01em;
+        margin: 0 0 12px;
+        font-size: 24px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        color: var(--ink-primary);
       }
       .text-body {
         font-size: 15px;
-        line-height: 1.7;
+        line-height: 1.75;
         color: var(--ink-secondary);
+        max-width: 78ch;
+      }
+      .text-body :where(h2, h3, h4) {
+        color: var(--ink-primary);
+        margin: 18px 0 8px;
+      }
+      .text-body :where(ul, ol) {
+        padding-left: 20px;
+      }
+      .text-body blockquote {
+        margin: 14px 0;
+        padding: 10px 16px;
+        border-left: 3px solid var(--site-primary, var(--accent-primary));
+        background: rgba(0, 0, 0, 0.02);
+        border-radius: 0 8px 8px 0;
       }
     `,
   ],

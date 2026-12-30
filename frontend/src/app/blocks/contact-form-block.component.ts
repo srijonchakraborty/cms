@@ -94,11 +94,21 @@ interface FormFieldConfig {
   styles: [
     `
       .form-block {
-        max-width: 560px;
+        max-width: 620px;
+        border-radius: 14px;
+        padding: 26px 28px;
+        box-shadow: 0 6px 20px rgba(24, 24, 27, 0.05);
       }
       .form-heading {
         margin: 0 0 14px;
-        font-size: 20px;
+        font-size: 22px;
+        font-weight: 700;
+      }
+      .form-block .studio-btn-primary {
+        background: var(--site-primary, var(--accent-primary));
+        border-color: var(--site-primary, var(--accent-primary));
+        border-radius: 999px;
+        padding: 10px 22px;
       }
     `,
   ],
