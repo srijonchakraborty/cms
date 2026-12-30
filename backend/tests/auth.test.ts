@@ -293,6 +293,7 @@ describe('Auth routes & security controls', () => {
     expect(accessToken).toBeTruthy();
     expect(refreshToken).toBeTruthy();
     expect(csrfToken).toBeTruthy();
+    expect(loginRes.body.data.csrfToken).toBe(csrfToken);
 
     const setCookieLines = Array.isArray(rawSetCookies) ? rawSetCookies : [];
     const accessCookieLine = setCookieLines.find((c) => c.startsWith(`${ACCESS_COOKIE_NAME}=`));
@@ -306,6 +307,8 @@ describe('Auth routes & security controls', () => {
       .set('Cookie', `${ACCESS_COOKIE_NAME}=${accessToken}`);
     expect(meRes.status).toBe(200);
     expect(meRes.body.data.user.id).toBe(USER_OWNER_ID);
+    expect(typeof meRes.body.data.csrfToken).toBe('string');
+    expect(meRes.body.data.csrfToken.length).toBeGreaterThan(0);
   });
 
   it('returns identical error for unknown email and wrong password, and locks account after 5 failures', async () => {

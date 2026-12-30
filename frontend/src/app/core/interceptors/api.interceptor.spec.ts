@@ -54,6 +54,21 @@ describe('apiInterceptor', () => {
     req.flush({ data: { site: {} } });
   });
 
+  it('fetches CSRF token via /auth/csrf-token when cookie is unreadable cross-origin', () => {
+    document.cookie = 'cms_csrf_token=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/';
+
+    http.post(`${environment.apiBaseUrl}/sites`, { title: 'Cross', slug: 'cross' }).subscribe();
+
+    const csrfReq = httpMock.expectOne(`${environment.apiBaseUrl}/auth/csrf-token`);
+    expect(csrfReq.request.method).toBe('GET');
+    expect(csrfReq.request.withCredentials).toBe(true);
+    csrfReq.flush({ data: { csrfToken: 'csrf-fetched-123' } });
+
+    const siteReq = httpMock.expectOne(`${environment.apiBaseUrl}/sites`);
+    expect(siteReq.request.headers.get('X-CSRF-Token')).toBe('csrf-fetched-123');
+    siteReq.flush({ data: { site: {} } });
+  });
+
   it('refreshes session on 401 and retries original API request once', () => {
     let responseBody: unknown;
     http.get(`${environment.apiBaseUrl}/sites`).subscribe((res) => {

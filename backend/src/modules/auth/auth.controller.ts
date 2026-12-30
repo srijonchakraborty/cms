@@ -39,7 +39,7 @@ export class AuthController {
       const input = loginSchema.parse(req.body);
       const session = await this.authService.login(input);
       this.setSessionCookies(res, session);
-      res.status(200).json({ data: { user: session.user } });
+      res.status(200).json({ data: { user: session.user, csrfToken: session.csrfToken } });
     } catch (err) {
       next(err);
     }
@@ -50,7 +50,7 @@ export class AuthController {
       const input = acceptInviteSchema.parse(req.body);
       const session = await this.authService.acceptInvite(input);
       this.setSessionCookies(res, session);
-      res.status(201).json({ data: { user: session.user } });
+      res.status(201).json({ data: { user: session.user, csrfToken: session.csrfToken } });
     } catch (err) {
       next(err);
     }
@@ -61,7 +61,7 @@ export class AuthController {
       const rawRefreshToken = getCookie(req, REFRESH_COOKIE_NAME);
       const session = await this.authService.refresh(rawRefreshToken);
       this.setSessionCookies(res, session);
-      res.status(200).json({ data: { user: session.user } });
+      res.status(200).json({ data: { user: session.user, csrfToken: session.csrfToken } });
     } catch (err) {
       next(err);
     }
@@ -87,7 +87,12 @@ export class AuthController {
         throw new AppError(401, 'UNAUTHORIZED', 'Authentication required');
       }
       const user = await this.authService.getMe(req.auth.userId, req.auth.tenantId);
-      res.status(200).json({ data: { user } });
+      const existingCsrf = getCookie(req, CSRF_COOKIE_NAME);
+      const csrfToken = existingCsrf ?? generateRandomToken(32);
+      if (!existingCsrf) {
+        res.cookie(CSRF_COOKIE_NAME, csrfToken, buildCsrfCookieOptions(this.env));
+      }
+      res.status(200).json({ data: { user, csrfToken } });
     } catch (err) {
       next(err);
     }

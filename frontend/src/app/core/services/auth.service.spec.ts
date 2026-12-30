@@ -40,10 +40,11 @@ describe('AuthService', () => {
 
     const req = httpMock.expectOne(`${environment.apiBaseUrl}/auth/me`);
     expect(req.request.method).toBe('GET');
-    req.flush({ data: { user: mockUser } });
+    req.flush({ data: { user: mockUser, csrfToken: 'csrf-from-me' } });
 
     expect(loaded).toEqual(mockUser);
     expect(service.isAuthenticated()).toBe(true);
+    expect(service.csrfToken()).toBe('csrf-from-me');
     expect(localStorage.length).toBe(0);
   });
 
@@ -61,17 +62,19 @@ describe('AuthService', () => {
     expect(service.sessionLoaded()).toBe(true);
   });
 
-  it('logs in and clears session on logout', () => {
+  it('logs in, stores csrfToken in memory, and clears session on logout', () => {
     service.login({ email: 'owner@demo.local', password: 'StrongPass!123' }).subscribe();
     const loginReq = httpMock.expectOne(`${environment.apiBaseUrl}/auth/login`);
     expect(loginReq.request.method).toBe('POST');
-    loginReq.flush({ data: { user: mockUser } });
+    loginReq.flush({ data: { user: mockUser, csrfToken: 'csrf-from-login' } });
     expect(service.user()?.email).toBe('owner@demo.local');
+    expect(service.csrfToken()).toBe('csrf-from-login');
 
     service.logout().subscribe();
     const logoutReq = httpMock.expectOne(`${environment.apiBaseUrl}/auth/logout`);
     expect(logoutReq.request.method).toBe('POST');
     logoutReq.flush({ data: { success: true } });
     expect(service.user()).toBeNull();
+    expect(service.csrfToken()).toBeNull();
   });
 });
