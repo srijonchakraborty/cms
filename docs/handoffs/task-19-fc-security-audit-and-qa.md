@@ -1,0 +1,27 @@
+# Task 19: End-to-End F-Commerce Security Audit, Hardening & Release Gate, 2026-12-31
+
+- **Status**: done (full Staff Engineer audit across Tasks 12–18, logger redaction hardening, CSRF/CORS/mass-assignment/rate-limit regression suite, clean ESLint 0-warning pass, SSR build, and 0 high/critical audit vulnerabilities)
+- **What was built**:
+  - `backend/src/utils/logger.ts` — Expanded Pino redaction paths to redact `FC_KEYS_ENCRYPTION_KEY`, `GEMINI_API_KEY`, `OPENAI_API_KEY`, `apiKey`, `secretKey`, `bearerToken`, `apiKeyEnc`, and `secretKeyEnc`.
+  - `backend/tests/fc-security-audit.test.ts` — Security regression tests verifying authenticated F-Commerce mutations still enforce `X-CSRF-Token` (`403 CSRF_TOKEN_INVALID`), spoofed `Origin` rejection (`403 CORS_NOT_ALLOWED`), spoofed `Referer` rejection (`403 CSRF_ORIGIN_MISMATCH`), `.strict()` Zod mass-assignment rejection (`400`), and public parcel lookup rate limiting (`429`).
+  - `frontend/src/app/public/fc/cod-calculator.component.spec.ts` — Cleaned up shared `I18nService` locale state so multi-spec runs stay completely isolated.
+- **Decisions made and why**:
+  - **Fail-closed CSRF boundary**: Only `POST /api/v1/fc/webhooks/steadfast/` bypasses browser CSRF checks (authenticated via per-shop `crypto.timingSafeEqual` Bearer tokens); every admin F-Commerce route remains protected by CORS + CSRF cookie/header + JWT + `fc_shop_context`.
+- **Environment variables added or changed**:
+  - None (verified `FC_KEYS_ENCRYPTION_KEY`, `GEMINI_API_KEY`, `OPENAI_API_KEY` remain documented in `backend/.env.example` and redacted by Pino).
+- **How to run and test it**:
+  - Full verification gate: `npm run lint`, `npm run test`, `npm run build`, `npm run audit`
+- **Tests**:
+  - Backend: 28 test files, 79/79 tests passing (0 skipped, 0 failed).
+  - Frontend: 29 test files, 56/56 tests passing (0 skipped, 0 failed).
+  - Lint: 0 errors, 0 warnings across `backend` and `frontend`.
+  - Build: backend `tsc` and frontend Angular browser + SSR builds pass cleanly.
+  - Security audit: 0 high/critical vulnerabilities in `backend` and `frontend`.
+- **Security findings**:
+  - Verified zero `console.*`, `: any`, `[innerHTML]` raw user HTML bindings, or `bypassSecurityTrust*` usages across all `fcommerce` backend and frontend files.
+  - Hardened `logger.ts` with explicit redaction paths for courier credentials and vault/LLM keys.
+  - Verified existing CMS features (`auth`, `accounts`, `sites-pages`, `revisions-audit`, `publish-public`, `scheduled-preview`, `categories`, `localization`, `languages-pack`, `media`, `forms-templates`, `facebook-post`, `site-assignment`, `seo`, `i18n`, `security-hardening`) all continue passing with zero regressions.
+- **Known problems and open questions**:
+  - Set a unique 64-char hex `FC_KEYS_ENCRYPTION_KEY` in production environment variables before live deployment of Steadfast courier credentials.
+- **Next task and what it needs from this one**:
+  - Ready for final code review and merge of `feat/fcommerce-order-tracker` into `main` (and deployment via Task 11 pipelines).
