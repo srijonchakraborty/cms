@@ -90,9 +90,11 @@ const buttonBlockSchema = z
     type: z.literal('button'),
     props: z
       .object({
-        label: z.string().trim().min(1).max(80),
+        label: z.string().trim().min(1).max(120),
+        subtitle: z.string().trim().max(240).optional(),
         href: safeHrefSchema,
         variant: z.enum(['primary', 'secondary', 'outline']).optional(),
+        size: z.enum(['standard', 'large']).optional(),
         openInNewTab: z.boolean().optional(),
       })
       .strict(),
@@ -113,6 +115,10 @@ const contactFormBlockSchema = z
           .regex(/^[a-z0-9_-]+$/, 'formKey must be lowercase alphanumeric with dashes/underscores'),
         heading: z.string().trim().max(200).optional(),
         submitLabel: z.string().trim().max(60).optional(),
+        referenceLabel: z.string().trim().max(160).optional(),
+        referenceUrl: safeHrefSchema.optional(),
+        referenceDescription: z.string().trim().max(300).optional(),
+        referenceOpenInNewTab: z.boolean().optional(),
         fields: z
           .array(
             z
@@ -124,7 +130,7 @@ const contactFormBlockSchema = z
                   .max(40)
                   .regex(/^[a-z0-9_]+$/),
                 label: z.string().trim().min(1).max(80),
-                type: z.enum(['text', 'email', 'textarea']),
+                type: z.enum(['text', 'email', 'textarea', 'url']),
                 required: z.boolean().optional(),
               })
               .strict(),

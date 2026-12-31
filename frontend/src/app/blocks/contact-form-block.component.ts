@@ -2,12 +2,12 @@ import { HttpClient } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { environment } from '../../environments/environment';
-import { asString } from './safe-url';
+import { asString, safeHref } from './safe-url';
 
 interface FormFieldConfig {
   name: string;
   label: string;
-  type: 'text' | 'email' | 'textarea';
+  type: 'text' | 'email' | 'textarea' | 'url';
   required: boolean;
 }
 
@@ -20,6 +20,24 @@ interface FormFieldConfig {
     <section class="form-block studio-card">
       @if (heading()) {
         <h2 class="form-heading">{{ heading() }}</h2>
+      }
+
+      @if (referenceHref(); as refHref) {
+        <a
+          class="ref-link-banner"
+          [href]="refHref"
+          [attr.target]="referenceOpenInNewTab() ? '_blank' : null"
+          [attr.rel]="referenceOpenInNewTab() ? 'noopener noreferrer' : null"
+        >
+          <div class="ref-link-body">
+            <span class="ref-link-kicker">Reference Link</span>
+            <span class="ref-link-title">{{ referenceLabel() }}</span>
+            @if (referenceDescription()) {
+              <span class="ref-link-desc">{{ referenceDescription() }}</span>
+            }
+          </div>
+          <span class="ref-link-arrow" aria-hidden="true">Open Link ↗</span>
+        </a>
       }
 
       @if (submitted()) {
@@ -66,6 +84,17 @@ interface FormFieldConfig {
                   [ngModel]="getValue(field.name)"
                   (ngModelChange)="setValue(field.name, $event)"
                 ></textarea>
+              } @else if (field.type === 'url') {
+                <input
+                  class="studio-input large-url-input"
+                  type="url"
+                  placeholder="https://... Paste design, Facebook post, or product reference link"
+                  [id]="'f-' + formKey() + '-' + field.name"
+                  [name]="field.name"
+                  [required]="field.required"
+                  [ngModel]="getValue(field.name)"
+                  (ngModelChange)="setValue(field.name, $event)"
+                />
               } @else {
                 <input
                   class="studio-input"
@@ -94,13 +123,71 @@ interface FormFieldConfig {
   styles: [
     `
       .form-block {
-        max-width: 620px;
+        max-width: 760px;
         border-radius: 14px;
         padding: 26px 28px;
         background: var(--site-surface, #ffffff);
         border-color: var(--site-border, var(--border-hairline));
         color: var(--site-ink, var(--ink-primary));
         box-shadow: 0 6px 20px rgba(24, 24, 27, 0.05);
+      }
+      .ref-link-banner {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 16px;
+        flex-wrap: wrap;
+        width: 100%;
+        padding: 18px 20px;
+        margin-bottom: 18px;
+        border-radius: 12px;
+        border: 2px solid var(--site-primary, var(--accent-primary));
+        background: rgba(29, 78, 216, 0.06);
+        color: var(--site-ink, var(--ink-primary));
+        text-decoration: none;
+        box-sizing: border-box;
+        transition: transform 0.14s ease, box-shadow 0.14s ease;
+      }
+      .ref-link-banner:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
+        text-decoration: none;
+      }
+      .ref-link-body {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        min-width: 0;
+      }
+      .ref-link-kicker {
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--site-primary, var(--accent-primary));
+      }
+      .ref-link-title {
+        font-size: 18px;
+        font-weight: 800;
+        line-height: 1.3;
+      }
+      .ref-link-desc {
+        font-size: 13px;
+        color: var(--site-ink-muted, var(--ink-secondary));
+      }
+      .ref-link-arrow {
+        padding: 10px 16px;
+        border-radius: 999px;
+        background: var(--site-primary, var(--accent-primary));
+        color: #ffffff;
+        font-size: 14px;
+        font-weight: 700;
+        flex-shrink: 0;
+      }
+      .large-url-input {
+        padding: 13px 15px;
+        font-size: 15px;
+        font-family: var(--font-mono);
       }
       .form-block .field-label {
         color: var(--site-ink-muted, var(--ink-secondary));
@@ -136,6 +223,21 @@ export class ContactFormBlockComponent {
   readonly formKey = computed(() => asString(this.props()['formKey'], 'contact'));
   readonly heading = computed(() => asString(this.props()['heading'], 'Contact us'));
   readonly submitLabel = computed(() => asString(this.props()['submitLabel'], 'Send message'));
+  readonly referenceLabel = computed(() =>
+    asString(this.props()['referenceLabel'], 'Open Feature Reference Link'),
+  );
+  readonly referenceDescription = computed(() =>
+    asString(this.props()['referenceDescription']),
+  );
+  readonly referenceOpenInNewTab = computed(
+    () => this.props()['referenceOpenInNewTab'] !== false,
+  );
+  readonly referenceHref = computed(() => {
+    const raw = asString(this.props()['referenceUrl']).trim();
+    if (!raw) return null;
+    const safe = safeHref(raw);
+    return safe === '#' ? null : safe;
+  });
   readonly fields = computed<FormFieldConfig[]>(() => {
     const raw = this.props()['fields'];
     if (!Array.isArray(raw) || raw.length === 0) {
@@ -151,7 +253,7 @@ export class ContactFormBlockComponent {
         name: asString(item['name'], 'field'),
         label: asString(item['label'], 'Field'),
         type:
-          item['type'] === 'email' || item['type'] === 'textarea'
+          item['type'] === 'email' || item['type'] === 'textarea' || item['type'] === 'url'
             ? item['type']
             : ('text' as const),
         required: item['required'] !== false,

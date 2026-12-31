@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
+import { safeImageUrl } from '../../blocks/safe-url';
 import type { FormSubmission } from '../../core/models/cms.models';
 import { CmsApiService } from '../../core/services/cms-api.service';
 import { StatusBannerComponent } from '../../shared/components/status-banner.component';
@@ -38,7 +39,21 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
                 <td class="tabular-nums">{{ sub.createdAt }}</td>
                 <td>
                   @for (entry of entries(sub.data); track entry[0]) {
-                    <div><strong>{{ entry[0] }}:</strong> {{ entry[1] }}</div>
+                    <div>
+                      <strong>{{ entry[0] }}:</strong>
+                      @if (externalUrl(entry[1]); as link) {
+                        <a
+                          [href]="link"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          style="margin-left: 4px; word-break: break-all; font-weight: 600;"
+                        >
+                          {{ link }} ↗
+                        </a>
+                      } @else {
+                        <span style="margin-left: 4px;">{{ entry[1] }}</span>
+                      }
+                    </div>
                   }
                 </td>
               </tr>
@@ -98,5 +113,9 @@ export class FormSubmissionsComponent implements OnInit {
 
   entries(data: Record<string, string>): Array<[string, string]> {
     return Object.entries(data);
+  }
+
+  externalUrl(val: string): string | null {
+    return safeImageUrl(val);
   }
 }

@@ -15,6 +15,7 @@ import type {
   TemplatesRepository,
 } from '../src/modules/templates/templates.repository.js';
 import { ACCESS_COOKIE_NAME, CSRF_COOKIE_NAME, signAccessToken } from '../src/utils/tokens.js';
+import { pageBlocksArraySchema } from '../src/modules/pages/blocks.schema.js';
 
 const testEnv: Env = {
   NODE_ENV: 'test',
@@ -175,20 +176,57 @@ describe('Forms submissions & Site templates', () => {
     expect(spamRes.status).toBe(201);
     expect(formsStore.submissions).toHaveLength(0);
 
-    // Real submission -> XSS stripped, IP hashed (not stored raw)
+    // Real submission -> XSS stripped, long HTTPS reference link preserved intact with &, IP hashed
+    const longRefUrl =
+      'https://www.facebook.com/profile.php?id=100063921280594&sk=photos_albums&note=' +
+      'a'.repeat(2100);
     const submitRes = await request(app)
       .post('/api/v1/public/sites/acme/forms/contact/submit')
       .send({
         fields: {
           name: 'Alice',
           email: 'alice@example.com',
+          reference_link: longRefUrl,
           message: 'Hi!<script>alert(1)</script>',
         },
       });
     expect(submitRes.status).toBe(201);
     expect(formsStore.submissions).toHaveLength(1);
     expect(formsStore.submissions[0]?.data['message']).toBe('Hi!');
+    expect(formsStore.submissions[0]?.data['reference_link']).toBe(longRefUrl);
     expect(formsStore.submissions[0]?.ipHash).toHaveLength(64);
+
+    // Order form large reference link + url field + large button validate strictly
+    const validOrderBlocks = pageBlocksArraySchema.safeParse([
+      {
+        id: 'order-btn-1',
+        type: 'button',
+        props: {
+          label: 'Open Order Reference Catalogue',
+          subtitle: 'Browse cakes before ordering',
+          href: '/sites/maria-cake/cakes',
+          size: 'large',
+          variant: 'primary',
+        },
+      },
+      {
+        id: 'order-form-1',
+        type: 'contact_form',
+        props: {
+          formKey: 'cake_order',
+          heading: 'Order Cake',
+          referenceLabel: 'Maria Cake Facebook Albums',
+          referenceUrl: 'https://www.facebook.com/profile.php?id=100063921280594&sk=photos_albums',
+          referenceDescription: 'Pick a reference design first',
+          referenceOpenInNewTab: true,
+          fields: [
+            { name: 'name', label: 'Name', type: 'text', required: true },
+            { name: 'reference_link', label: 'Reference URL', type: 'url', required: false },
+          ],
+        },
+      },
+    ]);
+    expect(validOrderBlocks.success).toBe(true);
 
     // Tenant A reads submissions
     const listA = await request(app)

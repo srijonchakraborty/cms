@@ -48,4 +48,43 @@ describe('ContactFormBlockComponent', () => {
 
     expect(comp.submitted()).toBe(true);
   });
+
+  it('renders large featured reference link banner and url input for order placement', () => {
+    const fixture = TestBed.createComponent(ContactFormBlockComponent);
+    fixture.componentRef.setInput('siteSlug', 'maria-cake');
+    fixture.componentRef.setInput('props', {
+      formKey: 'cake_order',
+      heading: 'Place Cake Order',
+      referenceLabel: 'Browse Facebook Cake Photo Albums',
+      referenceUrl: 'https://www.facebook.com/profile.php?id=100063921280594&sk=photos_albums',
+      referenceDescription: 'Select a design reference or paste your own link below',
+      referenceOpenInNewTab: true,
+      fields: [
+        { name: 'name', label: 'Your Name', type: 'text', required: true },
+        { name: 'reference_link', label: 'Design Reference Link', type: 'url', required: false },
+      ],
+    });
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const banner = el.querySelector('a.ref-link-banner') as HTMLAnchorElement | null;
+    expect(banner?.getAttribute('href')).toBe(
+      'https://www.facebook.com/profile.php?id=100063921280594&sk=photos_albums',
+    );
+    expect(banner?.textContent).toContain('Browse Facebook Cake Photo Albums');
+
+    const urlInput = el.querySelector('input.large-url-input') as HTMLInputElement | null;
+    expect(urlInput?.type).toBe('url');
+
+    // Rejects dangerous javascript: referenceUrl
+    fixture.componentRef.setInput('props', {
+      formKey: 'cake_order',
+      heading: 'Place Cake Order',
+      referenceLabel: 'Evil',
+      referenceUrl: 'javascript:alert(1)',
+      fields: [{ name: 'name', label: 'Your Name', type: 'text', required: true }],
+    });
+    fixture.detectChanges();
+    expect(el.querySelector('a.ref-link-banner')).toBeNull();
+  });
 });

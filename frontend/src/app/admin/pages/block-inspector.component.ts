@@ -23,7 +23,7 @@ const CAKE_CATEGORY_SUGGESTIONS = [
 export interface ContactFieldItem {
   name: string;
   label: string;
-  type: 'text' | 'email' | 'textarea';
+  type: 'text' | 'email' | 'textarea' | 'url';
   required?: boolean;
 }
 
@@ -364,6 +364,17 @@ export type MediaPickTarget =
             />
           </div>
           <div class="field-group">
+            <label class="field-label" for="insp-btn-sub">Subtitle (for large links)</label>
+            <input
+              id="insp-btn-sub"
+              class="studio-input"
+              type="text"
+              placeholder="Optional description under large link"
+              [ngModel]="strProp(b, 'subtitle')"
+              (ngModelChange)="optionalStrChange('subtitle', $event)"
+            />
+          </div>
+          <div class="field-group">
             <label class="field-label" for="insp-btn-href">Link URL</label>
             <input
               id="insp-btn-href"
@@ -372,6 +383,18 @@ export type MediaPickTarget =
               [ngModel]="strProp(b, 'href')"
               (ngModelChange)="propChange.emit({ key: 'href', value: $event })"
             />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="insp-btn-size">Button / Link Size</label>
+            <select
+              id="insp-btn-size"
+              class="studio-select"
+              [ngModel]="strProp(b, 'size') || 'standard'"
+              (ngModelChange)="propChange.emit({ key: 'size', value: $event })"
+            >
+              <option value="standard">Standard Button</option>
+              <option value="large">Large Feature Reference Link</option>
+            </select>
           </div>
           <div class="field-group">
             <label class="field-label" for="insp-btn-var">Style variant</label>
@@ -428,11 +451,63 @@ export type MediaPickTarget =
             />
           </div>
 
+          <div class="subitem-card">
+            <div class="subitem-bar">
+              <span class="subitem-idx">Featured Reference Link (Large Link)</span>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="insp-cf-ref-lbl">Reference Link Title</label>
+              <input
+                id="insp-cf-ref-lbl"
+                class="studio-input"
+                type="text"
+                placeholder="e.g. Browse Cake Designs & Photo Album"
+                [ngModel]="strProp(b, 'referenceLabel')"
+                (ngModelChange)="optionalStrChange('referenceLabel', $event)"
+              />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="insp-cf-ref-url">Reference URL</label>
+              <input
+                id="insp-cf-ref-url"
+                class="studio-input"
+                type="url"
+                placeholder="https://... or /sites/..."
+                [ngModel]="strProp(b, 'referenceUrl')"
+                (ngModelChange)="optionalStrChange('referenceUrl', $event)"
+              />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="insp-cf-ref-desc">Short Description (optional)</label>
+              <input
+                id="insp-cf-ref-desc"
+                class="studio-input"
+                type="text"
+                placeholder="Open catalogue before submitting order"
+                [ngModel]="strProp(b, 'referenceDescription')"
+                (ngModelChange)="optionalStrChange('referenceDescription', $event)"
+              />
+            </div>
+            <label class="checkbox-row" style="margin-bottom: 0;">
+              <input
+                type="checkbox"
+                [ngModel]="b.props['referenceOpenInNewTab'] !== false"
+                (ngModelChange)="propChange.emit({ key: 'referenceOpenInNewTab', value: $event })"
+              />
+              <span>Open reference link in new tab</span>
+            </label>
+          </div>
+
           <div class="sublist-header">
             <span class="field-label">Fields ({{ contactFields(b).length }})</span>
-            <button class="studio-btn" type="button" (click)="addContactField(b)">
-              + Add field
-            </button>
+            <div style="display: flex; gap: 6px;">
+              <button class="studio-btn" type="button" (click)="addReferenceLinkField(b)">
+                + Ref Link Field
+              </button>
+              <button class="studio-btn" type="button" (click)="addContactField(b)">
+                + Add field
+              </button>
+            </div>
           </div>
 
           @for (field of contactFields(b); track $index; let idx = $index) {
@@ -469,6 +544,7 @@ export type MediaPickTarget =
                 >
                   <option value="text">Short answer</option>
                   <option value="email">Email address</option>
+                  <option value="url">Reference Link (Large URL)</option>
                   <option value="textarea">Long message</option>
                 </select>
               </div>
@@ -960,6 +1036,17 @@ export class BlockInspectorComponent {
     const next: ContactFieldItem[] = [
       ...this.contactFields(block),
       { name: `field_${idx}`, label: `Field ${idx}`, type: 'text', required: false },
+    ];
+    this.propChange.emit({ key: 'fields', value: next });
+  }
+
+  addReferenceLinkField(block: PageBlock): void {
+    const current = this.contactFields(block);
+    const hasRef = current.some((f) => f.name === 'reference_link');
+    const name = hasRef ? `reference_link_${current.length + 1}` : 'reference_link';
+    const next: ContactFieldItem[] = [
+      ...current,
+      { name, label: 'Design / Reference Link (URL)', type: 'url', required: false },
     ];
     this.propChange.emit({ key: 'fields', value: next });
   }

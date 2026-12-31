@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { sanitizeRichText } from '../../utils/sanitize.js';
+import { isSafeHttpUrl, sanitizeRichText } from '../../utils/sanitize.js';
 import { slugSchema } from '../tenants/tenants.schema.js';
 
 export const publicFormSubmitParamsSchema = z.object({
@@ -41,8 +41,13 @@ export const submitFormBodySchema = z
         z
           .string()
           .trim()
-          .max(2000)
-          .transform((val) => sanitizeRichText(val)),
+          .max(4096)
+          .transform((val) => {
+            if (!val.includes('<') && !val.includes('>') && isSafeHttpUrl(val)) {
+              return val;
+            }
+            return sanitizeRichText(val);
+          }),
       )
       .refine((obj) => Object.keys(obj).length >= 1 && Object.keys(obj).length <= 15, {
         message: 'Form submission must contain between 1 and 15 fields',
