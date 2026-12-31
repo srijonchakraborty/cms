@@ -2,17 +2,31 @@ import crypto from 'node:crypto';
 import type { Env } from '../../config/env.js';
 import type { UserRole } from '../../db/types.js';
 import { AppError } from '../../middleware/error-handler.js';
+import {
+  AiOrderParserService,
+  type FetchLike,
+  type ParsedOrderSuggestion,
+} from './ai-parser.service.js';
+import {
+  calculateCodAmountBdt,
+  normalizeBdPhone,
+  normalizeDistrictAndZone,
+} from './bd-normalizer.service.js';
 import { encryptSecret, hashWebhookToken, resolveFcVaultKey } from './crypto.service.js';
 import type { FcEffectiveRole, RequestFcShopContext } from './fc-shop-context.js';
 import type {
   FcCourierAccountRecord,
+  FcOrderRecord,
   FcShopMemberRecord,
   FcShopRecord,
+  FcWebsiteSubmissionItem,
   FcommerceRepository,
 } from './fcommerce.repository.js';
 import type {
+  CreateFcOrderInput,
   CreateFcShopInput,
   UpdateFcShopInput,
+  UpdateOrderAdvanceInput,
   UpdateSteadfastSettingsInput,
   UpsertTeamMemberInput,
 } from './fcommerce.schema.js';
@@ -55,10 +69,18 @@ function toCourierStatusView(account: FcCourierAccountRecord | null): CourierSta
 
 /** Coordinates F-Commerce shop onboarding, encrypted courier credentials, and team roles. */
 export class FcommerceService {
+  private readonly aiParser: AiOrderParserService;
+
   constructor(
     private readonly repository: FcommerceRepository,
-    private readonly env: Pick<Env, 'NODE_ENV' | 'JWT_SECRET' | 'FC_KEYS_ENCRYPTION_KEY'>,
-  ) {}
+    private readonly env: Pick<
+      Env,
+      'NODE_ENV' | 'JWT_SECRET' | 'FC_KEYS_ENCRYPTION_KEY' | 'GEMINI_API_KEY' | 'OPENAI_API_KEY'
+    >,
+    fetchImpl?: FetchLike,
+  ) {
+    this.aiParser = new AiOrderParserService(env, fetchImpl);
+  }
 
   async resolveShopContext(params: {
     tenantId: string;
@@ -251,5 +273,172 @@ export class FcommerceService {
       role: input.role,
       isActive: input.isActive,
     });
+  }
+
+  async parseChatOrder(shop: FcShopRecord, rawText: string): Promise<ParsedOrderSuggestion> {
+    return this.aiParser.parseOrderText(rawText, {
+      dhakaFeeBdt: shop.dhakaFeeBdt,
+      outsideFeeBdt: shop.outsideFeeBdt,
+    });
+  }
+
+  async listWebsiteOrders(
+    tenantId: string,
+    shop: FcShopRecord,
+  ): Promise<FcWebsiteSubmissionItem[]> {
+    return this.repository.listWebsiteOrderSubmissions(tenantId, shop.id, shop.siteId);
+  }
+
+  async createOrder(
+    tenantId: string,
+    shop: FcShopRecord,
+    actorUserId: string,
+    input: CreateFcOrderInput,
+  ): Promise<{
+    order: FcOrderRecord;
+    duplicateWarning: {
+      isDuplicate: boolean;
+      recentOrderId: string;
+      recentInvoiceCode: string;
+      createdAt: Date;
+    } | null;
+  }> {
+    const phoneRes = normalizeBdPhone(input.recipientPhone);
+    if (!phoneRes.isValid || !phoneRes.normalized) {
+      throw new AppError(
+        400,
+        'INVALID_BD_PHONE',
+        'Recipient phone must be a valid Bangladeshi number (013–019, 11 digits)',
+      );
+    }
+
+    const sinceDate = new Date(Date.now() - shop.dupWindowHours * 60 * 60 * 1000);
+    const recentDup = await this.repository.findRecentOrderByPhone(
+      tenantId,
+      shop.id,
+      phoneRes.normalized,
+      sinceDate,
+    );
+
+    const inferredLocation = normalizeDistrictAndZone(
+      `${input.district ?? ''} ${input.recipientAddress}`,
+    );
+    const resolvedDistrict = input.district?.trim() || inferredLocation.district;
+    const subtotalBdt = input.items.reduce(
+      (sum, item) => sum + item.qty * item.unitPriceBdt,
+      0,
+    );
+    const defaultDelivery =
+      input.deliveryZone === 'dhaka' ? shop.dhakaFeeBdt : shop.outsideFeeBdt;
+    const deliveryChargeBdt = input.deliveryChargeBdt ?? defaultDelivery;
+    const codAmountBdt = calculateCodAmountBdt({
+      subtotalBdt,
+      deliveryChargeBdt,
+      advancePaidBdt: input.advancePaidBdt,
+    });
+
+    const computedCogs =
+      input.cogsBdt > 0
+        ? input.cogsBdt
+        : input.items.reduce((sum, item) => sum + item.qty * (item.cogsBdt ?? 0), 0);
+
+    const customer = await this.repository.upsertCustomerForOrder({
+      tenantId,
+      shopId: shop.id,
+      phoneNormalized: phoneRes.normalized,
+      name: input.recipientName.trim(),
+      district: resolvedDistrict,
+      address: input.recipientAddress.trim(),
+    });
+
+    const dateTag = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+    const randTag = crypto.randomBytes(3).toString('hex').toUpperCase();
+    const invoiceCode = `FC-${dateTag}-${randTag}`;
+
+    const order = await this.repository.createOrder({
+      tenantId,
+      shopId: shop.id,
+      sourceSubmissionId: input.sourceSubmissionId ?? null,
+      invoiceCode,
+      customerId: customer.id,
+      createdByUserId: actorUserId,
+      rawMessage: input.rawMessage ?? null,
+      recipientName: input.recipientName.trim(),
+      recipientPhone: phoneRes.normalized,
+      district: resolvedDistrict,
+      recipientAddress: input.recipientAddress.trim(),
+      deliveryZone: input.deliveryZone,
+      itemsJson: input.items,
+      subtotalBdt,
+      deliveryChargeBdt,
+      advancePaidBdt: input.advancePaidBdt,
+      advanceTrxId: input.advanceTrxId ?? null,
+      advanceVerified: input.advanceVerified,
+      codAmountBdt,
+      cogsBdt: computedCogs,
+    });
+
+    return {
+      order,
+      duplicateWarning: recentDup
+        ? {
+            isDuplicate: true,
+            recentOrderId: recentDup.id,
+            recentInvoiceCode: recentDup.invoiceCode,
+            createdAt: recentDup.createdAt,
+          }
+        : null,
+    };
+  }
+
+  async listOrders(
+    tenantId: string,
+    shopId: string,
+    filter: { status?: string; q?: string },
+  ): Promise<FcOrderRecord[]> {
+    return this.repository.listOrders(tenantId, shopId, filter);
+  }
+
+  async getOrder(tenantId: string, shopId: string, orderId: string): Promise<FcOrderRecord> {
+    const order = await this.repository.findOrderById(tenantId, shopId, orderId);
+    if (!order) {
+      throw new AppError(404, 'ORDER_NOT_FOUND', 'Order not found');
+    }
+    return order;
+  }
+
+  async updateOrderAdvance(
+    tenantId: string,
+    shopId: string,
+    orderId: string,
+    actorUserId: string,
+    input: UpdateOrderAdvanceInput,
+  ): Promise<FcOrderRecord> {
+    const existing = await this.repository.findOrderById(tenantId, shopId, orderId);
+    if (!existing) {
+      throw new AppError(404, 'ORDER_NOT_FOUND', 'Order not found');
+    }
+
+    const codAmountBdt = calculateCodAmountBdt({
+      subtotalBdt: existing.subtotalBdt,
+      deliveryChargeBdt: existing.deliveryChargeBdt,
+      advancePaidBdt: input.advancePaidBdt,
+    });
+
+    const updated = await this.repository.updateOrderAdvance({
+      tenantId,
+      shopId,
+      orderId,
+      actorUserId,
+      advancePaidBdt: input.advancePaidBdt,
+      advanceTrxId: input.advanceTrxId.trim(),
+      advanceVerified: input.advanceVerified,
+      codAmountBdt,
+    });
+
+    if (!updated) {
+      throw new AppError(404, 'ORDER_NOT_FOUND', 'Order not found');
+    }
+    return updated;
   }
 }

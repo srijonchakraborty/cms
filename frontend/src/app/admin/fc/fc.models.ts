@@ -78,3 +78,117 @@ export interface UpsertFcTeamMemberPayload {
   role: FcMemberRole;
   isActive: boolean;
 }
+
+export type FcDeliveryZone = 'dhaka' | 'outside';
+export type FcRiskLevel = 'green' | 'yellow' | 'red' | 'unknown';
+export type FcOrderStatus =
+  | 'draft'
+  | 'hold_advance'
+  | 'ready_to_book'
+  | 'booked'
+  | 'in_transit'
+  | 'delivered'
+  | 'partial_delivered'
+  | 'returned'
+  | 'cancelled';
+
+export interface FcOrderItem {
+  name: string;
+  qty: number;
+  unitPriceBdt: number;
+  cogsBdt?: number;
+}
+
+export interface ParsedOrderSuggestion {
+  recipientName: string;
+  recipientPhone: string;
+  phoneValid: boolean;
+  district: string | null;
+  recipientAddress: string;
+  deliveryZone: FcDeliveryZone;
+  deliveryChargeBdt: number;
+  items: FcOrderItem[];
+  subtotalBdt: number;
+  advancePaidBdt: number;
+  codAmountBdt: number;
+  missingFields: string[];
+  parserSource: 'gemini' | 'openai' | 'heuristic';
+}
+
+export interface FcWebsiteOrder {
+  id: string;
+  siteId: string;
+  formKey: string;
+  data: Record<string, unknown>;
+  createdAt: string;
+  alreadyImportedOrderId: string | null;
+}
+
+export interface FcOrder {
+  id: string;
+  tenantId: string;
+  shopId: string;
+  sourceSubmissionId: string | null;
+  invoiceCode: string;
+  customerId: string;
+  recipientName: string;
+  recipientPhone: string;
+  district: string | null;
+  recipientAddress: string;
+  deliveryZone: FcDeliveryZone;
+  itemsJson: FcOrderItem[];
+  subtotalBdt: number;
+  deliveryChargeBdt: number;
+  advancePaidBdt: number;
+  advanceTrxId: string | null;
+  advanceVerified: boolean;
+  codAmountBdt: number;
+  cogsBdt: number;
+  riskLevelSnapshot: FcRiskLevel | null;
+  riskOverrideNote: string | null;
+  status: FcOrderStatus;
+  consignmentId: string | null;
+  trackingCode: string | null;
+  courierStatus: string | null;
+  courierFeeBdt: number;
+  returnFeeBdt: number;
+  codFeeBdt: number;
+  bookedAt: string | null;
+  deliveredAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface FcDuplicateWarning {
+  isDuplicate: boolean;
+  recentOrderId: string;
+  recentInvoiceCode: string;
+  createdAt: string;
+}
+
+export interface FcCreateOrderResponse {
+  order: FcOrder;
+  duplicateWarning: FcDuplicateWarning | null;
+}
+
+export interface CreateFcOrderPayload {
+  recipientName: string;
+  recipientPhone: string;
+  district?: string | null;
+  recipientAddress: string;
+  deliveryZone: FcDeliveryZone;
+  items: FcOrderItem[];
+  deliveryChargeBdt?: number;
+  advancePaidBdt?: number;
+  advanceTrxId?: string | null;
+  advanceVerified?: boolean;
+  cogsBdt?: number;
+  rawMessage?: string | null;
+  sourceSubmissionId?: string | null;
+}
+
+export interface UpdateOrderAdvancePayload {
+  advancePaidBdt: number;
+  advanceTrxId: string;
+  advanceVerified: boolean;
+}

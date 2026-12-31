@@ -107,6 +107,22 @@ import { WorkspaceContextService } from '../../core/services/workspace-context.s
                 >
                   {{ 'fc.nav.overview' | t }}
                 </a>
+                <a
+                  class="nav-item nav-subitem"
+                  routerLink="/admin/fc/quick-order"
+                  routerLinkActive="active"
+                  (click)="mobileNavOpen.set(false)"
+                >
+                  {{ 'fc.nav.quickOrder' | t }}
+                </a>
+                <a
+                  class="nav-item nav-subitem"
+                  routerLink="/admin/fc/orders"
+                  routerLinkActive="active"
+                  (click)="mobileNavOpen.set(false)"
+                >
+                  {{ 'fc.nav.orders' | t }}
+                </a>
                 @if (user()?.role === 'owner' || user()?.role === 'platform_admin') {
                   <a
                     class="nav-item nav-subitem"

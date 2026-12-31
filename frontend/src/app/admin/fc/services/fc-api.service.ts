@@ -1,15 +1,21 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import type { ApiResponse } from '../../../core/models/cms.models';
 import type {
+  CreateFcOrderPayload,
   CreateFcShopPayload,
   FcCourierStatus,
+  FcCreateOrderResponse,
+  FcOrder,
   FcShop,
   FcShopMember,
   FcShopOverview,
+  FcWebsiteOrder,
+  ParsedOrderSuggestion,
   UpdateFcShopPayload,
+  UpdateOrderAdvancePayload,
   UpdateSteadfastPayload,
   UpsertFcTeamMemberPayload,
   WebhookTokenResponse,
@@ -63,6 +69,49 @@ export class FcApiService {
   upsertTeamMember(payload: UpsertFcTeamMemberPayload): Observable<FcShopMember> {
     return this.http
       .post<ApiResponse<FcShopMember>>(`${this.fcBaseUrl}/team/members`, payload)
+      .pipe(map((r) => r.data));
+  }
+
+  parseOrderText(rawText: string): Observable<ParsedOrderSuggestion> {
+    return this.http
+      .post<ApiResponse<ParsedOrderSuggestion>>(`${this.fcBaseUrl}/orders/parse`, { rawText })
+      .pipe(map((r) => r.data));
+  }
+
+  listWebsiteOrders(): Observable<FcWebsiteOrder[]> {
+    return this.http
+      .get<ApiResponse<FcWebsiteOrder[]>>(`${this.fcBaseUrl}/website-orders`)
+      .pipe(map((r) => r.data));
+  }
+
+  createOrder(payload: CreateFcOrderPayload): Observable<FcCreateOrderResponse> {
+    return this.http
+      .post<ApiResponse<FcCreateOrderResponse>>(`${this.fcBaseUrl}/orders`, payload)
+      .pipe(map((r) => r.data));
+  }
+
+  listOrders(filter?: { status?: string; q?: string }): Observable<FcOrder[]> {
+    let params = new HttpParams();
+    if (filter?.status && filter.status !== 'all') {
+      params = params.set('status', filter.status);
+    }
+    if (filter?.q?.trim()) {
+      params = params.set('q', filter.q.trim());
+    }
+    return this.http
+      .get<ApiResponse<FcOrder[]>>(`${this.fcBaseUrl}/orders`, { params })
+      .pipe(map((r) => r.data));
+  }
+
+  getOrder(orderId: string): Observable<FcOrder> {
+    return this.http
+      .get<ApiResponse<FcOrder>>(`${this.fcBaseUrl}/orders/${orderId}`)
+      .pipe(map((r) => r.data));
+  }
+
+  updateOrderAdvance(orderId: string, payload: UpdateOrderAdvancePayload): Observable<FcOrder> {
+    return this.http
+      .patch<ApiResponse<FcOrder>>(`${this.fcBaseUrl}/orders/${orderId}/advance`, payload)
       .pipe(map((r) => r.data));
   }
 }

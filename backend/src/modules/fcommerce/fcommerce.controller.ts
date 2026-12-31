@@ -1,11 +1,17 @@
 import type { NextFunction, Request, Response } from 'express';
+import { z } from 'zod';
 import { AppError } from '../../middleware/error-handler.js';
 import {
+  createFcOrderSchema,
   createFcShopSchema,
+  parseOrderSchema,
   updateFcShopSchema,
+  updateOrderAdvanceSchema,
   updateSteadfastSettingsSchema,
   upsertTeamMemberSchema,
 } from './fcommerce.schema.js';
+
+const uuidParamSchema = z.string().trim().uuid('Invalid order identifier');
 import type { FcommerceService } from './fcommerce.service.js';
 
 /** Thin Express HTTP controller for F-Commerce shop settings and team endpoints. */
@@ -129,6 +135,105 @@ export class FcommerceController {
         input,
       );
       res.status(200).json({ data: member });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  parseOrder = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      if (!req.fcShop) {
+        next(new AppError(404, 'FC_SHOP_NOT_FOUND', 'F-Commerce shop not found'));
+        return;
+      }
+      const { rawText } = parseOrderSchema.parse(req.body);
+      const parsed = await this.service.parseChatOrder(req.fcShop.shop, rawText);
+      res.status(200).json({ data: parsed });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  listWebsiteOrders = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      if (!req.auth || !req.fcShop) {
+        next(new AppError(404, 'FC_SHOP_NOT_FOUND', 'F-Commerce shop not found'));
+        return;
+      }
+      const items = await this.service.listWebsiteOrders(req.auth.tenantId, req.fcShop.shop);
+      res.status(200).json({ data: items });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  createOrder = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      if (!req.auth || !req.fcShop) {
+        next(new AppError(404, 'FC_SHOP_NOT_FOUND', 'F-Commerce shop not found'));
+        return;
+      }
+      const input = createFcOrderSchema.parse(req.body);
+      const result = await this.service.createOrder(
+        req.auth.tenantId,
+        req.fcShop.shop,
+        req.auth.userId,
+        input,
+      );
+      res.status(201).json({ data: result });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  listOrders = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      if (!req.auth || !req.fcShop) {
+        next(new AppError(404, 'FC_SHOP_NOT_FOUND', 'F-Commerce shop not found'));
+        return;
+      }
+      const status = typeof req.query['status'] === 'string' ? req.query['status'] : undefined;
+      const q = typeof req.query['q'] === 'string' ? req.query['q'] : undefined;
+      const orders = await this.service.listOrders(req.auth.tenantId, req.fcShop.shop.id, {
+        status,
+        q,
+      });
+      res.status(200).json({ data: orders });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  getOrder = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      if (!req.auth || !req.fcShop) {
+        next(new AppError(404, 'FC_SHOP_NOT_FOUND', 'F-Commerce shop not found'));
+        return;
+      }
+      const orderId = uuidParamSchema.parse(req.params['id']);
+      const order = await this.service.getOrder(req.auth.tenantId, req.fcShop.shop.id, orderId);
+      res.status(200).json({ data: order });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  updateOrderAdvance = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      if (!req.auth || !req.fcShop) {
+        next(new AppError(404, 'FC_SHOP_NOT_FOUND', 'F-Commerce shop not found'));
+        return;
+      }
+      const orderId = uuidParamSchema.parse(req.params['id']);
+      const input = updateOrderAdvanceSchema.parse(req.body);
+      const order = await this.service.updateOrderAdvance(
+        req.auth.tenantId,
+        req.fcShop.shop.id,
+        orderId,
+        req.auth.userId,
+        input,
+      );
+      res.status(200).json({ data: order });
     } catch (err) {
       next(err);
     }
