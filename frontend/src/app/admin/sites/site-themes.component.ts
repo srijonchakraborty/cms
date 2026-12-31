@@ -79,8 +79,21 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
     />
 
     @if (!loading() && activeSite(); as site) {
+      <div class="theme-filter-bar" role="group" aria-label="Filter themes by industry">
+        @for (cat of categories; track cat) {
+          <button
+            type="button"
+            class="cat-pill"
+            [class.active]="selectedCategory() === cat"
+            (click)="selectedCategory.set(cat)"
+          >
+            {{ cat }}
+          </button>
+        }
+      </div>
+
       <div class="themes-grid">
-        @for (preset of themes; track preset.id) {
+        @for (preset of filteredThemes(); track preset.id) {
           <article
             class="studio-card theme-card"
             [class.active-theme]="activeThemeId() === preset.id"
@@ -153,7 +166,7 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
               <div class="theme-title-row">
                 <div>
                   <h2 class="theme-name">{{ preset.name }}</h2>
-                  <p class="theme-for">Best for: {{ preset.bestFor }}</p>
+                  <p class="theme-for">{{ preset.category }} · Best for: {{ preset.bestFor }}</p>
                 </div>
                 @if (activeThemeId() === preset.id) {
                   <span class="badge badge-published">Active</span>
@@ -225,6 +238,28 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
         display: grid;
         grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
         gap: 18px;
+      }
+      .theme-filter-bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 16px;
+      }
+      .cat-pill {
+        border: 1px solid var(--border-hairline);
+        background: var(--bg-surface);
+        color: var(--ink-secondary);
+        border-radius: 999px;
+        padding: 6px 14px;
+        font-family: inherit;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .cat-pill.active {
+        background: var(--accent-primary);
+        border-color: var(--accent-primary);
+        color: #ffffff;
       }
       .theme-card {
         padding: 0;
@@ -370,6 +405,19 @@ export class SiteThemesComponent implements OnInit {
   private readonly api = inject(CmsApiService);
 
   readonly themes = DEFAULT_THEMES;
+  readonly categories = [
+    'All',
+    'Real Estate',
+    'Retail & Bakery',
+    'Corporate & Editorial',
+    'Studio & Tech',
+  ] as const;
+
+  readonly selectedCategory = signal<string>('All');
+  readonly filteredThemes = computed(() => {
+    const cat = this.selectedCategory();
+    return cat === 'All' ? this.themes : this.themes.filter((t) => t.category === cat);
+  });
 
   readonly allSites = signal<Site[]>([]);
   readonly selectedSiteId = signal('');

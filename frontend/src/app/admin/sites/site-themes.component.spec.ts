@@ -31,8 +31,8 @@ const sampleSite: Site = {
 };
 
 describe('Default themes & SiteThemesComponent', () => {
-  it('defines 5 generic default themes with valid hex colors', () => {
-    expect(DEFAULT_THEMES).toHaveLength(5);
+  it('defines 7 generic & real-estate default themes with valid hex colors', () => {
+    expect(DEFAULT_THEMES).toHaveLength(7);
     const hexRegex = /^#[0-9a-fA-F]{6}$/;
     for (const preset of DEFAULT_THEMES) {
       expect(preset.theme.primaryColor).toMatch(hexRegex);
@@ -41,12 +41,17 @@ describe('Default themes & SiteThemesComponent', () => {
       expect(preset.theme.textColor).toMatch(hexRegex);
       expect(preset.theme.fontFamily.length).toBeGreaterThan(0);
     }
+    const realEstateThemes = DEFAULT_THEMES.filter((t) => t.category === 'Real Estate');
+    expect(realEstateThemes.map((t) => t.id)).toEqual([
+      'agency-gold-slate',
+      'estate-cerulean-campus',
+    ]);
     expect(detectActiveThemeId(sampleSite.theme)).toBe('patisserie-blush');
     expect(isHexColorDark('#0b1120')).toBe(true);
     expect(isHexColorDark('#fdf8f9')).toBe(false);
   });
 
-  it('displays 5 themes, highlights the active theme, and activates a new theme preserving logoUrl', () => {
+  it('displays themes, filters by Real Estate category, highlights active theme, and activates a new theme preserving logoUrl', () => {
     const apiMock = {
       getSite: vi.fn(() => of(sampleSite)),
       listSites: vi.fn(() => of({ items: [sampleSite], total: 1 })),
@@ -73,19 +78,22 @@ describe('Default themes & SiteThemesComponent', () => {
     fixture.detectChanges();
 
     const component = fixture.componentInstance;
-    expect(component.themes).toHaveLength(5);
+    expect(component.themes).toHaveLength(7);
     expect(component.activeThemeId()).toBe('patisserie-blush');
 
-    const midnight = DEFAULT_THEMES.find((t) => t.id === 'midnight-atelier');
-    expect(midnight).toBeDefined();
-    component.activateTheme(midnight!);
+    component.selectedCategory.set('Real Estate');
+    expect(component.filteredThemes()).toHaveLength(2);
+
+    const rayWhiteInspired = DEFAULT_THEMES.find((t) => t.id === 'agency-gold-slate');
+    expect(rayWhiteInspired).toBeDefined();
+    component.activateTheme(rayWhiteInspired!);
 
     expect(apiMock.updateSite).toHaveBeenCalledWith('site-1', {
       theme: {
-        ...midnight!.theme,
+        ...rayWhiteInspired!.theme,
         logoUrl: 'https://example.com/logo.png',
       },
     });
-    expect(component.activeThemeId()).toBe('midnight-atelier');
+    expect(component.activeThemeId()).toBe('agency-gold-slate');
   });
 });

@@ -3,6 +3,7 @@ import type { SiteTheme } from '../models/cms.models';
 export interface ThemePreset {
   id: string;
   name: string;
+  category: 'Real Estate' | 'Retail & Bakery' | 'Corporate & Editorial' | 'Studio & Tech';
   tagline: string;
   description: string;
   bestFor: string;
@@ -15,6 +16,7 @@ export const DEFAULT_THEMES: readonly ThemePreset[] = [
   {
     id: 'marketplace-trust',
     name: 'Marketplace Trust',
+    category: 'Retail & Bakery',
     tagline: 'Crisp showcase & high-contrast clarity',
     description:
       'Pure white canvas with deep trust blue headers and vibrant sky accents that make photography pop.',
@@ -30,6 +32,7 @@ export const DEFAULT_THEMES: readonly ThemePreset[] = [
   {
     id: 'patisserie-blush',
     name: 'Patisserie Blush',
+    category: 'Retail & Bakery',
     tagline: 'Soft pastel & modern-retro elegance',
     description:
       'Delicate blush-tinted canvas with rich rose accents and refined serif typography for crafted brands.',
@@ -45,6 +48,7 @@ export const DEFAULT_THEMES: readonly ThemePreset[] = [
   {
     id: 'artisan-cocoa',
     name: 'Artisan Cocoa',
+    category: 'Retail & Bakery',
     tagline: 'Warm appetizing bakery & cafe palette',
     description:
       'Warm vanilla cream surfaces paired with deep crimson highlights and dark chocolate ink.',
@@ -60,6 +64,7 @@ export const DEFAULT_THEMES: readonly ThemePreset[] = [
   {
     id: 'midnight-atelier',
     name: 'Midnight Atelier',
+    category: 'Studio & Tech',
     tagline: 'High-contrast dark studio',
     description:
       'Deep midnight canvas with slate cards and electric indigo actions for bold modern brands.',
@@ -75,6 +80,7 @@ export const DEFAULT_THEMES: readonly ThemePreset[] = [
   {
     id: 'fresh-botanical',
     name: 'Fresh Botanical',
+    category: 'Corporate & Editorial',
     tagline: 'Calm organic balance',
     description:
       'Soft mint-tinted canvas with forest emerald accents suited to wellness, lifestyle, and local shops.',
@@ -84,6 +90,38 @@ export const DEFAULT_THEMES: readonly ThemePreset[] = [
       secondaryColor: '#14532d',
       backgroundColor: '#f6fbf7',
       textColor: '#14291b',
+      fontFamily: 'Inter, system-ui, sans-serif',
+    },
+  },
+  {
+    id: 'agency-gold-slate',
+    name: 'Property Agency Gold & Slate',
+    category: 'Real Estate',
+    tagline: 'Iconic brokerage warm gold, ecru & charcoal',
+    description:
+      'Warm ecru canvas with rich brokerage gold highlights and deep architectural charcoal slate for property listings, auctions, and agencies.',
+    bestFor: 'Real Estate Agencies, Residential Sales & Auctions (Ray White style)',
+    theme: {
+      primaryColor: '#b45309',
+      secondaryColor: '#262626',
+      backgroundColor: '#faf9f2',
+      textColor: '#1f2937',
+      fontFamily: 'Inter, system-ui, sans-serif',
+    },
+  },
+  {
+    id: 'estate-cerulean-campus',
+    name: 'Commercial Estate & Architecture',
+    category: 'Real Estate',
+    tagline: 'Architectural cerulean blue, deep navy & crisp slate',
+    description:
+      'Clean architectural gallery canvas paired with cerulean blue and deep corporate navy for commercial campuses, mixed-use developments, and REITs.',
+    bestFor: 'Commercial Real Estate, Developments & Property Portfolios (British Land style)',
+    theme: {
+      primaryColor: '#007faa',
+      secondaryColor: '#233265',
+      backgroundColor: '#f8fafc',
+      textColor: '#1e293b',
       fontFamily: 'Inter, system-ui, sans-serif',
     },
   },
