@@ -13,6 +13,7 @@ import {
   fcWebhookEvents,
   formSubmissions,
   sites,
+  tenants,
   users,
 } from '../../db/schema.js';
 import { withTenantFilter, withTenantTransaction } from '../../db/tenant-scope.js';
@@ -396,6 +397,7 @@ export interface FcommerceRepository {
     deliveryZone: FcDeliveryZone;
     updatedAt: Date;
   } | null>;
+  isFcMenuEnabledForUser?(tenantId: string, userId: string): Promise<boolean>;
 }
 
 /** Drizzle implementation of F-Commerce shop, courier vault, and team persistence. */
@@ -1672,5 +1674,27 @@ export class DrizzleFcommerceRepository implements FcommerceRepository {
         deliveryZone: row.deliveryZone as FcDeliveryZone,
       };
     });
+  }
+
+  async isFcMenuEnabledForUser(tenantId: string, userId: string): Promise<boolean> {
+    return withDbRetry(() =>
+      withTenantTransaction(this.db, tenantId, async (tx) => {
+        const [userRow, tenantRow] = await Promise.all([
+          tx
+            .select({ fcMenuEnabled: users.fcMenuEnabled })
+            .from(users)
+            .where(withTenantFilter(users, tenantId, eq(users.id, userId)))
+            .limit(1),
+          tx
+            .select({ fcMenuEnabled: tenants.fcMenuEnabled })
+            .from(tenants)
+            .where(eq(tenants.id, tenantId))
+            .limit(1),
+        ]);
+        const userOverride = userRow[0]?.fcMenuEnabled;
+        const tenantDefault = tenantRow[0]?.fcMenuEnabled ?? false;
+        return Boolean(userOverride ?? tenantDefault);
+      }),
+    );
   }
 }

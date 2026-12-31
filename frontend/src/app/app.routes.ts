@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { fcMenuAccessGuard } from './admin/fc/fc-owner.guard';
 import { authGuard, guestGuard, roleGuard } from './core/guards/auth.guard';
 import { unsavedChangesGuard } from './core/guards/unsaved-changes.guard';
 
@@ -75,6 +76,7 @@ export const routes: Routes = [
       },
       {
         path: 'fc',
+        canActivate: [fcMenuAccessGuard],
         loadChildren: () => import('./admin/fc/fc.routes').then((m) => m.FC_ROUTES),
       },
       {

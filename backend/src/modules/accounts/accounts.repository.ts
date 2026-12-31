@@ -10,6 +10,7 @@ export interface TenantUserSummary {
   email: string;
   role: UserRole;
   isActive: boolean;
+  fcMenuEnabled?: boolean | null;
   totpEnabled: boolean;
   lastLoginAt: Date | null;
   createdAt: Date;
@@ -47,6 +48,7 @@ export interface AccountsRepository {
     passwordHash: string;
     role: UserRole;
     isActive: boolean;
+    fcMenuEnabled?: boolean | null;
     actorUserId: string;
   }): Promise<TenantUserSummary>;
   updateTenantUser(params: {
@@ -56,6 +58,7 @@ export interface AccountsRepository {
     email?: string;
     role?: UserRole;
     isActive?: boolean;
+    fcMenuEnabled?: boolean | null;
     passwordHash?: string;
   }): Promise<TenantUserSummary | null>;
   updateUserActiveStatus(
@@ -73,6 +76,7 @@ const safeUserColumns = {
   email: users.email,
   role: users.role,
   isActive: users.isActive,
+  fcMenuEnabled: users.fcMenuEnabled,
   totpEnabled: users.totpEnabled,
   lastLoginAt: users.lastLoginAt,
   createdAt: users.createdAt,
@@ -217,6 +221,7 @@ export class DrizzleAccountsRepository implements AccountsRepository {
     passwordHash: string;
     role: UserRole;
     isActive: boolean;
+    fcMenuEnabled?: boolean | null;
     actorUserId: string;
   }): Promise<TenantUserSummary> {
     return withDbRetry(() =>
@@ -247,6 +252,9 @@ export class DrizzleAccountsRepository implements AccountsRepository {
             passwordHash: params.passwordHash,
             role: params.role,
             isActive: params.isActive,
+            ...(params.fcMenuEnabled !== undefined
+              ? { fcMenuEnabled: params.fcMenuEnabled }
+              : {}),
           })
           .returning(safeUserColumns);
 
@@ -276,6 +284,7 @@ export class DrizzleAccountsRepository implements AccountsRepository {
     email?: string;
     role?: UserRole;
     isActive?: boolean;
+    fcMenuEnabled?: boolean | null;
     passwordHash?: string;
   }): Promise<TenantUserSummary | null> {
     return withDbRetry(() =>
@@ -291,6 +300,9 @@ export class DrizzleAccountsRepository implements AccountsRepository {
         }
         if (params.isActive !== undefined) {
           updates.isActive = params.isActive;
+        }
+        if (params.fcMenuEnabled !== undefined) {
+          updates.fcMenuEnabled = params.fcMenuEnabled;
         }
         if (params.passwordHash !== undefined) {
           updates.passwordHash = params.passwordHash;

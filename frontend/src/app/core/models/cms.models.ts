@@ -23,6 +23,7 @@ export interface AuthUser {
   email: string;
   role: UserRole;
   isActive: boolean;
+  fcMenuEnabled?: boolean;
   totpEnabled: boolean;
   lastLoginAt: string | null;
 }
@@ -31,6 +32,7 @@ export interface TenantInfo {
   id: string;
   name: string;
   slug: string;
+  fcMenuEnabled?: boolean;
   storageUsedBytes: number;
   maxSites: number;
   maxPagesPerSite: number;

@@ -1,0 +1,32 @@
+# Task 20: Admin Give/Hide F-Commerce Menu Permission Control, 2026-12-31
+
+- **Status**: done (database migration `0006_dusty_valeria_richards.sql` applied on dev Neon DB, backend `/auth/me`, `/tenants`, `/users`, and `/fc` enforcement, Admin `Workspaces` & `Team` UI Give/Hide controls, `fcMenuAccessGuard` route protection, tests, and full verification complete)
+- **What was built**:
+  - `backend/src/db/schema.ts` & `backend/src/db/migrations/0006_dusty_valeria_richards.sql` — Added `tenants.fc_menu_enabled` (`boolean NOT NULL DEFAULT false`) and nullable `users.fc_menu_enabled` (`boolean`, where `null` inherits the workspace default, `true` gives access, and `false` hides access).
+  - `backend/src/modules/auth/{auth.schema.ts,auth.repository.ts,auth.service.ts}` — Resolved and returned effective `fcMenuEnabled` on `AuthUserDto` (`/auth/login`, `/auth/refresh`, `/auth/me`), always `true` for `platform_admin` and `Boolean(user.fcMenuEnabled ?? tenant.fcMenuEnabled ?? false)` for all other users.
+  - `backend/src/modules/tenants/` & `backend/src/modules/accounts/` — Added `fcMenuEnabled` validation & persistence on `POST/PATCH /api/v1/tenants` and `POST/PATCH /api/v1/users`, strictly enforced so only `platform_admin` can grant or hide F-Commerce menu permission (`403 FORBIDDEN` for non-admin owners).
+  - `backend/src/modules/fcommerce/` — Enforced `isFcMenuEnabledForUser` in `resolveShopContext` and `createShop`, rejecting unauthorized workspaces/users with `403 FC_MENU_PERMISSION_DENIED`.
+  - `frontend/src/app/admin/layout/admin-shell.component.ts`, `fc/fc-owner.guard.ts` (`fcMenuAccessGuard`), `app.routes.ts` — Hid the sidebar F-Commerce group and guarded `/admin/fc/*` direct URLs unless `user.role === 'platform_admin' || user.fcMenuEnabled`.
+  - `frontend/src/app/admin/workspaces/workspaces.component.ts` & `admin/governance/team-audit.component.ts` — Added `Give F-Commerce Menu` / `Hide F-Commerce Menu` toggles, status badges, and per-user override controls for `platform_admin`.
+  - `backend/tests/fc-menu-permission.test.ts`, `fc-owner.guard.spec.ts`, `workspaces.component.spec.ts` — End-to-end permission propagation, `403` guard, and UI toggle specs.
+- **Decisions made and why**:
+  - **Nullish override model (`user.fcMenuEnabled ?? tenant.fcMenuEnabled`)**: Allows `platform_admin` to grant or hide F-Commerce access in one click at the whole client-workspace level while also allowing per-user exceptions in Team & Accounts, without conflicting state.
+  - **Fail-closed default (`false`)**: New client workspaces default to `fc_menu_enabled = false` until Admin explicitly gives F-Commerce menu access; `platform_admin` always retains access.
+- **Environment variables added or changed**:
+  - None.
+- **How to run and test it**:
+  - Apply migration: `npm --prefix backend run db:migrate`
+  - Permission test: `npm --prefix backend run test -- tests/fc-menu-permission.test.ts`
+  - Full verification gate: `npm run lint`, `npm run test`, `npm run build`, `npm run audit`
+- **Tests**:
+  - Backend: 29 test files, 80/80 tests passing.
+  - Frontend: 29 test files, 58/58 tests passing.
+  - Lint: 0 errors, 0 warnings across `backend` and `frontend`.
+  - Build: backend `tsc` and frontend Angular browser + SSR builds pass cleanly.
+  - Security audit: 0 high/critical vulnerabilities.
+- **Security findings**:
+  - Confirmed direct HTTP calls to `/api/v1/fc/*` return `403 FC_MENU_PERMISSION_DENIED` when F-Commerce permission is hidden, and non-admin owners receive `403 FORBIDDEN` if trying to self-grant `fcMenuEnabled`.
+- **Known problems and open questions**:
+  - Existing client workspaces default to `fc_menu_enabled = false` after migration `0006` until granted by `platform_admin` in `/admin/workspaces` or `/admin/team`.
+- **Next task and what it needs from this one**:
+  - **Task 21 (`task-21-full-i18n-translation`)**: Completes English and Bangla (`en.ts` / `bn.ts`) UI translations across remaining Admin CMS and F-Commerce components without altering existing component test assertions or permissions.

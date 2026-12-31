@@ -40,12 +40,17 @@ export interface TotpSetupResult {
 }
 
 function toAuthUserDto(record: AuthUserRecord): AuthUserDto {
+  const fcMenuEnabled =
+    record.role === 'platform_admin'
+      ? true
+      : Boolean(record.fcMenuEnabled ?? record.tenantFcMenuEnabled ?? false);
   return {
     id: record.id,
     tenantId: record.tenantId,
     email: record.email,
     role: record.role,
     isActive: record.isActive,
+    fcMenuEnabled,
     totpEnabled: record.totpEnabled,
     lastLoginAt: record.lastLoginAt ? record.lastLoginAt.toISOString() : null,
   };

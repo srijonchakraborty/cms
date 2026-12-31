@@ -132,6 +132,20 @@ export class FcommerceService {
     userId: string;
     cmsRole: UserRole;
   }): Promise<RequestFcShopContext | null> {
+    if (params.cmsRole !== 'platform_admin' && this.repository.isFcMenuEnabledForUser) {
+      const allowed = await this.repository.isFcMenuEnabledForUser(
+        params.tenantId,
+        params.userId,
+      );
+      if (!allowed) {
+        throw new AppError(
+          403,
+          'FC_MENU_PERMISSION_DENIED',
+          'F-Commerce menu permission is not enabled for this workspace or account',
+        );
+      }
+    }
+
     const shop = await this.repository.findShopByTenant(params.tenantId);
     if (!shop) {
       return null;
@@ -160,7 +174,19 @@ export class FcommerceService {
     tenantId: string,
     ownerUserId: string,
     input: CreateFcShopInput,
+    cmsRole: UserRole = 'owner',
   ): Promise<{ shop: FcShopRecord; courier: CourierStatusView }> {
+    if (cmsRole !== 'platform_admin' && this.repository.isFcMenuEnabledForUser) {
+      const allowed = await this.repository.isFcMenuEnabledForUser(tenantId, ownerUserId);
+      if (!allowed) {
+        throw new AppError(
+          403,
+          'FC_MENU_PERMISSION_DENIED',
+          'F-Commerce menu permission is not enabled for this workspace or account',
+        );
+      }
+    }
+
     const existing = await this.repository.findShopByTenant(tenantId);
     if (existing) {
       throw new AppError(409, 'FC_SHOP_EXISTS', 'An F-Commerce shop already exists for this workspace');

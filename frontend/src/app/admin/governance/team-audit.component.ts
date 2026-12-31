@@ -106,8 +106,29 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
             @if (!u.isActive) {
               <span class="badge badge-draft" style="margin-left: 6px;">Inactive</span>
             }
+            @if (isPlatformAdmin() && !isProtectedAdmin(u)) {
+              <span
+                class="badge"
+                [class.badge-published]="u.fcMenuEnabled === true"
+                [class.badge-draft]="u.fcMenuEnabled !== true"
+                style="margin-left: 6px;"
+              >
+                {{
+                  u.fcMenuEnabled === true
+                    ? 'F-Commerce: Allowed'
+                    : u.fcMenuEnabled === false
+                      ? 'F-Commerce: Hidden'
+                      : 'F-Commerce: Workspace Default'
+                }}
+              </span>
+            }
           </div>
           <div class="member-actions">
+            @if (isPlatformAdmin() && !isProtectedAdmin(u)) {
+              <button class="studio-btn" type="button" (click)="toggleFcMenuPermission(u)">
+                {{ u.fcMenuEnabled === true ? 'Hide F-Commerce' : 'Give F-Commerce' }}
+              </button>
+            }
             @if (!isProtectedAdmin(u) || isPlatformAdmin()) {
               <button class="studio-btn" type="button" (click)="startEdit(u)">
                 Edit
@@ -146,6 +167,16 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
                 <label class="field-label">New Password (optional; 12+ chars, Aa1)</label>
                 <input class="studio-input" type="password" [(ngModel)]="editPassword" placeholder="Leave blank to keep current" />
               </div>
+              @if (isPlatformAdmin() && !isProtectedAdmin(u)) {
+                <div class="field-group">
+                  <label class="field-label" for="edit-fc-perm">F-Commerce Menu</label>
+                  <select id="edit-fc-perm" class="studio-select" [(ngModel)]="editFcMenuMode">
+                    <option value="inherit">Workspace Default</option>
+                    <option value="allow">Give F-Commerce Menu</option>
+                    <option value="hide">Hide F-Commerce Menu</option>
+                  </select>
+                </div>
+              }
             </div>
             <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
               @if (!isProtectedAdmin(u) && u.id !== currentUser()?.id) {
@@ -238,6 +269,7 @@ export class TeamAuditComponent implements OnInit {
   editRole: UserRole = 'editor';
   editIsActive = true;
   editPassword = '';
+  editFcMenuMode: 'inherit' | 'allow' | 'hide' = 'inherit';
 
   readonly createForm = this.fb.nonNullable.group({
     email: ['', [Validators.required, Validators.email]],
@@ -340,13 +372,21 @@ export class TeamAuditComponent implements OnInit {
     this.editRole = u.role;
     this.editIsActive = u.isActive;
     this.editPassword = '';
+    this.editFcMenuMode =
+      u.fcMenuEnabled === true ? 'allow' : u.fcMenuEnabled === false ? 'hide' : 'inherit';
   }
 
   saveUserEdit(u: TenantUserItem): void {
     this.error.set(null);
     this.message.set(null);
 
-    const patch: { email?: string; role?: UserRole; isActive?: boolean; password?: string } = {};
+    const patch: {
+      email?: string;
+      role?: UserRole;
+      isActive?: boolean;
+      fcMenuEnabled?: boolean | null;
+      password?: string;
+    } = {};
     const trimmedEmail = this.editEmail.trim().toLowerCase();
     if (trimmedEmail && trimmedEmail !== u.email.toLowerCase()) {
       patch.email = trimmedEmail;
@@ -356,6 +396,13 @@ export class TeamAuditComponent implements OnInit {
     }
     if (!this.isProtectedAdmin(u) && u.id !== this.currentUser()?.id && this.editIsActive !== u.isActive) {
       patch.isActive = this.editIsActive;
+    }
+    if (this.isPlatformAdmin() && !this.isProtectedAdmin(u)) {
+      const nextFc =
+        this.editFcMenuMode === 'allow' ? true : this.editFcMenuMode === 'hide' ? false : null;
+      if (nextFc !== (u.fcMenuEnabled ?? null)) {
+        patch.fcMenuEnabled = nextFc;
+      }
     }
     if (this.editPassword.trim().length > 0) {
       patch.password = this.editPassword;
@@ -387,6 +434,25 @@ export class TeamAuditComponent implements OnInit {
       },
       error: (err: unknown) => {
         this.error.set(this.extractError(err, 'Failed to update account.'));
+      },
+    });
+  }
+
+  toggleFcMenuPermission(u: TenantUserItem): void {
+    const nextValue = u.fcMenuEnabled === true ? false : true;
+    this.error.set(null);
+    this.message.set(null);
+    this.api.updateUser(u.id, { fcMenuEnabled: nextValue }).subscribe({
+      next: (updated) => {
+        this.users.update((list) => list.map((x) => (x.id === updated.id ? updated : x)));
+        this.message.set(
+          nextValue
+            ? `Granted F-Commerce menu permission to ${updated.email}.`
+            : `Hidden F-Commerce menu from ${updated.email}.`,
+        );
+      },
+      error: (err: unknown) => {
+        this.error.set(this.extractError(err, 'Failed to update F-Commerce menu permission.'));
       },
     });
   }

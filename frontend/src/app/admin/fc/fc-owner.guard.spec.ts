@@ -13,7 +13,7 @@ import { firstValueFrom, isObservable, of } from 'rxjs';
 import { describe, expect, it } from 'vitest';
 import type { AuthUser } from '../../core/models/cms.models';
 import { AuthService } from '../../core/services/auth.service';
-import { fcOwnerGuard } from './fc-owner.guard';
+import { fcMenuAccessGuard, fcOwnerGuard } from './fc-owner.guard';
 
 const baseUser: AuthUser = {
   id: '11111111-1111-4111-8111-111111111111',
@@ -63,5 +63,40 @@ describe('fcOwnerGuard', () => {
     const router = TestBed.inject(Router);
     expect(result instanceof UrlTree).toBe(true);
     expect(router.serializeUrl(result as UrlTree)).toBe('/admin/fc');
+  });
+
+  it('fcMenuAccessGuard hides /admin/fc unless platform_admin or fcMenuEnabled is true', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        { provide: PLATFORM_ID, useValue: 'browser' },
+        {
+          provide: AuthService,
+          useValue: { loadSession: () => of({ ...baseUser, fcMenuEnabled: false }) },
+        },
+      ],
+    });
+    const denied = await TestBed.runInInjectionContext(() =>
+      resolveGuard(fcMenuAccessGuard({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot)),
+    );
+    const router = TestBed.inject(Router);
+    expect(denied instanceof UrlTree).toBe(true);
+    expect(router.serializeUrl(denied as UrlTree)).toBe('/admin');
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        { provide: PLATFORM_ID, useValue: 'browser' },
+        {
+          provide: AuthService,
+          useValue: { loadSession: () => of({ ...baseUser, fcMenuEnabled: true }) },
+        },
+      ],
+    });
+    const allowed = await TestBed.runInInjectionContext(() =>
+      resolveGuard(fcMenuAccessGuard({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot)),
+    );
+    expect(allowed).toBe(true);
   });
 });
