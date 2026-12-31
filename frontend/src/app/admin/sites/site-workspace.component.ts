@@ -2,7 +2,9 @@ import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@ang
 import { ActivatedRoute, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import type { Site } from '../../core/models/cms.models';
+import { AuthService } from '../../core/services/auth.service';
 import { CmsApiService } from '../../core/services/cms-api.service';
+import { WorkspaceContextService } from '../../core/services/workspace-context.service';
 
 @Component({
   selector: 'app-site-workspace',
@@ -30,6 +32,7 @@ import { CmsApiService } from '../../core/services/cms-api.service';
         <a class="tab" routerLink="localization" routerLinkActive="active">{{ 'workspace.tab.localization' | t }}</a>
         <a class="tab" routerLink="media" routerLinkActive="active">{{ 'workspace.tab.media' | t }}</a>
         <a class="tab" routerLink="menus" routerLinkActive="active">{{ 'workspace.tab.menus' | t }}</a>
+        <a class="tab" routerLink="facebook" routerLinkActive="active">{{ 'workspace.tab.facebook' | t }}</a>
         <a class="tab" routerLink="themes" routerLinkActive="active">{{ 'workspace.tab.themes' | t }}</a>
         <a class="tab" routerLink="settings" routerLinkActive="active">{{ 'workspace.tab.settings' | t }}</a>
         <a class="tab" routerLink="submissions" routerLinkActive="active">{{ 'workspace.tab.submissions' | t }}</a>
@@ -92,6 +95,8 @@ import { CmsApiService } from '../../core/services/cms-api.service';
 export class SiteWorkspaceComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly api = inject(CmsApiService);
+  private readonly auth = inject(AuthService);
+  private readonly workspaceContext = inject(WorkspaceContextService);
 
   readonly site = signal<Site | null>(null);
 
@@ -99,7 +104,12 @@ export class SiteWorkspaceComponent implements OnInit {
     const siteId = this.route.snapshot.paramMap.get('siteId');
     if (siteId) {
       this.api.getSite(siteId).subscribe({
-        next: (s) => this.site.set(s),
+        next: (s) => {
+          this.site.set(s);
+          if (this.auth.user()?.role === 'platform_admin') {
+            this.workspaceContext.setActiveTenantId(s.tenantId);
+          }
+        },
         error: () => {},
       });
     }

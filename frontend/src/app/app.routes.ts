@@ -54,6 +54,12 @@ export const routes: Routes = [
           import('./admin/governance/team-audit.component').then((m) => m.TeamAuditComponent),
       },
       {
+        path: 'workspaces',
+        canActivate: [roleGuard('platform_admin')],
+        loadComponent: () =>
+          import('./admin/workspaces/workspaces.component').then((m) => m.WorkspacesComponent),
+      },
+      {
         path: 'localization',
         loadComponent: () =>
           import('./admin/localization/localization-portal.component').then(
@@ -121,6 +127,13 @@ export const routes: Routes = [
             path: 'menus',
             loadComponent: () =>
               import('./admin/menus/menu-editor.component').then((m) => m.MenuEditorComponent),
+          },
+          {
+            path: 'facebook',
+            loadComponent: () =>
+              import('./admin/social/site-facebook-posts.component').then(
+                (m) => m.SiteFacebookPostsComponent,
+              ),
           },
           {
             path: 'themes',

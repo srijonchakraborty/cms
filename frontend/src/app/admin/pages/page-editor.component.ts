@@ -1019,6 +1019,8 @@ export class PageEditorComponent implements OnInit, OnDestroy, HasUnsavedChanges
         return '✉';
       case 'footer':
         return '▬';
+      case 'facebook_post':
+        return 'f';
     }
   }
 
@@ -1039,6 +1041,8 @@ export class PageEditorComponent implements OnInit, OnDestroy, HasUnsavedChanges
         return this.strProp(block, 'label') || 'Button';
       case 'footer':
         return this.strProp(block, 'copyrightText') || 'Footer';
+      case 'facebook_post':
+        return this.strProp(block, 'authorName') || this.strProp(block, 'heading') || 'Facebook Post';
     }
   }
 
@@ -1453,6 +1457,10 @@ export class PageEditorComponent implements OnInit, OnDestroy, HasUnsavedChanges
 
     if (target.kind === 'hero_bg') {
       this.updateBlockProp(block.id, 'backgroundImageUrl', item.url);
+    } else if (target.kind === 'fb_image') {
+      this.updateBlockProp(block.id, 'imageUrl', item.url);
+    } else if (target.kind === 'fb_avatar') {
+      this.updateBlockProp(block.id, 'authorAvatarUrl', item.url);
     } else if (target.kind === 'image_url') {
       this.pushUndoSnapshot();
       this.blocks.update((list) =>

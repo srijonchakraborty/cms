@@ -10,7 +10,7 @@ import { HeroBlockComponent } from './hero-block.component';
 import { TextBlockComponent } from './text-block.component';
 
 describe('Block Registry', () => {
-  it('maps all 7 built-in block types to standalone components and defaults', () => {
+  it('maps all 8 built-in block types to standalone components and defaults', () => {
     const expectedTypes: BlockType[] = [
       'hero',
       'text',
@@ -19,6 +19,7 @@ describe('Block Registry', () => {
       'button',
       'contact_form',
       'footer',
+      'facebook_post',
     ];
     expect(BLOCK_DEFINITIONS.map((d) => d.type)).toEqual(expectedTypes);
     expect(getBlockComponent('hero')).toBe(HeroBlockComponent);

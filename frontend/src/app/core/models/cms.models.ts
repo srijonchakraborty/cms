@@ -8,7 +8,8 @@ export type BlockType =
   | 'gallery'
   | 'button'
   | 'contact_form'
-  | 'footer';
+  | 'footer'
+  | 'facebook_post';
 
 export interface PageBlock {
   id: string;
@@ -84,6 +85,8 @@ export interface SiteSettings {
 export interface Site {
   id: string;
   tenantId: string;
+  tenantName?: string;
+  tenantSlug?: string;
   slug: string;
   title: string;
   theme: SiteTheme;

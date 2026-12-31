@@ -2,6 +2,7 @@ import type { Type } from '@angular/core';
 import type { BlockType, PageBlock } from '../core/models/cms.models';
 import { ButtonBlockComponent } from './button-block.component';
 import { ContactFormBlockComponent } from './contact-form-block.component';
+import { FacebookPostBlockComponent } from './facebook-post-block.component';
 import { FooterBlockComponent } from './footer-block.component';
 import { GalleryBlockComponent } from './gallery-block.component';
 import { HeroBlockComponent } from './hero-block.component';
@@ -102,6 +103,21 @@ const REGISTRY_ENTRIES: BlockDefinition[] = [
     defaultProps: () => ({
       copyrightText: '© 2026 Company Name. All rights reserved.',
       links: [{ label: 'Home', href: '/' }],
+    }),
+  },
+  {
+    type: 'facebook_post',
+    label: 'Facebook Post',
+    description: 'Publish a Facebook post card with caption, photo, and link to Facebook.',
+    component: FacebookPostBlockComponent,
+    defaultProps: () => ({
+      heading: 'Latest from Facebook',
+      authorName: 'Our Facebook Page',
+      postUrl: 'https://www.facebook.com',
+      publishedDate: 'Today',
+      caption: 'Share your latest Facebook update with website visitors.',
+      ctaLabel: 'View on Facebook',
+      displayStyle: 'card',
     }),
   },
 ];

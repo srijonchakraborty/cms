@@ -35,7 +35,9 @@ export interface FooterLinkItem {
 export type MediaPickTarget =
   | { kind: 'hero_bg' }
   | { kind: 'image_url' }
-  | { kind: 'gallery_item'; index: number };
+  | { kind: 'gallery_item'; index: number }
+  | { kind: 'fb_image' }
+  | { kind: 'fb_avatar' };
 
 @Component({
   selector: 'app-block-inspector',
@@ -536,6 +538,133 @@ export type MediaPickTarget =
               </div>
             </div>
           }
+        }
+
+        @case ('facebook_post') {
+          <div class="field-group">
+            <label class="field-label" for="insp-fb-heading">Section heading</label>
+            <input
+              id="insp-fb-heading"
+              class="studio-input"
+              type="text"
+              [ngModel]="strProp(b, 'heading')"
+              (ngModelChange)="optionalStrChange('heading', $event)"
+            />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="insp-fb-url">Facebook Post URL</label>
+            <input
+              id="insp-fb-url"
+              class="studio-input"
+              type="url"
+              placeholder="https://www.facebook.com/..."
+              [ngModel]="strProp(b, 'postUrl')"
+              (ngModelChange)="propChange.emit({ key: 'postUrl', value: $event })"
+            />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="insp-fb-author">Page / Author name</label>
+            <input
+              id="insp-fb-author"
+              class="studio-input"
+              type="text"
+              [ngModel]="strProp(b, 'authorName')"
+              (ngModelChange)="propChange.emit({ key: 'authorName', value: $event })"
+            />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="insp-fb-date">Date label</label>
+            <input
+              id="insp-fb-date"
+              class="studio-input"
+              type="text"
+              placeholder="e.g. Today"
+              [ngModel]="strProp(b, 'publishedDate')"
+              (ngModelChange)="optionalStrChange('publishedDate', $event)"
+            />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="insp-fb-caption">Post caption / text</label>
+            <textarea
+              id="insp-fb-caption"
+              class="studio-textarea"
+              rows="4"
+              [ngModel]="strProp(b, 'caption')"
+              (ngModelChange)="propChange.emit({ key: 'caption', value: $event })"
+            ></textarea>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="insp-fb-img">Post photo URL</label>
+            <div class="input-with-btn">
+              <input
+                id="insp-fb-img"
+                class="studio-input"
+                type="url"
+                placeholder="https://..."
+                [ngModel]="strProp(b, 'imageUrl')"
+                (ngModelChange)="optionalStrChange('imageUrl', $event)"
+              />
+              <button
+                class="studio-btn"
+                type="button"
+                (click)="pickMedia.emit({ kind: 'fb_image' })"
+              >
+                Media
+              </button>
+            </div>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="insp-fb-avatar">Author avatar URL (optional)</label>
+            <div class="input-with-btn">
+              <input
+                id="insp-fb-avatar"
+                class="studio-input"
+                type="url"
+                placeholder="https://..."
+                [ngModel]="strProp(b, 'authorAvatarUrl')"
+                (ngModelChange)="optionalStrChange('authorAvatarUrl', $event)"
+              />
+              <button
+                class="studio-btn"
+                type="button"
+                (click)="pickMedia.emit({ kind: 'fb_avatar' })"
+              >
+                Media
+              </button>
+            </div>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="insp-fb-cta">Button label</label>
+            <input
+              id="insp-fb-cta"
+              class="studio-input"
+              type="text"
+              placeholder="View on Facebook"
+              [ngModel]="strProp(b, 'ctaLabel')"
+              (ngModelChange)="optionalStrChange('ctaLabel', $event)"
+            />
+          </div>
+          <div class="field-group">
+            <span class="field-label">Card style</span>
+            <div class="segmented">
+              <button
+                type="button"
+                class="seg-btn"
+                [class.active]="(strProp(b, 'displayStyle') || 'card') === 'card'"
+                (click)="propChange.emit({ key: 'displayStyle', value: 'card' })"
+              >
+                Standard
+              </button>
+              <button
+                type="button"
+                class="seg-btn"
+                [class.active]="strProp(b, 'displayStyle') === 'featured'"
+                (click)="propChange.emit({ key: 'displayStyle', value: 'featured' })"
+              >
+                Featured
+              </button>
+            </div>
+          </div>
         }
       }
     } @else {

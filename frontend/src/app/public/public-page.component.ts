@@ -585,5 +585,16 @@ export class PublicPageComponent implements OnInit {
       }
       link.setAttribute('href', safeCanonical);
     }
+
+    const safeFavicon = safeImageUrl(data.site.settings.faviconUrl);
+    if (safeFavicon) {
+      let iconLink = this.document.querySelector('link[rel="icon"]') as HTMLLinkElement | null;
+      if (!iconLink) {
+        iconLink = this.document.createElement('link');
+        iconLink.setAttribute('rel', 'icon');
+        this.document.head.appendChild(iconLink);
+      }
+      iconLink.setAttribute('href', safeFavicon);
+    }
   }
 }

@@ -52,6 +52,59 @@ export class CmsApiService {
       .pipe(map((r) => r.data.tenant));
   }
 
+  listTenants(page = 1, limit = 50): Observable<{ items: TenantInfo[]; total: number }> {
+    const params = new HttpParams().set('page', page).set('limit', limit);
+    return this.http
+      .get<ApiResponse<{ items: TenantInfo[]; total: number }>>(`${this.baseUrl}/tenants`, {
+        params,
+      })
+      .pipe(map((r) => r.data));
+  }
+
+  createTenant(payload: {
+    name: string;
+    slug: string;
+    ownerEmail: string;
+    ownerPassword?: string;
+    maxSites?: number;
+    maxPagesPerSite?: number;
+    maxUsers?: number;
+  }): Observable<{
+    tenant: TenantInfo;
+    owner?: { id: string; email: string; role: 'owner' };
+    invite?: { id: string; email: string; role: 'owner'; expiresAt: string; inviteToken?: string };
+  }> {
+    return this.http
+      .post<
+        ApiResponse<{
+          tenant: TenantInfo;
+          owner?: { id: string; email: string; role: 'owner' };
+          invite?: {
+            id: string;
+            email: string;
+            role: 'owner';
+            expiresAt: string;
+            inviteToken?: string;
+          };
+        }>
+      >(`${this.baseUrl}/tenants`, payload)
+      .pipe(map((r) => r.data));
+  }
+
+  updateTenant(
+    tenantId: string,
+    patch: {
+      name?: string;
+      maxSites?: number;
+      maxPagesPerSite?: number;
+      maxUsers?: number;
+    },
+  ): Observable<TenantInfo> {
+    return this.http
+      .patch<ApiResponse<{ tenant: TenantInfo }>>(`${this.baseUrl}/tenants/${tenantId}`, patch)
+      .pipe(map((r) => r.data.tenant));
+  }
+
   exportTenantData(): Observable<Record<string, unknown>> {
     return this.http
       .get<ApiResponse<Record<string, unknown>>>(`${this.baseUrl}/tenants/me/export`)
@@ -79,8 +132,15 @@ export class CmsApiService {
   }
 
   // Sites
-  listSites(page = 1, limit = 50): Observable<{ items: Site[]; total: number }> {
-    const params = new HttpParams().set('page', page).set('limit', limit);
+  listSites(
+    page = 1,
+    limit = 50,
+    allTenants = false,
+  ): Observable<{ items: Site[]; total: number }> {
+    let params = new HttpParams().set('page', page).set('limit', limit);
+    if (allTenants) {
+      params = params.set('allTenants', 'true');
+    }
     return this.http
       .get<ApiResponse<{ items: Site[]; total: number }>>(`${this.baseUrl}/sites`, { params })
       .pipe(map((r) => r.data));
@@ -436,6 +496,60 @@ export class CmsApiService {
       .pipe(map((r) => r.data));
   }
 
+  // Facebook Post Publisher
+  previewFacebookPost(
+    siteId: string,
+    postUrl: string,
+  ): Observable<{
+    fetched: boolean;
+    postUrl: string;
+    authorName?: string;
+    caption?: string;
+    imageUrl?: string;
+    message?: string;
+  }> {
+    return this.http
+      .post<
+        ApiResponse<{
+          preview: {
+            fetched: boolean;
+            postUrl: string;
+            authorName?: string;
+            caption?: string;
+            imageUrl?: string;
+            message?: string;
+          };
+        }>
+      >(`${this.baseUrl}/sites/${siteId}/facebook/preview`, { postUrl })
+      .pipe(map((r) => r.data.preview));
+  }
+
+  publishFacebookPost(
+    siteId: string,
+    payload: {
+      pageId: string;
+      heading?: string;
+      authorName: string;
+      authorAvatarUrl?: string;
+      postUrl: string;
+      publishedDate?: string;
+      caption: string;
+      imageUrl?: string;
+      imageAlt?: string;
+      ctaLabel?: string;
+      displayStyle?: 'card' | 'featured';
+      position?: 'top' | 'after_hero' | 'bottom';
+      publishNow?: boolean;
+    },
+  ): Observable<{ page: Page; block: PageBlock }> {
+    return this.http
+      .post<ApiResponse<{ page: Page; block: PageBlock }>>(
+        `${this.baseUrl}/sites/${siteId}/facebook/publish`,
+        payload,
+      )
+      .pipe(map((r) => r.data));
+  }
+
   // Trash & Audit
   listTrash(): Observable<{
     sites: Array<{ id: string; slug: string; title: string; deletedAt: string }>;
@@ -476,9 +590,46 @@ export class CmsApiService {
       .pipe(map((r) => r.data));
   }
 
-  inviteUser(payload: { email: string; role: 'owner' | 'editor' | 'viewer' }): Observable<unknown> {
+  createUser(payload: {
+    email: string;
+    password: string;
+    role: UserRole;
+    isActive?: boolean;
+  }): Observable<TenantUserItem> {
     return this.http
-      .post<ApiResponse<unknown>>(`${this.baseUrl}/users/invites`, payload)
+      .post<ApiResponse<{ user: TenantUserItem }>>(`${this.baseUrl}/users`, payload)
+      .pipe(map((r) => r.data.user));
+  }
+
+  updateUser(
+    userId: string,
+    patch: {
+      email?: string;
+      role?: UserRole;
+      isActive?: boolean;
+      password?: string;
+    },
+  ): Observable<TenantUserItem> {
+    return this.http
+      .patch<ApiResponse<{ user: TenantUserItem }>>(`${this.baseUrl}/users/${userId}`, patch)
+      .pipe(map((r) => r.data.user));
+  }
+
+  inviteUser(payload: { email: string; role: 'owner' | 'editor' | 'viewer' }): Observable<{
+    invite: { id: string; email: string; role: string; expiresAt: string; inviteToken?: string };
+  }> {
+    return this.http
+      .post<
+        ApiResponse<{
+          invite: {
+            id: string;
+            email: string;
+            role: string;
+            expiresAt: string;
+            inviteToken?: string;
+          };
+        }>
+      >(`${this.baseUrl}/users/invites`, payload)
       .pipe(map((r) => r.data));
   }
 
