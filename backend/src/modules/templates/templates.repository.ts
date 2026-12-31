@@ -1,9 +1,49 @@
 import { asc, count, eq, isNull } from 'drizzle-orm';
 import { withDbRetry, type Database } from '../../db/client.js';
-import { auditLogs, pages, siteTemplates, sites, tenants } from '../../db/schema.js';
+import { auditLogs, categories, pages, siteTemplates, sites, tenants } from '../../db/schema.js';
 import { withTenantFilter, withTenantTransaction } from '../../db/tenant-scope.js';
 import type { SiteSettings, SiteTheme, TemplatePageDefinition } from '../../db/types.js';
 import type { SiteRecord } from '../sites/sites.repository.js';
+
+function toCategorySlug(name: string): string {
+  return name
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60);
+}
+
+function extractTemplateCategories(templatePages: TemplatePageDefinition[]): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  const add = (raw: unknown): void => {
+    if (typeof raw !== 'string') return;
+    const trimmed = raw.trim();
+    if (!trimmed || seen.has(trimmed.toLowerCase())) return;
+    seen.add(trimmed.toLowerCase());
+    result.push(trimmed);
+  };
+
+  for (const page of templatePages) {
+    for (const block of page.blocks) {
+      if (block.type !== 'gallery') continue;
+      const cats = block.props['categories'];
+      if (Array.isArray(cats)) {
+        for (const c of cats) add(c);
+      }
+      const imgs = block.props['images'];
+      if (Array.isArray(imgs)) {
+        for (const img of imgs) {
+          if (img && typeof img === 'object') {
+            add((img as Record<string, unknown>)['category']);
+          }
+        }
+      }
+    }
+  }
+  return result;
+}
 
 export interface SiteTemplateRecord {
   id: string;
@@ -83,6 +123,13 @@ export class DrizzleTemplatesRepository implements TemplatesRepository {
           throw new Error('TENANT_SITE_LIMIT_REACHED');
         }
 
+        const normalizedSettings: SiteSettings = {
+          defaultLocale: 'en',
+          showLanguageSwitcher: true,
+          supportedLocales: [{ code: 'en', name: 'English', nativeName: 'English', dir: 'ltr' }],
+          ...params.settings,
+        };
+
         const insertedSites = await tx
           .insert(sites)
           .values({
@@ -90,7 +137,7 @@ export class DrizzleTemplatesRepository implements TemplatesRepository {
             title: params.title,
             slug: params.slug,
             theme: params.theme,
-            settings: params.settings,
+            settings: normalizedSettings,
           })
           .returning();
 
@@ -112,6 +159,23 @@ export class DrizzleTemplatesRepository implements TemplatesRepository {
             publishedBlocks: [],
           });
           createdPagesCount += 1;
+        }
+
+        const templateCategoryNames = extractTemplateCategories(params.template.pages);
+        const usedSlugs = new Set<string>();
+        let sortOrder = 0;
+        for (const categoryName of templateCategoryNames) {
+          const slug = toCategorySlug(categoryName);
+          if (!slug || usedSlugs.has(slug)) continue;
+          usedSlugs.add(slug);
+          await tx.insert(categories).values({
+            tenantId: params.tenantId,
+            siteId: site.id,
+            name: categoryName,
+            slug,
+            description: `${categoryName} collection`,
+            sortOrder: sortOrder++,
+          });
         }
 
         await tx.insert(auditLogs).values({

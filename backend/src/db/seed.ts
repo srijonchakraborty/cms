@@ -183,15 +183,24 @@ export async function seedDatabase(
     role: 'platform_admin',
   });
 
+  const cakeShopPages = buildCakeShopPages('demo-site', 'Cake Shop Bakery');
+  const cakeShopDescription =
+    'Modern fresh-cream cake shop portal with cake categories (Birthday, Office Event, Anniversary, Welcome, Marriage, Halud), gallery, owner details, and custom order form.';
+
   await db
     .insert(siteTemplates)
     .values({
       name: 'Cake Shop Bakery',
-      description:
-        'Modern fresh-cream cake shop portal with cake gallery, owner details, and custom order form.',
-      pages: buildCakeShopPages('demo-site', 'Cake Shop Bakery'),
+      description: cakeShopDescription,
+      pages: cakeShopPages,
     })
-    .onConflictDoNothing({ target: siteTemplates.name });
+    .onConflictDoUpdate({
+      target: siteTemplates.name,
+      set: {
+        description: cakeShopDescription,
+        pages: cakeShopPages,
+      },
+    });
 
   return {
     tenantId: tenant.id,

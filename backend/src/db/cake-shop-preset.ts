@@ -1,4 +1,16 @@
-import type { MenuItem, PageBlock, SiteSettings, SiteTheme, TemplatePageDefinition } from './types.js';
+import type {
+  MenuItem,
+  PageBlock,
+  SiteLocaleDefinition,
+  SiteSettings,
+  SiteTheme,
+  TemplatePageDefinition,
+} from './types.js';
+
+export const CAKE_SHOP_LOCALES: SiteLocaleDefinition[] = [
+  { code: 'en', name: 'English', nativeName: 'English', dir: 'ltr' },
+  { code: 'bn', name: 'Bangla', nativeName: 'বাংলা', dir: 'ltr' },
+];
 
 export const CAKE_SHOP_THEME: SiteTheme = {
   primaryColor: '#be185d',
@@ -17,45 +29,91 @@ export const CAKE_SHOP_SETTINGS: SiteSettings = {
   },
   footerText:
     'Maria Cake — 100% Egg-Free Fresh Cream & Celebration Cakes • 42 Artisan High Street, London E1 6AA • Open Daily 9:00 AM – 8:00 PM',
+  defaultLocale: 'en',
+  supportedLocales: CAKE_SHOP_LOCALES,
+  localizedSettings: {
+    bn: {
+      title: 'মারিয়া কেক',
+      footerText:
+        'মারিয়া কেক — ১০০% এগ-ফ্রি ফ্রেশ ক্রিম ও উৎসবের কেক • প্রতিদিন সকাল ৯:০০ – রাত ৮:০০',
+      defaultSeoTitle: 'মারিয়া কেক — জন্মদিন, বিয়ে, হলুদ ও উৎসবের ফ্রেশ ক্রিম কেক',
+      defaultSeoDescription:
+        'জন্মদিন, অফিস ইভেন্ট, বার্ষিকী, স্বাগতম, বিবাহ ও গায়ে হলুদের জন্য তাজা ফ্রেশ ক্রিম কেক অর্ডার করুন।',
+    },
+  },
 };
 
 export const CAKE_SHOP_MENU_ITEMS: MenuItem[] = [
-  { id: 'nav-home', label: 'Home', pageSlug: 'home' },
-  { id: 'nav-cakes', label: 'Our Cakes', pageSlug: 'cakes' },
-  { id: 'nav-about', label: 'About & Owner', pageSlug: 'about' },
-  { id: 'nav-contact', label: 'Order & Contact', pageSlug: 'contact' },
+  { id: 'nav-home', label: 'Home', labelTranslations: { bn: 'হোম' }, pageSlug: 'home' },
+  { id: 'nav-cakes', label: 'Our Cakes', labelTranslations: { bn: 'আমাদের কেক' }, pageSlug: 'cakes' },
+  {
+    id: 'nav-about',
+    label: 'About & Owner',
+    labelTranslations: { bn: 'আমাদের সম্পর্কে' },
+    pageSlug: 'about',
+  },
+  {
+    id: 'nav-contact',
+    label: 'Order & Contact',
+    labelTranslations: { bn: 'অর্ডার ও যোগাযোগ' },
+    pageSlug: 'contact',
+  },
 ];
+
+export const CAKE_SHOP_BANGLA_CATEGORIES: Record<string, { name: string; description: string }> = {
+  Birthday: { name: 'জন্মদিন', description: 'জন্মদিনের কাস্টম থিম ও ফ্রেশ ক্রিম কেক।' },
+  'Office Event': { name: 'অফিস ইভেন্ট', description: 'কর্পোরেট ও অফিসের অনুষ্ঠানের কেক।' },
+  Anniversary: { name: 'বার্ষিকী', description: 'বিবাহবার্ষিকী ও বিশেষ দিনের কেক।' },
+  Welcome: { name: 'স্বাগতম', description: 'স্বাগতম ও বিদায় অনুষ্ঠানের কেক।' },
+  Marriage: { name: 'বিবাহ', description: 'বিয়ে ও বৌভাতের রাজকীয় কেক।' },
+  Halud: { name: 'হলুদ', description: 'গায়ে হলুদের ফুলেল ও রঙিন থিম কেক।' },
+};
+
+export const CAKE_SHOP_CATEGORIES = [
+  'Birthday',
+  'Office Event',
+  'Anniversary',
+  'Welcome',
+  'Marriage',
+  'Halud',
+] as const;
 
 export const CAKE_SHOP_GALLERY_IMAGES = [
   {
     url: 'https://images.unsplash.com/photo-1676141573782-615551bdb0c9?auto=format&fit=crop&w=900&q=80',
     alt: 'Strawberry & Chocolate Celebration Gateau',
     caption: 'Fresh Cream Sponge • £34.99 (Click & Collect Today)',
+    category: 'Birthday',
   },
   {
     url: 'https://images.unsplash.com/photo-1621470626617-5cee4f3af434?auto=format&fit=crop&w=900&q=80',
     alt: 'Belgian Chocolate & Berry Cream Cake',
     caption: 'Egg-Free Chocolate Sponge • £38.99',
+    category: 'Anniversary',
   },
   {
     url: 'https://images.unsplash.com/photo-1506095619733-3c3ea98fb968?auto=format&fit=crop&w=900&q=80',
     alt: 'Dark Cocoa & Fresh Fruit Signature Cake',
     caption: '100% Fresh Cream • £32.50',
+    category: 'Welcome',
   },
   {
     url: 'https://images.unsplash.com/photo-1682596044365-eb5c3bc51555?auto=format&fit=crop&w=900&q=80',
-    alt: 'Festive Birthday Chocolate Berry Slice Box',
-    caption: 'Party Box (6 Slices) • £18.50',
+    alt: 'Corporate & Office Celebration Cake Box',
+    caption: 'Office Party Box (12 Slices) • £28.50',
+    category: 'Office Event',
   },
   {
     url: 'https://images.unsplash.com/photo-1610851467752-80063fc47290?auto=format&fit=crop&w=900&q=80',
-    alt: 'Red Velvet & Vanilla Bean Cupcake Box',
-    caption: 'Box of 12 Hand-Piped Cupcakes • £24.00',
+    alt: 'Marigold & Saffron Halud Ceremony Cake',
+    caption: 'Floral Fresh Cream • £44.00',
+    category: 'Halud',
   },
   {
     url: 'https://images.unsplash.com/photo-1605322514096-f1b3a068eae7?auto=format&fit=crop&w=900&q=80',
-    alt: 'Floral Fondant Celebration Cupcakes',
-    caption: 'Bespoke Occasion Box • £26.50',
+    alt: 'Royal Tiered Marriage Celebration Cake',
+    caption: 'Bespoke Wedding & Marriage Cake • £95.00',
+    category: 'Marriage',
   },
 ];
 
@@ -82,6 +140,8 @@ export function buildCakeShopPages(siteSlug: string, brandTitle = 'Maria Cake'):
       type: 'gallery',
       props: {
         heading: 'Signature Fresh Cream & Celebration Cakes',
+        showCategoryFilter: true,
+        categories: [...CAKE_SHOP_CATEGORIES],
         images: CAKE_SHOP_GALLERY_IMAGES,
       },
     },
@@ -89,14 +149,16 @@ export function buildCakeShopPages(siteSlug: string, brandTitle = 'Maria Cake'):
       id: 'text-categories',
       type: 'text',
       props: {
-        heading: 'Shop by Category, Flavour & Occasion',
+        heading: 'Shop by Occasion & Cake Category',
         body:
-          '<h3>Popular Cake Collections</h3>' +
+          '<h3>Popular Cake Occasions</h3>' +
           '<ul>' +
-          '<li><strong>Fresh Cream Celebration Cakes</strong> — Victoria Sponge, Belgian Chocolate, Red Velvet, Mango Passion &amp; Biscoff Lotus.</li>' +
-          '<li><strong>Birthday &amp; Number Cakes</strong> — Custom colour themes (Rose Pink, Berry Red, Gold, Lilac &amp; Sky Blue) with free piped message.</li>' +
-          '<li><strong>Wedding &amp; Tiered Showpieces</strong> — 2-tier and 3-tier bespoke floral fresh cream cakes made to order.</li>' +
-          '<li><strong>Cupcakes, Slices &amp; Cheesecakes</strong> — Gift boxes of 6 or 12, egg-free &amp; vegan-friendly options available daily.</li>' +
+          '<li><strong>Birthday</strong> — Custom colour themes, fresh cream sponges &amp; free piped birthday message.</li>' +
+          '<li><strong>Office Event</strong> — Corporate logos, team milestone cakes &amp; office party slice boxes.</li>' +
+          '<li><strong>Anniversary</strong> — Romantic heart-shaped, rose velvet &amp; Belgian chocolate celebration cakes.</li>' +
+          '<li><strong>Welcome</strong> — Warm homecoming, baby welcome &amp; farewell gathering cakes.</li>' +
+          '<li><strong>Marriage</strong> — 2-tier and 3-tier bespoke floral wedding &amp; reception showpieces.</li>' +
+          '<li><strong>Halud</strong> — Vibrant marigold, turmeric-gold &amp; floral Gaye Holud theme cakes.</li>' +
           '</ul>' +
           '<blockquote>Every cake is baked 100% egg-free using light whipped fresh cream and locally sourced berries.</blockquote>',
       },
@@ -161,7 +223,9 @@ export function buildCakeShopPages(siteSlug: string, brandTitle = 'Maria Cake'):
       id: 'gallery-cakes-full',
       type: 'gallery',
       props: {
-        heading: 'Celebration Cakes & Cupcake Boxes',
+        heading: 'Celebration Cakes by Category',
+        showCategoryFilter: true,
+        categories: [...CAKE_SHOP_CATEGORIES],
         images: CAKE_SHOP_GALLERY_IMAGES,
       },
     },

@@ -8,7 +8,17 @@ export interface GalleryImageItem {
   url: string;
   alt: string;
   caption?: string;
+  category?: string;
 }
+
+const CAKE_CATEGORY_SUGGESTIONS = [
+  'Birthday',
+  'Office Event',
+  'Anniversary',
+  'Welcome',
+  'Marriage',
+  'Halud',
+] as const;
 
 export interface ContactFieldItem {
   name: string;
@@ -199,6 +209,70 @@ export type MediaPickTarget =
             />
           </div>
 
+          <label class="checkbox-row">
+            <input
+              type="checkbox"
+              [ngModel]="b.props['showCategoryFilter'] !== false"
+              (ngModelChange)="propChange.emit({ key: 'showCategoryFilter', value: $event })"
+            />
+            <span>Show category filter buttons on page</span>
+          </label>
+
+          <div class="subitem-card">
+            <div class="subitem-bar">
+              <span class="subitem-idx">Categories ({{ galleryCategories(b).length }})</span>
+            </div>
+            @if (galleryCategories(b).length > 0) {
+              <div class="cat-chip-list">
+                @for (cat of galleryCategories(b); track cat) {
+                  <span class="cat-chip">
+                    <span>{{ cat }}</span>
+                    <button
+                      type="button"
+                      class="cat-chip-remove"
+                      [attr.aria-label]="'Remove category ' + cat"
+                      (click)="removeGalleryCategory(b, cat)"
+                    >
+                      ✕
+                    </button>
+                  </span>
+                }
+              </div>
+            }
+            <div class="field-group" style="margin-bottom: 8px;">
+              <label class="field-label" for="insp-gal-new-cat">Add category</label>
+              <div class="input-with-btn">
+                <input
+                  id="insp-gal-new-cat"
+                  class="studio-input"
+                  type="text"
+                  placeholder="e.g. Halud"
+                  [ngModel]="newGalleryCategory"
+                  (ngModelChange)="newGalleryCategory = $event"
+                  (keydown.enter)="$event.preventDefault(); addGalleryCategoryFromInput(b)"
+                />
+                <button
+                  class="studio-btn"
+                  type="button"
+                  (click)="addGalleryCategoryFromInput(b)"
+                >
+                  + Add
+                </button>
+              </div>
+            </div>
+            <div class="cat-suggest-row">
+              @for (preset of availableCategorySuggestions(b); track preset) {
+                <button
+                  type="button"
+                  class="cat-suggest-btn"
+                  (click)="addGalleryCategory(b, preset)"
+                >
+                  + {{ preset }}
+                </button>
+              }
+            </div>
+          </div>
+
           <div class="sublist-header">
             <span class="field-label">Images ({{ galleryImages(b).length }})</span>
             <button class="studio-btn" type="button" (click)="addGalleryImage(b)">
@@ -239,7 +313,7 @@ export type MediaPickTarget =
                 />
               </div>
               <div class="field-group">
-                <label class="field-label" [for]="'gal-alt-' + idx">Alt text</label>
+                <label class="field-label" [for]="'gal-alt-' + idx">Alt text / Title</label>
                 <input
                   [id]="'gal-alt-' + idx"
                   class="studio-input"
@@ -247,6 +321,20 @@ export type MediaPickTarget =
                   [ngModel]="img.alt"
                   (ngModelChange)="updateGalleryImage(b, idx, 'alt', $event)"
                 />
+              </div>
+              <div class="field-group">
+                <label class="field-label" [for]="'gal-cat-' + idx">Category</label>
+                <select
+                  [id]="'gal-cat-' + idx"
+                  class="studio-select"
+                  [ngModel]="img.category ?? ''"
+                  (ngModelChange)="onGalleryItemCategorySelect(b, idx, $event)"
+                >
+                  <option value="">Uncategorized</option>
+                  @for (cat of assignableCategories(b, img.category); track cat) {
+                    <option [value]="cat">{{ cat }}</option>
+                  }
+                </select>
               </div>
               <div class="field-group" style="margin-bottom: 0;">
                 <label class="field-label" [for]="'gal-cap-' + idx">Caption</label>
@@ -542,6 +630,54 @@ export type MediaPickTarget =
         display: flex;
         gap: 4px;
       }
+      .cat-chip-list {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-bottom: 8px;
+      }
+      .cat-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 3px 8px;
+        border-radius: 999px;
+        background: var(--bg-surface);
+        border: 1px solid var(--border-strong);
+        font-size: 11px;
+        font-weight: 600;
+      }
+      .cat-chip-remove {
+        border: 0;
+        background: transparent;
+        color: var(--ink-muted);
+        cursor: pointer;
+        padding: 0;
+        font-size: 11px;
+        line-height: 1;
+      }
+      .cat-chip-remove:hover {
+        color: var(--danger);
+      }
+      .cat-suggest-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+      }
+      .cat-suggest-btn {
+        border: 1px dashed var(--border-strong);
+        background: transparent;
+        color: var(--ink-secondary);
+        border-radius: 999px;
+        padding: 2px 8px;
+        font-family: inherit;
+        font-size: 11px;
+        cursor: pointer;
+      }
+      .cat-suggest-btn:hover {
+        border-color: var(--accent-primary);
+        color: var(--accent-primary);
+      }
       .empty-insp {
         margin: 0;
         font-size: 13px;
@@ -552,8 +688,11 @@ export type MediaPickTarget =
 })
 export class BlockInspectorComponent {
   readonly block = input<PageBlock | null>(null);
+  readonly siteCategories = input<string[]>([]);
   readonly propChange = output<{ key: string; value: unknown }>();
   readonly pickMedia = output<MediaPickTarget>();
+
+  newGalleryCategory = '';
 
   strProp(block: PageBlock, key: string): string {
     const entry = Object.entries(block.props).find(([k]) => k === key);
@@ -569,16 +708,99 @@ export class BlockInspectorComponent {
     this.propChange.emit({ key, value: value.trim().length > 0 ? value : undefined });
   }
 
+  galleryCategories(block: PageBlock): string[] {
+    const raw = block.props['categories'];
+    if (!Array.isArray(raw)) return [];
+    return raw.filter((c): c is string => typeof c === 'string' && c.trim().length > 0);
+  }
+
+  availableCategorySuggestions(block: PageBlock): string[] {
+    const current = new Set(this.galleryCategories(block).map((c) => c.toLowerCase()));
+    const combined: string[] = [];
+    const seen = new Set<string>();
+    for (const candidate of [...this.siteCategories(), ...CAKE_CATEGORY_SUGGESTIONS]) {
+      const trimmed = candidate.trim();
+      const key = trimmed.toLowerCase();
+      if (!trimmed || current.has(key) || seen.has(key)) continue;
+      seen.add(key);
+      combined.push(trimmed);
+    }
+    return combined;
+  }
+
+  assignableCategories(block: PageBlock, currentItemCategory?: string): string[] {
+    const result: string[] = [];
+    const seen = new Set<string>();
+    for (const candidate of [
+      ...this.galleryCategories(block),
+      ...this.siteCategories(),
+      ...(currentItemCategory ? [currentItemCategory] : []),
+    ]) {
+      const trimmed = candidate.trim();
+      const key = trimmed.toLowerCase();
+      if (!trimmed || seen.has(key)) continue;
+      seen.add(key);
+      result.push(trimmed);
+    }
+    return result;
+  }
+
+  addGalleryCategoryFromInput(block: PageBlock): void {
+    const name = this.newGalleryCategory.trim();
+    if (!name) return;
+    this.addGalleryCategory(block, name);
+    this.newGalleryCategory = '';
+  }
+
+  addGalleryCategory(block: PageBlock, rawName: string): void {
+    const name = rawName.trim();
+    if (!name) return;
+    const current = this.galleryCategories(block);
+    if (current.some((c) => c.toLowerCase() === name.toLowerCase())) return;
+    this.propChange.emit({ key: 'categories', value: [...current, name] });
+  }
+
+  removeGalleryCategory(block: PageBlock, categoryName: string): void {
+    const next = this.galleryCategories(block).filter(
+      (c) => c.toLowerCase() !== categoryName.toLowerCase(),
+    );
+    this.propChange.emit({ key: 'categories', value: next });
+  }
+
   galleryImages(block: PageBlock): GalleryImageItem[] {
     const raw = block.props['images'];
     return Array.isArray(raw) ? (raw as GalleryImageItem[]) : [];
   }
 
   addGalleryImage(block: PageBlock): void {
-    const next = [
+    const defaultCategory = this.galleryCategories(block)[0];
+    const next: GalleryImageItem[] = [
       ...this.galleryImages(block),
-      { url: 'https://placehold.co/600x400/png', alt: 'New gallery image', caption: '' },
+      {
+        url: 'https://placehold.co/600x400/png',
+        alt: 'New gallery image',
+        caption: '',
+        ...(defaultCategory ? { category: defaultCategory } : {}),
+      },
     ];
+    this.propChange.emit({ key: 'images', value: next });
+  }
+
+  onGalleryItemCategorySelect(block: PageBlock, index: number, value: string): void {
+    const trimmed = value.trim();
+    if (trimmed) {
+      this.addGalleryCategory(block, trimmed);
+    }
+    const next = this.galleryImages(block).map((item, i) => {
+      if (i !== index) return item;
+      const updated: GalleryImageItem = {
+        url: item.url,
+        alt: item.alt,
+        ...(item.caption ? { caption: item.caption } : {}),
+        ...(trimmed ? { category: trimmed } : {}),
+      };
+      return updated;
+    });
     this.propChange.emit({ key: 'images', value: next });
   }
 

@@ -54,13 +54,15 @@ const REGISTRY_ENTRIES: BlockDefinition[] = [
   {
     type: 'gallery',
     label: 'Photo Grid',
-    description: 'Display multiple cakes or products in neat cards.',
+    description: 'Display multiple cakes or products in neat cards with category filters.',
     component: GalleryBlockComponent,
     defaultProps: () => ({
       heading: 'Gallery',
+      showCategoryFilter: true,
+      categories: [],
       images: [
-        { url: 'https://placehold.co/600x400/png', alt: 'Sample image 1', caption: '' },
-        { url: 'https://placehold.co/600x400/png', alt: 'Sample image 2', caption: '' },
+        { url: 'https://placehold.co/600x400/png', alt: 'Sample image 1', caption: '', category: '' },
+        { url: 'https://placehold.co/600x400/png', alt: 'Sample image 2', caption: '', category: '' },
       ],
     }),
   },

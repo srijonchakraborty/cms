@@ -65,6 +65,8 @@ const galleryBlockSchema = z
     props: z
       .object({
         heading: z.string().trim().max(200).optional(),
+        showCategoryFilter: z.boolean().optional(),
+        categories: z.array(z.string().trim().min(1).max(80)).max(30).optional(),
         images: z
           .array(
             z
@@ -72,6 +74,7 @@ const galleryBlockSchema = z
                 url: safeHttpUrlSchema,
                 alt: z.string().trim().max(300),
                 caption: z.string().trim().max(300).optional(),
+                category: z.string().trim().max(80).optional(),
               })
               .strict(),
           )
