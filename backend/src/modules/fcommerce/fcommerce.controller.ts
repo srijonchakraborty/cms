@@ -30,7 +30,12 @@ export class FcommerceController {
         return;
       }
       const input = createFcShopSchema.parse(req.body);
-      const data = await this.service.createShop(req.auth.tenantId, req.auth.userId, input);
+      const data = await this.service.createShop(
+        req.auth.tenantId,
+        req.auth.userId,
+        input,
+        req.auth.role,
+      );
       res.status(201).json({ data });
     } catch (err) {
       next(err);

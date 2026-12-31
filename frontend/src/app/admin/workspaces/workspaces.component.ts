@@ -71,6 +71,10 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
             <label class="field-label" for="ws-max-users">Max Users</label>
             <input id="ws-max-users" class="studio-input" type="number" formControlName="maxUsers" min="1" max="100" />
           </div>
+          <div class="field-group" style="display: flex; align-items: center; gap: 8px; padding-top: 22px;">
+            <input id="ws-fc-menu" type="checkbox" formControlName="fcMenuEnabled" />
+            <label for="ws-fc-menu" style="font-size: 13px; font-weight: 500;">Give F-Commerce Menu</label>
+          </div>
         </div>
         <button class="studio-btn studio-btn-primary" type="submit" [disabled]="submitting()">
           {{ submitting() ? 'Creating…' : 'Create Workspace' }}
@@ -127,6 +131,14 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
             @if (isActiveWorkspace(t.id)) {
               <span class="badge badge-published" style="margin-left: 8px;">Active</span>
             }
+            <span
+              class="badge"
+              [class.badge-published]="t.fcMenuEnabled"
+              [class.badge-draft]="!t.fcMenuEnabled"
+              style="margin-left: 8px;"
+            >
+              {{ t.fcMenuEnabled ? 'F-Commerce: Allowed' : 'F-Commerce: Hidden' }}
+            </span>
             <div style="font-size: 12px; color: var(--ink-secondary); margin-top: 4px;">
               Limits: {{ t.siteCount ?? 0 }} / {{ t.maxSites }} sites · {{ t.memberCount ?? 0 }} / {{ t.maxUsers }} users · {{ t.maxPagesPerSite }} pages/site
               @if (t.ownerEmails && t.ownerEmails.length > 0) {
@@ -141,6 +153,13 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
           </div>
 
           <div class="ws-actions">
+            <button
+              class="studio-btn"
+              type="button"
+              (click)="toggleFcMenuPermission(t)"
+            >
+              {{ t.fcMenuEnabled ? 'Hide F-Commerce Menu' : 'Give F-Commerce Menu' }}
+            </button>
             <button class="studio-btn studio-btn-primary" type="button" (click)="switchToWorkspace(t)">
               Open Workspace
             </button>
@@ -245,6 +264,7 @@ export class WorkspacesComponent implements OnInit {
     ownerPassword: [''],
     maxSites: [5, [Validators.required, Validators.min(1), Validators.max(100)]],
     maxUsers: [10, [Validators.required, Validators.min(1), Validators.max(100)]],
+    fcMenuEnabled: [false],
   });
 
   ngOnInit(): void {
@@ -342,6 +362,7 @@ export class WorkspacesComponent implements OnInit {
         slug: raw.slug.trim(),
         ownerEmail: raw.ownerEmail.trim(),
         ...(raw.ownerPassword.trim() ? { ownerPassword: raw.ownerPassword } : {}),
+        fcMenuEnabled: Boolean(raw.fcMenuEnabled),
         maxSites: Number(raw.maxSites),
         maxUsers: Number(raw.maxUsers),
       })
@@ -354,6 +375,7 @@ export class WorkspacesComponent implements OnInit {
             slug: '',
             ownerEmail: '',
             ownerPassword: '',
+            fcMenuEnabled: false,
             maxSites: 5,
             maxUsers: 10,
           });
@@ -428,6 +450,29 @@ export class WorkspacesComponent implements OnInit {
           this.error.set(this.extractError(err, 'Failed to update workspace.'));
         },
       });
+  }
+
+  toggleFcMenuPermission(tenant: TenantInfo): void {
+    const nextValue = !tenant.fcMenuEnabled;
+    this.error.set(null);
+    this.feedback.set(null);
+    this.api.updateTenant(tenant.id, { fcMenuEnabled: nextValue }).subscribe({
+      next: (updated) => {
+        this.tenants.update((list) => {
+          const next = list.map((x) => (x.id === updated.id ? { ...x, ...updated } : x));
+          this.workspaceContext.setTenants(next);
+          return next;
+        });
+        this.feedback.set(
+          nextValue
+            ? `Granted F-Commerce menu permission to "${tenant.name}".`
+            : `Hidden F-Commerce menu from "${tenant.name}".`,
+        );
+      },
+      error: (err: unknown) => {
+        this.error.set(this.extractError(err, 'Could not update F-Commerce menu permission.'));
+      },
+    });
   }
 
   copyInviteLink(): void {

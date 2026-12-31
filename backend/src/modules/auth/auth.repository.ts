@@ -18,6 +18,8 @@ export interface AuthUserRecord {
   passwordHash: string;
   role: UserRole;
   isActive: boolean;
+  fcMenuEnabled?: boolean | null;
+  tenantFcMenuEnabled?: boolean;
   totpSecret: string | null;
   totpEnabled: boolean;
   failedLoginAttempts: number;
@@ -98,6 +100,8 @@ const authUserColumns = {
   passwordHash: users.passwordHash,
   role: users.role,
   isActive: users.isActive,
+  fcMenuEnabled: users.fcMenuEnabled,
+  tenantFcMenuEnabled: tenants.fcMenuEnabled,
   totpSecret: users.totpSecret,
   totpEnabled: users.totpEnabled,
   failedLoginAttempts: users.failedLoginAttempts,
@@ -113,9 +117,12 @@ export class DrizzleAuthRepository implements AuthRepository {
       const rows = await this.db
         .select(authUserColumns)
         .from(users)
+        .leftJoin(tenants, eq(users.tenantId, tenants.id))
         .where(eq(users.email, email.toLowerCase()))
         .limit(1);
-      return rows[0] ?? null;
+      const row = rows[0];
+      if (!row) return null;
+      return { ...row, tenantFcMenuEnabled: row.tenantFcMenuEnabled ?? false };
     });
   }
 
@@ -125,9 +132,12 @@ export class DrizzleAuthRepository implements AuthRepository {
         const rows = await tx
           .select(authUserColumns)
           .from(users)
+          .leftJoin(tenants, eq(users.tenantId, tenants.id))
           .where(withTenantFilter(users, tenantId, eq(users.id, userId)))
           .limit(1);
-        return rows[0] ?? null;
+        const row = rows[0];
+        if (!row) return null;
+        return { ...row, tenantFcMenuEnabled: row.tenantFcMenuEnabled ?? false };
       }),
     );
   }
@@ -137,9 +147,12 @@ export class DrizzleAuthRepository implements AuthRepository {
       const rows = await this.db
         .select(authUserColumns)
         .from(users)
+        .leftJoin(tenants, eq(users.tenantId, tenants.id))
         .where(eq(users.id, userId))
         .limit(1);
-      return rows[0] ?? null;
+      const row = rows[0];
+      if (!row) return null;
+      return { ...row, tenantFcMenuEnabled: row.tenantFcMenuEnabled ?? false };
     });
   }
 

@@ -93,4 +93,33 @@ describe('WorkspacesComponent', () => {
     expect(cmp.feedback()).toContain('assigned exclusively to "Demo Agency"');
     expect(cmp.allSites()[0]?.tenantId).toBe('t-client');
   });
+
+  it('allows admin to give and hide F-Commerce menu permission for a workspace', () => {
+    const updateTenant = vi.fn(() =>
+      of({ ...tenants[1]!, fcMenuEnabled: true }),
+    );
+
+    TestBed.configureTestingModule({
+      imports: [WorkspacesComponent],
+      providers: [
+        provideRouter([]),
+        {
+          provide: CmsApiService,
+          useValue: {
+            listTenants: () => of({ items: tenants, total: tenants.length }),
+            listSites: () => of({ items: sites, total: sites.length }),
+            updateTenant,
+          },
+        },
+      ],
+    });
+
+    const fixture = TestBed.createComponent(WorkspacesComponent);
+    fixture.detectChanges();
+    const cmp = fixture.componentInstance;
+
+    cmp.toggleFcMenuPermission(tenants[1]!);
+    expect(updateTenant).toHaveBeenCalledWith('t-client', { fcMenuEnabled: true });
+    expect(cmp.feedback()).toContain('Granted F-Commerce menu permission');
+  });
 });

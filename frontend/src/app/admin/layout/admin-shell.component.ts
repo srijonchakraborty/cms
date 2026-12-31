@@ -86,7 +86,8 @@ import { WorkspaceContextService } from '../../core/services/workspace-context.s
             {{ 'nav.security' | t }}
           </a>
 
-          <div class="nav-group">
+          @if (user()?.role === 'platform_admin' || user()?.fcMenuEnabled) {
+            <div class="nav-group">
             <button
               type="button"
               class="nav-item nav-group-toggle"
@@ -167,7 +168,8 @@ import { WorkspaceContextService } from '../../core/services/workspace-context.s
                 }
               </div>
             }
-          </div>
+            </div>
+          }
         </nav>
 
         @if (user()?.role === 'platform_admin' && workspaces().length > 0) {

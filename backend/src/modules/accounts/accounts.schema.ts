@@ -23,6 +23,7 @@ export const createUserSchema = z
     password: passwordPolicySchema,
     role: z.enum(['platform_admin', 'owner', 'editor', 'viewer']).default('editor'),
     isActive: z.boolean().optional().default(true),
+    fcMenuEnabled: z.boolean().nullable().optional(),
   })
   .strict();
 
@@ -31,6 +32,7 @@ export const updateUserSchema = z
     email: z.string().trim().email('Invalid email address').max(255).toLowerCase().optional(),
     role: z.enum(['platform_admin', 'owner', 'editor', 'viewer']).optional(),
     isActive: z.boolean().optional(),
+    fcMenuEnabled: z.boolean().nullable().optional(),
     password: passwordPolicySchema.optional(),
   })
   .strict()
@@ -39,6 +41,7 @@ export const updateUserSchema = z
       val.email !== undefined ||
       val.role !== undefined ||
       val.isActive !== undefined ||
+      val.fcMenuEnabled !== undefined ||
       val.password !== undefined,
     { message: 'Provide at least one field to update' },
   );

@@ -18,6 +18,7 @@ export interface TenantRecord {
   id: string;
   name: string;
   slug: string;
+  fcMenuEnabled?: boolean;
   storageUsedBytes: number;
   maxSites: number;
   maxPagesPerSite: number;
@@ -71,6 +72,7 @@ export interface TenantsRepository {
     inviteTokenHash: string;
     inviteExpiresAt: Date;
     invitedByUserId: string;
+    fcMenuEnabled?: boolean;
     maxSites?: number;
     maxPagesPerSite?: number;
     maxUsers?: number;
@@ -82,6 +84,7 @@ export interface TenantsRepository {
     ownerEmail: string;
     ownerPasswordHash: string;
     invitedByUserId: string;
+    fcMenuEnabled?: boolean;
     maxSites?: number;
     maxPagesPerSite?: number;
     maxUsers?: number;
@@ -91,6 +94,7 @@ export interface TenantsRepository {
     tenantId: string,
     patch: {
       name?: string;
+      fcMenuEnabled?: boolean;
       maxSites?: number;
       maxPagesPerSite?: number;
       maxUsers?: number;
@@ -253,6 +257,7 @@ export class DrizzleTenantsRepository implements TenantsRepository {
     inviteTokenHash: string;
     inviteExpiresAt: Date;
     invitedByUserId: string;
+    fcMenuEnabled?: boolean;
     maxSites?: number;
     maxPagesPerSite?: number;
     maxUsers?: number;
@@ -265,6 +270,7 @@ export class DrizzleTenantsRepository implements TenantsRepository {
           .values({
             name: params.name,
             slug: params.slug,
+            ...(params.fcMenuEnabled !== undefined ? { fcMenuEnabled: params.fcMenuEnabled } : {}),
             ...(params.maxSites !== undefined ? { maxSites: params.maxSites } : {}),
             ...(params.maxPagesPerSite !== undefined
               ? { maxPagesPerSite: params.maxPagesPerSite }
@@ -333,6 +339,7 @@ export class DrizzleTenantsRepository implements TenantsRepository {
     ownerEmail: string;
     ownerPasswordHash: string;
     invitedByUserId: string;
+    fcMenuEnabled?: boolean;
     maxSites?: number;
     maxPagesPerSite?: number;
     maxUsers?: number;
@@ -345,6 +352,7 @@ export class DrizzleTenantsRepository implements TenantsRepository {
           .values({
             name: params.name,
             slug: params.slug,
+            ...(params.fcMenuEnabled !== undefined ? { fcMenuEnabled: params.fcMenuEnabled } : {}),
             ...(params.maxSites !== undefined ? { maxSites: params.maxSites } : {}),
             ...(params.maxPagesPerSite !== undefined
               ? { maxPagesPerSite: params.maxPagesPerSite }
@@ -409,6 +417,7 @@ export class DrizzleTenantsRepository implements TenantsRepository {
     tenantId: string,
     patch: {
       name?: string;
+      fcMenuEnabled?: boolean;
       maxSites?: number;
       maxPagesPerSite?: number;
       maxUsers?: number;

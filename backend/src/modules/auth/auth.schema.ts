@@ -89,6 +89,7 @@ export const authUserSchema = z.object({
   email: z.string().email(),
   role: z.enum(['platform_admin', 'owner', 'editor', 'viewer']),
   isActive: z.boolean(),
+  fcMenuEnabled: z.boolean(),
   totpEnabled: z.boolean(),
   lastLoginAt: z.string().datetime().nullable(),
 });

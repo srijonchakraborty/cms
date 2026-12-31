@@ -35,6 +35,7 @@ export interface TenantUserItem {
   email: string;
   role: UserRole;
   isActive: boolean;
+  fcMenuEnabled?: boolean | null;
   totpEnabled: boolean;
   lastLoginAt: string | null;
   createdAt: string;
@@ -66,6 +67,7 @@ export class CmsApiService {
     slug: string;
     ownerEmail: string;
     ownerPassword?: string;
+    fcMenuEnabled?: boolean;
     maxSites?: number;
     maxPagesPerSite?: number;
     maxUsers?: number;
@@ -95,6 +97,7 @@ export class CmsApiService {
     tenantId: string,
     patch: {
       name?: string;
+      fcMenuEnabled?: boolean;
       maxSites?: number;
       maxPagesPerSite?: number;
       maxUsers?: number;
@@ -607,6 +610,7 @@ export class CmsApiService {
     password: string;
     role: UserRole;
     isActive?: boolean;
+    fcMenuEnabled?: boolean | null;
   }): Observable<TenantUserItem> {
     return this.http
       .post<ApiResponse<{ user: TenantUserItem }>>(`${this.baseUrl}/users`, payload)
@@ -619,6 +623,7 @@ export class CmsApiService {
       email?: string;
       role?: UserRole;
       isActive?: boolean;
+      fcMenuEnabled?: boolean | null;
       password?: string;
     },
   ): Observable<TenantUserItem> {
