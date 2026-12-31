@@ -2,19 +2,20 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import type { ApiErrorBody } from '../../core/models/cms.models';
 import { AuthService } from '../../core/services/auth.service';
 
 @Component({
   selector: 'app-reset-password',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main class="auth-page">
       <section class="auth-panel studio-card" aria-labelledby="reset-heading">
-        <p class="kicker">Atelier CMS</p>
-        <h1 id="reset-heading" class="title">Set a new password</h1>
+        <p class="kicker">{{ 'brand.name' | t }}</p>
+        <h1 id="reset-heading" class="title">{{ 'auth.resetHeading' | t }}</h1>
 
         @if (errorMessage()) {
           <div class="alert-banner alert-error" role="alert" style="margin: 12px 0;">
@@ -24,12 +25,12 @@ import { AuthService } from '../../core/services/auth.service';
 
         <form [formGroup]="form" (ngSubmit)="submit()" novalidate style="margin-top: 14px;">
           <div class="field-group">
-            <label class="field-label" for="reset-token">Reset token</label>
+            <label class="field-label" for="reset-token">{{ 'auth.resetTokenLabel' | t }}</label>
             <input id="reset-token" class="studio-input" type="text" formControlName="token" />
           </div>
 
           <div class="field-group">
-            <label class="field-label" for="reset-password">New password (12+ chars)</label>
+            <label class="field-label" for="reset-password">{{ 'auth.newPasswordLabel' | t }}</label>
             <input
               id="reset-password"
               class="studio-input"
@@ -45,12 +46,12 @@ import { AuthService } from '../../core/services/auth.service';
             type="submit"
             [disabled]="submitting()"
           >
-            {{ submitting() ? 'Updating…' : 'Update password' }}
+            {{ (submitting() ? 'auth.updatingBtn' : 'auth.updatePasswordBtn') | t }}
           </button>
         </form>
 
         <p style="margin: 16px 0 0; font-size: 12px; color: var(--ink-secondary);">
-          <a routerLink="/login">Back to sign in</a>
+          <a routerLink="/login">{{ 'auth.backToSignIn' | t }}</a>
         </p>
       </section>
     </main>

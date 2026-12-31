@@ -1,7 +1,9 @@
+import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '../../../core/i18n/translate.pipe';
+import { environment } from '../../../../environments/environment';
 import type { Site } from '../../../core/models/cms.models';
 import { CmsApiService, type TenantUserItem } from '../../../core/services/cms-api.service';
 import type { FcCourierStatus, FcShop, FcShopMember } from '../fc.models';
@@ -147,8 +149,37 @@ import { FcApiService } from '../services/fc-api.service';
 
           @if (generatedWebhook(); as wh) {
             <div class="webhook-box">
-              <div><strong>Webhook Path:</strong> {{ wh.webhookPath }}</div>
+              <div><strong>Full Webhook URL:</strong> {{ buildFullWebhookUrl(wh.webhookPath) }}</div>
               <div><strong>Bearer Token (copy once):</strong> {{ wh.bearerToken }}</div>
+              <div class="row-actions" style="margin-top: 8px;">
+                <button
+                  type="button"
+                  class="studio-btn"
+                  (click)="copyText(buildFullWebhookUrl(wh.webhookPath))"
+                >
+                  {{ 'fc.copyUrlBtn' | t }}
+                </button>
+                <button type="button" class="studio-btn" (click)="copyText(wh.bearerToken)">
+                  {{ 'fc.copyTokenBtn' | t }}
+                </button>
+              </div>
+            </div>
+          }
+
+          <div>
+            <button
+              type="button"
+              class="studio-btn"
+              (click)="webhookGuideOpen.set(!webhookGuideOpen())"
+            >
+              {{ 'fc.webhookGuideToggle' | t }}
+            </button>
+          </div>
+          @if (webhookGuideOpen()) {
+            <div class="webhook-box" style="font-family: inherit;">
+              <div>{{ 'fc.webhookGuideStep1' | t }}</div>
+              <div>{{ 'fc.webhookGuideStep2' | t }}</div>
+              <div>{{ 'fc.webhookGuideStep3' | t }}</div>
             </div>
           }
         </form>
@@ -304,6 +335,7 @@ export class FcSettingsComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly fcApi = inject(FcApiService);
   private readonly cmsApi = inject(CmsApiService);
+  private readonly document = inject(DOCUMENT);
 
   readonly loading = signal(true);
   readonly notConfigured = signal(false);
@@ -316,6 +348,7 @@ export class FcSettingsComponent implements OnInit {
   readonly sites = signal<Site[]>([]);
   readonly tenantUsers = signal<TenantUserItem[]>([]);
   readonly generatedWebhook = signal<{ webhookPath: string; bearerToken: string } | null>(null);
+  readonly webhookGuideOpen = signal(false);
 
   readonly savingShop = signal(false);
   readonly savingCourier = signal(false);
@@ -489,5 +522,23 @@ export class FcSettingsComponent implements OnInit {
           this.error.set(err.error?.error?.message ?? 'Could not assign team member');
         },
       });
+  }
+
+  buildFullWebhookUrl(webhookPath: string): string {
+    const apiBase = environment.apiBaseUrl;
+    if (apiBase.startsWith('http://') || apiBase.startsWith('https://')) {
+      const origin = new URL(apiBase).origin;
+      return `${origin}${webhookPath}`;
+    }
+    const locOrigin = this.document.location?.origin;
+    return locOrigin ? `${locOrigin}${webhookPath}` : webhookPath;
+  }
+
+  copyText(text: string): void {
+    const clip = this.document.defaultView?.navigator?.clipboard;
+    if (clip && typeof clip.writeText === 'function') {
+      void clip.writeText(text);
+    }
+    this.notice.set('Copied to clipboard.');
   }
 }
