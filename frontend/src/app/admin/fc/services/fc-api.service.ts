@@ -6,9 +6,11 @@ import type { ApiResponse } from '../../../core/models/cms.models';
 import type {
   CreateFcOrderPayload,
   CreateFcShopPayload,
+  FcBookOrderResponse,
   FcCourierStatus,
   FcCreateOrderResponse,
   FcOrder,
+  FcRiskEvaluation,
   FcShop,
   FcShopMember,
   FcShopOverview,
@@ -112,6 +114,23 @@ export class FcApiService {
   updateOrderAdvance(orderId: string, payload: UpdateOrderAdvancePayload): Observable<FcOrder> {
     return this.http
       .patch<ApiResponse<FcOrder>>(`${this.fcBaseUrl}/orders/${orderId}/advance`, payload)
+      .pipe(map((r) => r.data));
+  }
+
+  evaluateRisk(phone: string): Observable<FcRiskEvaluation> {
+    return this.http
+      .get<ApiResponse<FcRiskEvaluation>>(
+        `${this.fcBaseUrl}/risk/${encodeURIComponent(phone.trim())}`,
+      )
+      .pipe(map((r) => r.data));
+  }
+
+  bookOrder(orderId: string, riskOverrideNote?: string): Observable<FcBookOrderResponse> {
+    return this.http
+      .post<ApiResponse<FcBookOrderResponse>>(
+        `${this.fcBaseUrl}/orders/${orderId}/book`,
+        riskOverrideNote ? { riskOverrideNote } : {},
+      )
       .pipe(map((r) => r.data));
   }
 }

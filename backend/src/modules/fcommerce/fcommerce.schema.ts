@@ -80,6 +80,12 @@ export const updateOrderAdvanceSchema = z
   })
   .strict();
 
+export const bookOrderSchema = z
+  .object({
+    riskOverrideNote: z.string().trim().min(4).max(300).optional(),
+  })
+  .strict();
+
 export type CreateFcShopInput = z.infer<typeof createFcShopSchema>;
 export type UpdateFcShopInput = z.infer<typeof updateFcShopSchema>;
 export type UpdateSteadfastSettingsInput = z.infer<typeof updateSteadfastSettingsSchema>;
@@ -87,3 +93,4 @@ export type UpsertTeamMemberInput = z.infer<typeof upsertTeamMemberSchema>;
 export type ParseOrderInput = z.infer<typeof parseOrderSchema>;
 export type CreateFcOrderInput = z.infer<typeof createFcOrderSchema>;
 export type UpdateOrderAdvanceInput = z.infer<typeof updateOrderAdvanceSchema>;
+export type BookOrderInput = z.infer<typeof bookOrderSchema>;

@@ -1,0 +1,35 @@
+# Task 16: Steadfast API Client, Fraud Risk Engine & Bearer Webhooks, 2026-12-31
+
+- **Status**: done (Steadfast client with field sanitizer, idempotent retry pre-check, 3-strike `401` breaker, 14-day fraud cache + Red risk gate, CSRF-exempt Bearer webhooks with `timingSafeEqual` + replay deduplication, Risk/Duplicate/Advance Angular components, and full verification complete)
+- **What was built**:
+  - `backend/src/modules/fcommerce/steadfast.client.ts` — Steadfast HTTP client (`https://portal.packzy.com/api/v1`) implementing active `GET /fraud_check/score/{phone}`, `GET /status_by_invoice/{invoice}`, `POST /create_order` (with 10s AbortController timeout, `{ } ; < > $` field sanitizer + length caps, and `status_by_invoice` pre-check before retrying transient errors), and `GET /payments`.
+  - `backend/src/modules/fcommerce/risk-engine.service.ts` — 14-day `fc_fraud_score_cache` + shop `fc_customers` history risk evaluator (`green | yellow | red | unknown`), graceful `429` cache fallback, and 3-strike `401` circuit breaker.
+  - `backend/src/middleware/csrf.ts` — Exempted `POST /api/v1/fc/webhooks/steadfast/` cleanly from browser CSRF checks while keeping strict `Origin` + `X-CSRF-Token` verification active on all other `/api/v1/*` mutations.
+  - `backend/src/modules/fcommerce/fcommerce.repository.ts`, `fcommerce.service.ts`, `fcommerce.controller.ts`, `fcommerce.routes.ts`, `fcommerce.schema.ts`, `backend/src/app.ts`:
+    - `GET /api/v1/fc/risk/:phone` (rate-limited)
+    - `POST /api/v1/fc/orders/:id/book` (enforces Red risk gate unless `advanceVerified === true` or Owner provides `riskOverrideNote`, prevents duplicate parcel booking)
+    - `POST /api/v1/fc/webhooks/steadfast/:shopId` (burst rate-limited `30/1m`, Bearer `crypto.timingSafeEqual`, deduplicated via `fc_webhook_events.dedupe_key`, updates order statuses & customer delivered/returned counters inside `withTenantTransaction`)
+    - Added optional `AppDependencies.steadfastFetch` for mocked courier unit/integration testing.
+  - `frontend/src/app/admin/fc/components/`: `risk-badge.component.ts`, `duplicate-alert.component.ts`, `advance-payment-modal.component.ts`, integrated cleanly into `fc-quick-order.component.ts` and `fc-orders-list.component.ts`.
+  - `backend/tests/fc-steadfast-risk.test.ts`, `backend/tests/fc-webhook.test.ts`, `frontend/src/app/admin/fc/pages/fc-orders-list.component.spec.ts` — Comprehensive automated test coverage.
+- **Decisions made and why**:
+  - **Tenant RLS on webhooks**: `findCourierAccountByShopForWebhook` resolves the target shop's `tenantId` + `webhookTokenHash`, verifies the Bearer token in constant time first, and then runs all event inserts, order updates, and customer stat increments inside `withTenantTransaction(db, account.tenantId, ...)`.
+  - **Zero blind retries**: Any transient/network failure during `POST /create_order` first queries `GET /status_by_invoice/{invoice}` so a timed-out request that succeeded upstream never creates a second consignment.
+- **Environment variables added or changed**:
+  - None.
+- **How to run and test it**:
+  - Steadfast & webhook tests: `npm --prefix backend run test -- tests/fc-steadfast-risk.test.ts tests/fc-webhook.test.ts`
+  - Full verification gate: `npm run lint`, `npm run test`, `npm run build`, `npm run audit`
+- **Tests**:
+  - Backend: 25 test files, 75/75 tests passing.
+  - Frontend: 27 test files, 53/53 tests passing.
+  - Lint: 0 errors, 0 warnings across `backend` and `frontend`.
+  - Build: backend `tsc` and frontend Angular browser + SSR builds pass cleanly.
+  - Security audit: 0 high/critical vulnerabilities.
+- **Security findings**:
+  - Verified webhook endpoint rejects invalid/missing Bearer tokens (`401`) via `crypto.timingSafeEqual` and ignores replayed payloads without double-counting delivery/return counters.
+  - Verified Steadfast booking strips `{ } ; < > $` characters and blocks moderators from overriding Red risk orders (`422`).
+- **Known problems and open questions**:
+  - None.
+- **Next task and what it needs from this one**:
+  - **Task 17 (`task-17-fc-finance-team-and-billing`)**: Uses `SteadfastClient.listPayments`, `fc_orders` delivered/returned fee columns, `fc_payouts`, and `fc_subscriptions` to implement the Owner-only COD Money Tracker, Moderator performance stats, and manual bKash/Nagad subscription review queue.

@@ -40,6 +40,15 @@ export function createCsrfMiddleware(env: Pick<Env, 'FRONTEND_URL'>) {
       return;
     }
 
+    const fullPath = `${req.baseUrl}${req.path}`.replace(/\/+$/, '');
+    const isFcWebhook =
+      fullPath.startsWith('/api/v1/fc/webhooks/steadfast/') &&
+      req.method.toUpperCase() === 'POST';
+    if (isFcWebhook) {
+      next();
+      return;
+    }
+
     const originHeader = req.get('origin');
     const refererHeader = req.get('referer');
 
@@ -56,7 +65,6 @@ export function createCsrfMiddleware(env: Pick<Env, 'FRONTEND_URL'>) {
       }
     }
 
-    const fullPath = `${req.baseUrl}${req.path}`.replace(/\/+$/, '');
     const isPublicFormSubmit =
       fullPath.startsWith('/api/v1/public/sites/') && fullPath.endsWith('/submit');
     if (PRE_SESSION_PATHS.has(fullPath) || isPublicFormSubmit) {

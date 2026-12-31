@@ -41,6 +41,7 @@ import {
 } from './modules/fcommerce/fcommerce.repository.js';
 import { createFcommerceRouter } from './modules/fcommerce/fcommerce.routes.js';
 import { FcommerceService } from './modules/fcommerce/fcommerce.service.js';
+import type { CourierFetchLike } from './modules/fcommerce/steadfast.client.js';
 import {
   createPublicFormsRouter,
   createSiteSubmissionsRouter,
@@ -127,6 +128,7 @@ export interface AppDependencies {
   fcommerceRepository?: FcommerceRepository;
   templatesRepository?: TemplatesRepository;
   socialFetch?: FetchLike;
+  steadfastFetch?: CourierFetchLike;
   rateLimitOverrides?: {
     burstMax?: number;
     globalMax?: number;
@@ -315,7 +317,12 @@ export function createApp(env: Env, deps?: AppDependencies): Express {
 
   const fcommerceRepository =
     deps?.fcommerceRepository ?? new DrizzleFcommerceRepository(getDb());
-  const fcommerceService = new FcommerceService(fcommerceRepository, env);
+  const fcommerceService = new FcommerceService(
+    fcommerceRepository,
+    env,
+    undefined,
+    deps?.steadfastFetch,
+  );
   app.use('/api/v1/fc', createFcommerceRouter(fcommerceService, env));
 
   // Public published-only routes
