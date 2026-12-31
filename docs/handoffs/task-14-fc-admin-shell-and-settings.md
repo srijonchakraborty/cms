@@ -1,0 +1,35 @@
+# Task 14: Angular F-Commerce Admin Shell, Onboarding & Settings UI, 2026-12-31
+
+- **Status**: done (lazy `/admin/fc/*` feature tree, `fcOwnerGuard`, collapsible F-Commerce nav group, `FcApiService`, onboarding & settings screens, EN/BN localization keys, Vitest specs, SSR build, and full verification complete)
+- **What was built**:
+  - `frontend/src/app/admin/fc/fc.models.ts` — Typed frontend models for `FcShop`, `FcCourierStatus`, `FcShopOverview`, `FcShopMember`, and request/response payloads.
+  - `frontend/src/app/admin/fc/services/fc-api.service.ts` — Injectable HTTP service targeting `/api/v1/fc` (relies on existing `apiInterceptor` for `withCredentials`, CSRF token headers, and `X-Tenant-Id` workspace switching).
+  - `frontend/src/app/admin/fc/fc-owner.guard.ts` — Route guard allowing `owner` and `platform_admin` while redirecting `editor`/`viewer` roles back to `/admin/fc`.
+  - `frontend/src/app/admin/fc/pages/fc-hub.component.ts` — `/admin/fc` overview screen showing connected courier health, delivery defaults, and onboarding CTA when unconfigured.
+  - `frontend/src/app/admin/fc/pages/fc-onboarding.component.ts` — Reactive setup wizard for binding an optional CMS site, setting Inside/Outside Dhaka delivery charges, and setting the duplicate detection window.
+  - `frontend/src/app/admin/fc/pages/fc-settings.component.ts` — Owner-only management UI for updating shop defaults, rotating encrypted Steadfast credentials, generating/copying the one-time Bearer webhook token, and assigning shop moderators from tenant users.
+  - `frontend/src/app/admin/fc/fc.routes.ts` & `frontend/src/app/app.routes.ts` — Lazy-loaded `/admin/fc` route tree under `AdminShellComponent`.
+  - `frontend/src/app/admin/layout/admin-shell.component.ts` — Added collapsible **F-Commerce & COD** navigation group while keeping all existing CMS sidebar items untouched.
+  - `frontend/src/app/core/i18n/locales/en.ts` & `bn.ts` — Added English and Bangla translations for `nav.fcommerce` and `fc.*` UI labels.
+  - `frontend/src/app/admin/fc/fc-owner.guard.spec.ts`, `fc-api.service.spec.ts`, `pages/fc-settings.component.spec.ts` — Unit tests for guard routing, HTTP service endpoints, and settings actions.
+- **Decisions made and why**:
+  - **Lazy chunk isolation**: Kept all F-Commerce routes under `loadChildren` in `fc.routes.ts`, adding only ~30 bytes to the initial bundle while keeping existing CMS screens unaffected.
+  - **Owner guard separation**: Protected `/admin/fc/onboarding` and `/admin/fc/settings` with `fcOwnerGuard` while letting authenticated moderators land cleanly on `/admin/fc`.
+- **Environment variables added or changed**:
+  - None (`environment.apiBaseUrl` unchanged).
+- **How to run and test it**:
+  - Frontend tests: `npm --prefix frontend run test`
+  - Full verification gate: `npm run lint`, `npm run test`, `npm run build`, `npm run audit`
+- **Tests**:
+  - Backend: 21 test files, 68/68 tests passing.
+  - Frontend: 25 test files, 51/51 tests passing (including `fc-owner.guard.spec.ts`, `fc-api.service.spec.ts`, and `fc-settings.component.spec.ts`).
+  - Lint: 0 errors, 0 warnings across `backend` and `frontend`.
+  - Build: backend `tsc` and frontend Angular browser + SSR builds pass cleanly (`fc-settings-component` lazy chunk `13.28 kB`).
+  - Security audit: 0 high/critical vulnerabilities.
+- **Security findings**:
+  - Steadfast API and Secret keys use `type="password"` with `autocomplete="off"`, are cleared via `courierForm.reset()` on save, and are never persisted in browser storage.
+  - Verified zero `any` types and zero `[innerHTML]` bindings in all new Angular components.
+- **Known problems and open questions**:
+  - None.
+- **Next task and what it needs from this one**:
+  - **Task 15 (`task-15-fc-ai-parser-and-orders`)**: Extends `FcApiService`, `FC_ROUTES`, `AdminShellComponent`, and `fcommerce` backend routes/repository with Bangladesh phone/district normalization, Paste-to-Order parsing (with offline fallback), website `form_submissions` import, order CRUD, and printable packing slips.
