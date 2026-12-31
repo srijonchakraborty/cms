@@ -134,6 +134,30 @@ import { WorkspaceContextService } from '../../core/services/workspace-context.s
                   </a>
                   <a
                     class="nav-item nav-subitem"
+                    routerLink="/admin/fc/finance"
+                    routerLinkActive="active"
+                    (click)="mobileNavOpen.set(false)"
+                  >
+                    {{ 'fc.nav.finance' | t }}
+                  </a>
+                  <a
+                    class="nav-item nav-subitem"
+                    routerLink="/admin/fc/team-stats"
+                    routerLinkActive="active"
+                    (click)="mobileNavOpen.set(false)"
+                  >
+                    {{ 'fc.nav.teamStats' | t }}
+                  </a>
+                  <a
+                    class="nav-item nav-subitem"
+                    routerLink="/admin/fc/billing"
+                    routerLinkActive="active"
+                    (click)="mobileNavOpen.set(false)"
+                  >
+                    {{ 'fc.nav.billing' | t }}
+                  </a>
+                  <a
+                    class="nav-item nav-subitem"
                     routerLink="/admin/fc/settings"
                     routerLinkActive="active"
                     (click)="mobileNavOpen.set(false)"

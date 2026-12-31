@@ -9,11 +9,15 @@ import type {
   FcBookOrderResponse,
   FcCourierStatus,
   FcCreateOrderResponse,
+  FcFinanceSummary,
+  FcModeratorStats,
   FcOrder,
+  FcPayout,
   FcRiskEvaluation,
   FcShop,
   FcShopMember,
   FcShopOverview,
+  FcSubscription,
   FcWebsiteOrder,
   ParsedOrderSuggestion,
   UpdateFcShopPayload,
@@ -130,6 +134,71 @@ export class FcApiService {
       .post<ApiResponse<FcBookOrderResponse>>(
         `${this.fcBaseUrl}/orders/${orderId}/book`,
         riskOverrideNote ? { riskOverrideNote } : {},
+      )
+      .pipe(map((r) => r.data));
+  }
+
+  getFinanceSummary(): Observable<FcFinanceSummary> {
+    return this.http
+      .get<ApiResponse<FcFinanceSummary>>(`${this.fcBaseUrl}/finance/summary`)
+      .pipe(map((r) => r.data));
+  }
+
+  listPayouts(): Observable<FcPayout[]> {
+    return this.http
+      .get<ApiResponse<FcPayout[]>>(`${this.fcBaseUrl}/finance/payouts`)
+      .pipe(map((r) => r.data));
+  }
+
+  syncPayouts(): Observable<FcPayout[]> {
+    return this.http
+      .post<ApiResponse<FcPayout[]>>(`${this.fcBaseUrl}/finance/sync`, {})
+      .pipe(map((r) => r.data));
+  }
+
+  downloadLedgerCsv(): Observable<Blob> {
+    return this.http.get(`${this.fcBaseUrl}/finance/export.csv`, {
+      responseType: 'blob',
+    });
+  }
+
+  getTeamStats(): Observable<FcModeratorStats[]> {
+    return this.http
+      .get<ApiResponse<FcModeratorStats[]>>(`${this.fcBaseUrl}/team/stats`)
+      .pipe(map((r) => r.data));
+  }
+
+  requestSubscription(payload: {
+    plan: 'starter' | 'growth';
+    amountBdt: number;
+    method: 'bkash' | 'nagad';
+    trxId: string;
+  }): Observable<FcSubscription> {
+    return this.http
+      .post<ApiResponse<FcSubscription>>(`${this.fcBaseUrl}/subscriptions/request`, payload)
+      .pipe(map((r) => r.data));
+  }
+
+  listMySubscriptions(): Observable<FcSubscription[]> {
+    return this.http
+      .get<ApiResponse<FcSubscription[]>>(`${this.fcBaseUrl}/subscriptions`)
+      .pipe(map((r) => r.data));
+  }
+
+  listAllSubscriptionsAdmin(): Observable<FcSubscription[]> {
+    return this.http
+      .get<ApiResponse<FcSubscription[]>>(`${this.fcBaseUrl}/subscriptions/admin/all`)
+      .pipe(map((r) => r.data));
+  }
+
+  reviewSubscription(
+    subscriptionId: string,
+    payload: { status: 'active' | 'rejected'; periodDays: number },
+  ): Observable<FcSubscription> {
+    return this.http
+      .patch<ApiResponse<FcSubscription>>(
+        `${this.fcBaseUrl}/subscriptions/${subscriptionId}/review`,
+        payload,
       )
       .pipe(map((r) => r.data));
   }

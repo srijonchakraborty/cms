@@ -29,4 +29,22 @@ export const FC_ROUTES: Routes = [
     loadComponent: () =>
       import('./pages/fc-settings.component').then((m) => m.FcSettingsComponent),
   },
+  {
+    path: 'finance',
+    canActivate: [fcOwnerGuard],
+    loadComponent: () =>
+      import('./pages/fc-money-tracker.component').then((m) => m.FcMoneyTrackerComponent),
+  },
+  {
+    path: 'team-stats',
+    canActivate: [fcOwnerGuard],
+    loadComponent: () =>
+      import('./pages/fc-team-stats.component').then((m) => m.FcTeamStatsComponent),
+  },
+  {
+    path: 'billing',
+    canActivate: [fcOwnerGuard],
+    loadComponent: () =>
+      import('./pages/fc-billing.component').then((m) => m.FcBillingComponent),
+  },
 ];

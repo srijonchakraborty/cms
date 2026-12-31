@@ -6,6 +6,8 @@ import {
   createFcOrderSchema,
   createFcShopSchema,
   parseOrderSchema,
+  reviewSubscriptionSchema,
+  subscriptionRequestSchema,
   updateFcShopSchema,
   updateOrderAdvanceSchema,
   updateSteadfastSettingsSchema,
@@ -297,6 +299,147 @@ export class FcommerceController {
         payload: body,
       });
       res.status(200).json({ data: result });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  getFinanceSummary = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      if (!req.auth || !req.fcShop) {
+        next(new AppError(404, 'FC_SHOP_NOT_FOUND', 'F-Commerce shop not found'));
+        return;
+      }
+      const data = await this.service.getFinanceSummary(req.auth.tenantId, req.fcShop.shop.id);
+      res.status(200).json({ data });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  listPayouts = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      if (!req.auth || !req.fcShop) {
+        next(new AppError(404, 'FC_SHOP_NOT_FOUND', 'F-Commerce shop not found'));
+        return;
+      }
+      const data = await this.service.listPayouts(req.auth.tenantId, req.fcShop.shop.id);
+      res.status(200).json({ data });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  syncPayouts = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      if (!req.auth || !req.fcShop) {
+        next(new AppError(404, 'FC_SHOP_NOT_FOUND', 'F-Commerce shop not found'));
+        return;
+      }
+      const data = await this.service.syncPayoutsFromSteadfast(
+        req.auth.tenantId,
+        req.fcShop.shop.id,
+      );
+      res.status(200).json({ data });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  exportLedgerCsv = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      if (!req.auth || !req.fcShop) {
+        next(new AppError(404, 'FC_SHOP_NOT_FOUND', 'F-Commerce shop not found'));
+        return;
+      }
+      const csv = await this.service.exportLedgerCsv(req.auth.tenantId, req.fcShop.shop.id);
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader('Content-Disposition', 'attachment; filename="fcommerce-ledger.csv"');
+      res.status(200).send(csv);
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  getTeamStats = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      if (!req.auth || !req.fcShop) {
+        next(new AppError(404, 'FC_SHOP_NOT_FOUND', 'F-Commerce shop not found'));
+        return;
+      }
+      const data = await this.service.getTeamStats(req.auth.tenantId, req.fcShop.shop.id);
+      res.status(200).json({ data });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  requestSubscription = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      if (!req.auth || !req.fcShop) {
+        next(new AppError(404, 'FC_SHOP_NOT_FOUND', 'F-Commerce shop not found'));
+        return;
+      }
+      const input = subscriptionRequestSchema.parse(req.body);
+      const data = await this.service.requestSubscription(
+        req.auth.tenantId,
+        req.fcShop.shop.id,
+        req.auth.userId,
+        input,
+      );
+      res.status(201).json({ data });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  listMySubscriptions = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      if (!req.auth || !req.fcShop) {
+        next(new AppError(404, 'FC_SHOP_NOT_FOUND', 'F-Commerce shop not found'));
+        return;
+      }
+      const data = await this.service.listShopSubscriptions(
+        req.auth.tenantId,
+        req.fcShop.shop.id,
+      );
+      res.status(200).json({ data });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  listAllSubscriptionsAdmin = async (
+    _req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const data = await this.service.listAllSubscriptionsForAdmin();
+      res.status(200).json({ data });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  reviewSubscription = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      if (!req.auth) {
+        next(new AppError(401, 'UNAUTHORIZED', 'Authentication required'));
+        return;
+      }
+      const subId = uuidParamSchema.parse(req.params['id']);
+      const input = reviewSubscriptionSchema.parse(req.body);
+      const data = await this.service.reviewSubscription(subId, req.auth.userId, input);
+      res.status(200).json({ data });
     } catch (err) {
       next(err);
     }
