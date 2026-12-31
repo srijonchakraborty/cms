@@ -1,4 +1,4 @@
-import { count, desc, eq, isNull } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, isNull } from 'drizzle-orm';
 import { withDbRetry, type Database } from '../../db/client.js';
 import {
   auditLogs,
@@ -25,6 +25,9 @@ export interface TenantRecord {
   maxStorageBytes: number;
   createdAt: Date;
   updatedAt: Date;
+  memberCount?: number;
+  ownerEmails?: string[];
+  siteCount?: number;
 }
 
 export interface TenantInviteSummary {
@@ -134,10 +137,59 @@ export class DrizzleTenantsRepository implements TenantsRepository {
 
   async list(limit: number, offset: number): Promise<{ items: TenantRecord[]; total: number }> {
     return withDbRetry(async () => {
-      const [items, totalRows] = await Promise.all([
+      const [rows, totalRows] = await Promise.all([
         this.db.select().from(tenants).orderBy(desc(tenants.createdAt)).limit(limit).offset(offset),
         this.db.select({ total: count() }).from(tenants),
       ]);
+
+      const tenantIds = rows.map((t) => t.id);
+      if (tenantIds.length === 0) {
+        return { items: [], total: totalRows[0]?.total ?? 0 };
+      }
+
+      const [tenantUsers, tenantSites] = await Promise.all([
+        this.db
+          .select({
+            tenantId: users.tenantId,
+            email: users.email,
+            role: users.role,
+          })
+          .from(users)
+          .where(inArray(users.tenantId, tenantIds)),
+        this.db
+          .select({
+            tenantId: sites.tenantId,
+            id: sites.id,
+          })
+          .from(sites)
+          .where(and(inArray(sites.tenantId, tenantIds), isNull(sites.deletedAt))),
+      ]);
+
+      const userStats = new Map<string, { memberCount: number; ownerEmails: string[] }>();
+      for (const u of tenantUsers) {
+        const entry = userStats.get(u.tenantId) ?? { memberCount: 0, ownerEmails: [] };
+        entry.memberCount += 1;
+        if (u.role === 'owner' || u.role === 'platform_admin') {
+          entry.ownerEmails.push(u.email);
+        }
+        userStats.set(u.tenantId, entry);
+      }
+
+      const siteCounts = new Map<string, number>();
+      for (const s of tenantSites) {
+        siteCounts.set(s.tenantId, (siteCounts.get(s.tenantId) ?? 0) + 1);
+      }
+
+      const items: TenantRecord[] = rows.map((t) => {
+        const u = userStats.get(t.id);
+        return {
+          ...t,
+          memberCount: u?.memberCount ?? 0,
+          ownerEmails: u?.ownerEmails ?? [],
+          siteCount: siteCounts.get(t.id) ?? 0,
+        };
+      });
+
       return { items, total: totalRows[0]?.total ?? 0 };
     });
   }

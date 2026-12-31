@@ -85,6 +85,12 @@ export const siteIdParamSchema = z.object({
   id: z.string().uuid('Invalid site ID'),
 });
 
+export const assignSiteTenantSchema = z
+  .object({
+    targetTenantId: z.string().uuid('Invalid client tenant ID'),
+  })
+  .strict();
+
 export const listSitesQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
@@ -97,3 +103,4 @@ export const listSitesQuerySchema = z.object({
 export type CreateSiteInput = z.infer<typeof createSiteSchema>;
 export type UpdateSiteInput = z.infer<typeof updateSiteSchema>;
 export type ListSitesQuery = z.infer<typeof listSitesQuerySchema>;
+export type AssignSiteTenantInput = z.infer<typeof assignSiteTenantSchema>;

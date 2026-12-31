@@ -1,7 +1,12 @@
 import type { UserRole } from '../../db/types.js';
 import { AppError } from '../../middleware/error-handler.js';
 import type { SiteRecord, SitesRepository } from './sites.repository.js';
-import type { CreateSiteInput, ListSitesQuery, UpdateSiteInput } from './sites.schema.js';
+import type {
+  AssignSiteTenantInput,
+  CreateSiteInput,
+  ListSitesQuery,
+  UpdateSiteInput,
+} from './sites.schema.js';
 
 export class SitesService {
   constructor(private readonly repo: SitesRepository) {}
@@ -91,6 +96,52 @@ export class SitesService {
     const deleted = await this.repo.softDelete(tenantId, siteId, actorUserId);
     if (!deleted) {
       throw new AppError(404, 'SITE_NOT_FOUND', 'Site not found');
+    }
+  }
+
+  async assignSiteToTenant(
+    siteId: string,
+    actorUserId: string,
+    actorRole: UserRole,
+    input: AssignSiteTenantInput,
+  ): Promise<{ site: SiteRecord; previousTenantId: string; transferred: boolean }> {
+    if (actorRole !== 'platform_admin') {
+      throw new AppError(403, 'FORBIDDEN', 'Only system admin can assign sites to clients');
+    }
+    if (!this.repo.assignSiteToTenant) {
+      throw new AppError(501, 'NOT_IMPLEMENTED', 'Site assignment is not supported');
+    }
+
+    try {
+      return await this.repo.assignSiteToTenant({
+        siteId,
+        targetTenantId: input.targetTenantId,
+        actorUserId,
+      });
+    } catch (err) {
+      if (err instanceof Error) {
+        if (err.message === 'SITE_NOT_FOUND') {
+          throw new AppError(404, 'SITE_NOT_FOUND', 'Site not found');
+        }
+        if (err.message === 'TENANT_NOT_FOUND') {
+          throw new AppError(404, 'TENANT_NOT_FOUND', 'Target client workspace not found');
+        }
+        if (err.message === 'TENANT_SITE_LIMIT_REACHED') {
+          throw new AppError(
+            403,
+            'TENANT_LIMIT_REACHED',
+            'Target client has reached its maximum sites limit (increase Max Sites under Workspaces)',
+          );
+        }
+        if (err.message === 'TENANT_STORAGE_LIMIT_REACHED') {
+          throw new AppError(
+            403,
+            'TENANT_STORAGE_LIMIT_REACHED',
+            'Target client has reached its maximum storage quota',
+          );
+        }
+      }
+      throw err;
     }
   }
 }

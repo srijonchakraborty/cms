@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
 import { AppError } from '../../middleware/error-handler.js';
 import {
+  assignSiteTenantSchema,
   createSiteSchema,
   listSitesQuerySchema,
   siteIdParamSchema,
@@ -65,6 +66,23 @@ export class SitesController {
       const { id } = siteIdParamSchema.parse(req.params);
       await this.service.deleteSite(req.auth.tenantId, id, req.auth.userId);
       res.status(200).json({ data: { success: true } });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  assignToTenant = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      if (!req.auth) throw new AppError(401, 'UNAUTHORIZED', 'Authentication required');
+      const { id } = siteIdParamSchema.parse(req.params);
+      const input = assignSiteTenantSchema.parse(req.body);
+      const result = await this.service.assignSiteToTenant(
+        id,
+        req.auth.userId,
+        req.auth.role,
+        input,
+      );
+      res.status(200).json({ data: result });
     } catch (err) {
       next(err);
     }

@@ -1,6 +1,19 @@
-import { and, count, desc, eq, isNull } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { withDbRetry, type Database } from '../../db/client.js';
-import { auditLogs, sites, tenants } from '../../db/schema.js';
+import {
+  auditLogs,
+  categories,
+  domains,
+  formSubmissions,
+  localizationEntries,
+  media,
+  menus,
+  pageRevisions,
+  pages,
+  pageTranslations,
+  sites,
+  tenants,
+} from '../../db/schema.js';
 import { withTenantFilter, withTenantTransaction } from '../../db/tenant-scope.js';
 import type { SiteSettings, SiteTheme } from '../../db/types.js';
 
@@ -32,6 +45,11 @@ export interface SitesRepository {
   findById(tenantId: string, siteId: string): Promise<SiteRecord | null>;
   findByIdAcrossTenants?(siteId: string): Promise<SiteRecord | null>;
   findBySlug(slug: string): Promise<SiteRecord | null>;
+  assignSiteToTenant?(params: {
+    siteId: string;
+    targetTenantId: string;
+    actorUserId: string;
+  }): Promise<{ site: SiteRecord; previousTenantId: string; transferred: boolean }>;
   create(params: {
     tenantId: string;
     actorUserId: string;
@@ -286,6 +304,180 @@ export class DrizzleSitesRepository implements SitesRepository {
         });
 
         return true;
+      }),
+    );
+  }
+
+  async assignSiteToTenant(params: {
+    siteId: string;
+    targetTenantId: string;
+    actorUserId: string;
+  }): Promise<{ site: SiteRecord; previousTenantId: string; transferred: boolean }> {
+    return withDbRetry(() =>
+      this.db.transaction(async (tx) => {
+        const siteRows = await tx
+          .select()
+          .from(sites)
+          .where(and(eq(sites.id, params.siteId), isNull(sites.deletedAt)))
+          .limit(1);
+        const existingSite = siteRows[0];
+        if (!existingSite) {
+          throw new Error('SITE_NOT_FOUND');
+        }
+
+        const targetTenantRows = await tx
+          .select()
+          .from(tenants)
+          .where(eq(tenants.id, params.targetTenantId))
+          .limit(1);
+        const targetTenant = targetTenantRows[0];
+        if (!targetTenant) {
+          throw new Error('TENANT_NOT_FOUND');
+        }
+
+        const previousTenantId = existingSite.tenantId;
+        if (previousTenantId === params.targetTenantId) {
+          return {
+            site: {
+              ...existingSite,
+              tenantName: targetTenant.name,
+              tenantSlug: targetTenant.slug,
+            },
+            previousTenantId,
+            transferred: false,
+          };
+        }
+
+        const targetSiteCountRows = await tx
+          .select({ total: count() })
+          .from(sites)
+          .where(and(eq(sites.tenantId, params.targetTenantId), isNull(sites.deletedAt)));
+        if ((targetSiteCountRows[0]?.total ?? 0) >= targetTenant.maxSites) {
+          throw new Error('TENANT_SITE_LIMIT_REACHED');
+        }
+
+        const mediaSumRows = await tx
+          .select({ totalBytes: sql<number>`COALESCE(SUM(${media.sizeBytes}), 0)::bigint` })
+          .from(media)
+          .where(eq(media.siteId, params.siteId));
+        const siteMediaBytes = Number(mediaSumRows[0]?.totalBytes ?? 0);
+
+        if (targetTenant.storageUsedBytes + siteMediaBytes > targetTenant.maxStorageBytes) {
+          throw new Error('TENANT_STORAGE_LIMIT_REACHED');
+        }
+
+        const now = new Date();
+        const updatedSiteRows = await tx
+          .update(sites)
+          .set({ tenantId: params.targetTenantId, updatedAt: now })
+          .where(eq(sites.id, params.siteId))
+          .returning();
+        const updatedSite = updatedSiteRows[0];
+        if (!updatedSite) {
+          throw new Error('SITE_NOT_FOUND');
+        }
+
+        const sitePages = await tx
+          .select({ id: pages.id })
+          .from(pages)
+          .where(eq(pages.siteId, params.siteId));
+        const pageIds = sitePages.map((p) => p.id);
+
+        await Promise.all([
+          tx
+            .update(pages)
+            .set({ tenantId: params.targetTenantId, updatedAt: now })
+            .where(eq(pages.siteId, params.siteId)),
+          tx
+            .update(pageTranslations)
+            .set({ tenantId: params.targetTenantId, updatedAt: now })
+            .where(eq(pageTranslations.siteId, params.siteId)),
+          tx
+            .update(media)
+            .set({ tenantId: params.targetTenantId })
+            .where(eq(media.siteId, params.siteId)),
+          tx
+            .update(menus)
+            .set({ tenantId: params.targetTenantId, updatedAt: now })
+            .where(eq(menus.siteId, params.siteId)),
+          tx
+            .update(categories)
+            .set({ tenantId: params.targetTenantId, updatedAt: now })
+            .where(eq(categories.siteId, params.siteId)),
+          tx
+            .update(localizationEntries)
+            .set({ tenantId: params.targetTenantId, updatedAt: now })
+            .where(eq(localizationEntries.siteId, params.siteId)),
+          tx
+            .update(formSubmissions)
+            .set({ tenantId: params.targetTenantId })
+            .where(eq(formSubmissions.siteId, params.siteId)),
+          tx
+            .update(domains)
+            .set({ tenantId: params.targetTenantId })
+            .where(eq(domains.siteId, params.siteId)),
+        ]);
+
+        if (pageIds.length > 0) {
+          await tx
+            .update(pageRevisions)
+            .set({ tenantId: params.targetTenantId })
+            .where(inArray(pageRevisions.pageId, pageIds));
+        }
+
+        if (siteMediaBytes > 0) {
+          await tx
+            .update(tenants)
+            .set({
+              storageUsedBytes: sql`GREATEST(0, ${tenants.storageUsedBytes} - ${siteMediaBytes})`,
+              updatedAt: now,
+            })
+            .where(eq(tenants.id, previousTenantId));
+          await tx
+            .update(tenants)
+            .set({
+              storageUsedBytes: sql`${tenants.storageUsedBytes} + ${siteMediaBytes}`,
+              updatedAt: now,
+            })
+            .where(eq(tenants.id, params.targetTenantId));
+        }
+
+        await tx.insert(auditLogs).values([
+          {
+            tenantId: previousTenantId,
+            userId: null,
+            action: 'site.unassigned',
+            entity: 'site',
+            entityId: params.siteId,
+            metadata: {
+              fromTenantId: previousTenantId,
+              toTenantId: params.targetTenantId,
+              assignedByUserId: params.actorUserId,
+            },
+          },
+          {
+            tenantId: params.targetTenantId,
+            userId: null,
+            action: 'site.assigned',
+            entity: 'site',
+            entityId: params.siteId,
+            metadata: {
+              fromTenantId: previousTenantId,
+              toTenantId: params.targetTenantId,
+              assignedByUserId: params.actorUserId,
+            },
+          },
+        ]);
+
+        return {
+          site: {
+            ...updatedSite,
+            tenantName: targetTenant.name,
+            tenantSlug: targetTenant.slug,
+          },
+          previousTenantId,
+          transferred: true,
+        };
       }),
     );
   }
