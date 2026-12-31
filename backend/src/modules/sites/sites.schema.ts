@@ -1,6 +1,24 @@
 import { z } from 'zod';
-import { safeHexColorSchema, safeHttpUrlSchema } from '../../utils/sanitize.js';
+import { localeCodeSchema, safeHexColorSchema, safeHttpUrlSchema } from '../../utils/sanitize.js';
 import { slugSchema } from '../tenants/tenants.schema.js';
+
+const siteLocaleDefinitionSchema = z
+  .object({
+    code: localeCodeSchema,
+    name: z.string().trim().min(1).max(60),
+    nativeName: z.string().trim().min(1).max(60),
+    dir: z.enum(['ltr', 'rtl']).optional(),
+  })
+  .strict();
+
+const localizedSiteStringsSchema = z
+  .object({
+    title: z.string().trim().max(120).optional(),
+    footerText: z.string().trim().max(250).optional(),
+    defaultSeoTitle: z.string().trim().max(160).optional(),
+    defaultSeoDescription: z.string().trim().max(320).optional(),
+  })
+  .strict();
 
 export const siteThemeSchema = z
   .object({
@@ -33,6 +51,14 @@ export const siteSettingsSchema = z
       .strict()
       .optional(),
     footerText: z.string().trim().max(250).optional(),
+    defaultSeoTitle: z.string().trim().max(160).optional(),
+    defaultSeoDescription: z.string().trim().max(320).optional(),
+    defaultSeoImageUrl: safeHttpUrlSchema.optional(),
+    robotsAllowIndexing: z.boolean().optional(),
+    defaultLocale: localeCodeSchema.optional(),
+    showLanguageSwitcher: z.boolean().optional(),
+    supportedLocales: z.array(siteLocaleDefinitionSchema).max(25).optional(),
+    localizedSettings: z.record(localeCodeSchema, localizedSiteStringsSchema).optional(),
   })
   .strict();
 

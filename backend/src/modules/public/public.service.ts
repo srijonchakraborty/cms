@@ -18,29 +18,50 @@ export class PublicService {
     private readonly env: Pick<Env, 'JWT_SECRET' | 'FRONTEND_URL'>,
   ) {}
 
-  async getPublishedSite(slug: string): Promise<PublicSiteData> {
-    const site = await this.repo.findPublishedSiteBySlug(slug);
+  async getPublishedSite(slug: string, lang?: string): Promise<PublicSiteData> {
+    const site = await this.repo.findPublishedSiteBySlug(slug, lang);
     if (!site) {
       throw new AppError(404, 'SITE_NOT_FOUND', 'Published site not found');
     }
     return site;
   }
 
-  async getPublishedPage(siteSlug: string, pageSlug: string): Promise<PublicPageData> {
-    const pageData = await this.repo.findPublishedPage(siteSlug, pageSlug);
+  async getPublishedPage(
+    siteSlug: string,
+    pageSlug: string,
+    lang?: string,
+  ): Promise<PublicPageData> {
+    const pageData = await this.repo.findPublishedPage(siteSlug, pageSlug, lang);
     if (!pageData) {
       throw new AppError(404, 'PAGE_NOT_FOUND', 'Published page not found');
     }
     return pageData;
   }
 
-  async getPreviewByToken(token: string): Promise<PublicPageData> {
+  async getPreviewByToken(token: string, lang?: string): Promise<PublicPageData> {
     const payload = await verifyPreviewToken(token, this.env);
-    const pageData = await this.repo.findDraftPreviewPage(payload.tenantId, payload.pageId);
+    const pageData = await this.repo.findDraftPreviewPage(payload.tenantId, payload.pageId, lang);
     if (!pageData) {
       throw new AppError(404, 'PAGE_NOT_FOUND', 'Preview page not found');
     }
     return pageData;
+  }
+
+  async getPublishedSiteLocalization(slug: string, lang?: string) {
+    if (!this.repo.findPublishedSiteLocalization) {
+      const site = await this.getPublishedSite(slug, lang);
+      return {
+        locale: site.locale ?? 'en',
+        defaultLocale: site.defaultLocale ?? 'en',
+        supportedLocales: site.supportedLocales ?? [],
+        messages: site.localization ?? {},
+      };
+    }
+    const bundle = await this.repo.findPublishedSiteLocalization(slug, lang);
+    if (!bundle) {
+      throw new AppError(404, 'SITE_NOT_FOUND', 'Published site not found');
+    }
+    return bundle;
   }
 
   async getSitemapXml(siteSlug: string): Promise<string> {
@@ -63,6 +84,9 @@ export class PublicService {
 
   async getRobotsTxt(siteSlug: string): Promise<string> {
     const site = await this.getPublishedSite(siteSlug);
+    if (site.settings.robotsAllowIndexing === false) {
+      return ['User-agent: *', 'Disallow: /'].join('\n');
+    }
     const baseUrl = this.env.FRONTEND_URL.replace(/\/+$/, '');
     return [
       'User-agent: *',
