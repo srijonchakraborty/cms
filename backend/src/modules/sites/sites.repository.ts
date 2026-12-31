@@ -7,6 +7,8 @@ import type { SiteSettings, SiteTheme } from '../../db/types.js';
 export interface SiteRecord {
   id: string;
   tenantId: string;
+  tenantName?: string;
+  tenantSlug?: string;
   slug: string;
   title: string;
   theme: SiteTheme;
@@ -23,7 +25,12 @@ export interface SitesRepository {
     limit: number,
     offset: number,
   ): Promise<{ items: SiteRecord[]; total: number }>;
+  listAllTenants?(
+    limit: number,
+    offset: number,
+  ): Promise<{ items: SiteRecord[]; total: number }>;
   findById(tenantId: string, siteId: string): Promise<SiteRecord | null>;
+  findByIdAcrossTenants?(siteId: string): Promise<SiteRecord | null>;
   findBySlug(slug: string): Promise<SiteRecord | null>;
   create(params: {
     tenantId: string;
@@ -85,6 +92,64 @@ export class DrizzleSitesRepository implements SitesRepository {
         return rows[0] ?? null;
       }),
     );
+  }
+
+  async listAllTenants(
+    limit: number,
+    offset: number,
+  ): Promise<{ items: SiteRecord[]; total: number }> {
+    return withDbRetry(async () => {
+      const [rows, totalRows] = await Promise.all([
+        this.db
+          .select({
+            id: sites.id,
+            tenantId: sites.tenantId,
+            tenantName: tenants.name,
+            tenantSlug: tenants.slug,
+            slug: sites.slug,
+            title: sites.title,
+            theme: sites.theme,
+            settings: sites.settings,
+            isPublished: sites.isPublished,
+            deletedAt: sites.deletedAt,
+            createdAt: sites.createdAt,
+            updatedAt: sites.updatedAt,
+          })
+          .from(sites)
+          .innerJoin(tenants, eq(sites.tenantId, tenants.id))
+          .where(isNull(sites.deletedAt))
+          .orderBy(desc(sites.createdAt))
+          .limit(limit)
+          .offset(offset),
+        this.db.select({ total: count() }).from(sites).where(isNull(sites.deletedAt)),
+      ]);
+      return { items: rows, total: totalRows[0]?.total ?? 0 };
+    });
+  }
+
+  async findByIdAcrossTenants(siteId: string): Promise<SiteRecord | null> {
+    return withDbRetry(async () => {
+      const rows = await this.db
+        .select({
+          id: sites.id,
+          tenantId: sites.tenantId,
+          tenantName: tenants.name,
+          tenantSlug: tenants.slug,
+          slug: sites.slug,
+          title: sites.title,
+          theme: sites.theme,
+          settings: sites.settings,
+          isPublished: sites.isPublished,
+          deletedAt: sites.deletedAt,
+          createdAt: sites.createdAt,
+          updatedAt: sites.updatedAt,
+        })
+        .from(sites)
+        .innerJoin(tenants, eq(sites.tenantId, tenants.id))
+        .where(and(eq(sites.id, siteId), isNull(sites.deletedAt)))
+        .limit(1);
+      return rows[0] ?? null;
+    });
   }
 
   async findBySlug(slug: string): Promise<SiteRecord | null> {

@@ -1,4 +1,4 @@
-import { and, count, desc, eq, isNull } from 'drizzle-orm';
+import { and, count, desc, eq, isNull, ne } from 'drizzle-orm';
 import { withDbRetry, type Database } from '../../db/client.js';
 import { auditLogs, refreshTokens, tenants, userInvites, users } from '../../db/schema.js';
 import { withTenantFilter, withTenantTransaction } from '../../db/tenant-scope.js';
@@ -41,6 +41,23 @@ export interface AccountsRepository {
     invitedBy: string;
     expiresAt: Date;
   }): Promise<CreatedInviteSummary>;
+  createTenantUser(params: {
+    tenantId: string;
+    email: string;
+    passwordHash: string;
+    role: UserRole;
+    isActive: boolean;
+    actorUserId: string;
+  }): Promise<TenantUserSummary>;
+  updateTenantUser(params: {
+    tenantId: string;
+    userId: string;
+    actorUserId: string;
+    email?: string;
+    role?: UserRole;
+    isActive?: boolean;
+    passwordHash?: string;
+  }): Promise<TenantUserSummary | null>;
   updateUserActiveStatus(
     tenantId: string,
     userId: string,
@@ -194,6 +211,130 @@ export class DrizzleAccountsRepository implements AccountsRepository {
     );
   }
 
+  async createTenantUser(params: {
+    tenantId: string;
+    email: string;
+    passwordHash: string;
+    role: UserRole;
+    isActive: boolean;
+    actorUserId: string;
+  }): Promise<TenantUserSummary> {
+    return withDbRetry(() =>
+      withTenantTransaction(this.db, params.tenantId, async (tx) => {
+        const tenantRows = await tx
+          .select({ maxUsers: tenants.maxUsers })
+          .from(tenants)
+          .where(eq(tenants.id, params.tenantId))
+          .limit(1);
+        const tenant = tenantRows[0];
+        if (!tenant) {
+          throw new Error('TENANT_NOT_FOUND');
+        }
+
+        const userCountRows = await tx
+          .select({ total: count() })
+          .from(users)
+          .where(withTenantFilter(users, params.tenantId));
+        if ((userCountRows[0]?.total ?? 0) >= tenant.maxUsers) {
+          throw new Error('TENANT_USER_LIMIT_REACHED');
+        }
+
+        const inserted = await tx
+          .insert(users)
+          .values({
+            tenantId: params.tenantId,
+            email: params.email.trim().toLowerCase(),
+            passwordHash: params.passwordHash,
+            role: params.role,
+            isActive: params.isActive,
+          })
+          .returning(safeUserColumns);
+
+        const created = inserted[0];
+        if (!created) {
+          throw new Error('Failed to create user');
+        }
+
+        await tx.insert(auditLogs).values({
+          tenantId: params.tenantId,
+          userId: params.actorUserId,
+          action: 'user.created',
+          entity: 'user',
+          entityId: created.id,
+          metadata: { role: params.role },
+        });
+
+        return created;
+      }),
+    );
+  }
+
+  async updateTenantUser(params: {
+    tenantId: string;
+    userId: string;
+    actorUserId: string;
+    email?: string;
+    role?: UserRole;
+    isActive?: boolean;
+    passwordHash?: string;
+  }): Promise<TenantUserSummary | null> {
+    return withDbRetry(() =>
+      withTenantTransaction(this.db, params.tenantId, async (tx) => {
+        const updates: Partial<typeof users.$inferInsert> = {
+          updatedAt: new Date(),
+        };
+        if (params.email !== undefined) {
+          updates.email = params.email.trim().toLowerCase();
+        }
+        if (params.role !== undefined) {
+          updates.role = params.role;
+        }
+        if (params.isActive !== undefined) {
+          updates.isActive = params.isActive;
+        }
+        if (params.passwordHash !== undefined) {
+          updates.passwordHash = params.passwordHash;
+          updates.failedLoginAttempts = 0;
+          updates.lockedUntil = null;
+        }
+
+        const updated = await tx
+          .update(users)
+          .set(updates)
+          .where(withTenantFilter(users, params.tenantId, eq(users.id, params.userId)))
+          .returning(safeUserColumns);
+
+        const user = updated[0] ?? null;
+        if (!user) {
+          return null;
+        }
+
+        if (params.isActive === false || params.passwordHash !== undefined) {
+          await tx
+            .update(refreshTokens)
+            .set({ revokedAt: new Date() })
+            .where(and(eq(refreshTokens.userId, params.userId), isNull(refreshTokens.revokedAt)));
+        }
+
+        await tx.insert(auditLogs).values({
+          tenantId: params.tenantId,
+          userId: params.actorUserId,
+          action: 'user.updated',
+          entity: 'user',
+          entityId: params.userId,
+          metadata: {
+            emailUpdated: params.email !== undefined,
+            roleUpdated: params.role !== undefined,
+            statusUpdated: params.isActive !== undefined,
+            passwordReset: params.passwordHash !== undefined,
+          },
+        });
+
+        return user;
+      }),
+    );
+  }
+
   async updateUserActiveStatus(
     tenantId: string,
     userId: string,
@@ -242,7 +383,17 @@ export class DrizzleAccountsRepository implements AccountsRepository {
       withTenantTransaction(this.db, tenantId, async (tx) => {
         const deleted = await tx
           .delete(users)
-          .where(withTenantFilter(users, tenantId, eq(users.id, userId)))
+          .where(
+            withTenantFilter(
+              users,
+              tenantId,
+              and(
+                eq(users.id, userId),
+                ne(users.role, 'platform_admin'),
+                ne(users.email, 'admin@platform.local'),
+              ),
+            ),
+          )
           .returning({ id: users.id });
 
         if (deleted.length === 0) {

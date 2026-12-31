@@ -19,6 +19,7 @@ import {
   forgotPasswordSchema,
   loginSchema,
   resetPasswordSchema,
+  updateMyAccountSchema,
 } from './auth.schema.js';
 import type { AuthService, AuthSessionResult } from './auth.service.js';
 
@@ -72,7 +73,9 @@ export class AuthController {
       const rawRefreshToken = getCookie(req, REFRESH_COOKIE_NAME);
       await this.authService.logout(
         rawRefreshToken,
-        req.auth ? { userId: req.auth.userId, tenantId: req.auth.tenantId } : undefined,
+        req.auth
+          ? { userId: req.auth.userId, tenantId: req.auth.homeTenantId ?? req.auth.tenantId }
+          : undefined,
       );
       this.clearSessionCookies(res);
       res.status(200).json({ data: { success: true } });
@@ -86,7 +89,8 @@ export class AuthController {
       if (!req.auth) {
         throw new AppError(401, 'UNAUTHORIZED', 'Authentication required');
       }
-      const user = await this.authService.getMe(req.auth.userId, req.auth.tenantId);
+      const homeTenantId = req.auth.homeTenantId ?? req.auth.tenantId;
+      const user = await this.authService.getMe(req.auth.userId, homeTenantId);
       const existingCsrf = getCookie(req, CSRF_COOKIE_NAME);
       const csrfToken = existingCsrf ?? generateRandomToken(32);
       if (!existingCsrf) {
@@ -98,13 +102,31 @@ export class AuthController {
     }
   };
 
+  updateMe = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      if (!req.auth) {
+        throw new AppError(401, 'UNAUTHORIZED', 'Authentication required');
+      }
+      const input = updateMyAccountSchema.parse(req.body);
+      const homeTenantId = req.auth.homeTenantId ?? req.auth.tenantId;
+      const result = await this.authService.updateMe(req.auth.userId, homeTenantId, input);
+      if (result.passwordChanged) {
+        this.clearSessionCookies(res);
+      }
+      res.status(200).json({ data: result });
+    } catch (err) {
+      next(err);
+    }
+  };
+
   changePassword = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       if (!req.auth) {
         throw new AppError(401, 'UNAUTHORIZED', 'Authentication required');
       }
       const input = changePasswordSchema.parse(req.body);
-      await this.authService.changePassword(req.auth.userId, req.auth.tenantId, input);
+      const homeTenantId = req.auth.homeTenantId ?? req.auth.tenantId;
+      await this.authService.changePassword(req.auth.userId, homeTenantId, input);
       this.clearSessionCookies(res);
       res.status(200).json({ data: { success: true } });
     } catch (err) {
@@ -141,7 +163,8 @@ export class AuthController {
       if (!req.auth) {
         throw new AppError(401, 'UNAUTHORIZED', 'Authentication required');
       }
-      const result = await this.authService.setupTotp(req.auth.userId, req.auth.tenantId);
+      const homeTenantId = req.auth.homeTenantId ?? req.auth.tenantId;
+      const result = await this.authService.setupTotp(req.auth.userId, homeTenantId);
       res.status(200).json({ data: result });
     } catch (err) {
       next(err);
@@ -154,7 +177,8 @@ export class AuthController {
         throw new AppError(401, 'UNAUTHORIZED', 'Authentication required');
       }
       const input = enableTotpSchema.parse(req.body);
-      await this.authService.enableTotp(req.auth.userId, req.auth.tenantId, input);
+      const homeTenantId = req.auth.homeTenantId ?? req.auth.tenantId;
+      await this.authService.enableTotp(req.auth.userId, homeTenantId, input);
       res.status(200).json({ data: { totpEnabled: true } });
     } catch (err) {
       next(err);
@@ -167,7 +191,8 @@ export class AuthController {
         throw new AppError(401, 'UNAUTHORIZED', 'Authentication required');
       }
       const input = disableTotpSchema.parse(req.body);
-      await this.authService.disableTotp(req.auth.userId, req.auth.tenantId, input);
+      const homeTenantId = req.auth.homeTenantId ?? req.auth.tenantId;
+      await this.authService.disableTotp(req.auth.userId, homeTenantId, input);
       res.status(200).json({ data: { totpEnabled: false } });
     } catch (err) {
       next(err);

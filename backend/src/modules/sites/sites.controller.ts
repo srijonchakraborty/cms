@@ -15,7 +15,7 @@ export class SitesController {
     try {
       if (!req.auth) throw new AppError(401, 'UNAUTHORIZED', 'Authentication required');
       const query = listSitesQuerySchema.parse(req.query);
-      const result = await this.service.listSites(req.auth.tenantId, query);
+      const result = await this.service.listSites(req.auth.tenantId, query, req.auth.role);
       res.status(200).json({ data: result });
     } catch (err) {
       next(err);
@@ -26,7 +26,10 @@ export class SitesController {
     try {
       if (!req.auth) throw new AppError(401, 'UNAUTHORIZED', 'Authentication required');
       const { id } = siteIdParamSchema.parse(req.params);
-      const site = await this.service.getSite(req.auth.tenantId, id);
+      const site = await this.service.getSite(req.auth.tenantId, id, {
+        actorRole: req.auth.role,
+        isTenantSwitched: req.auth.isTenantSwitched,
+      });
       res.status(200).json({ data: { site } });
     } catch (err) {
       next(err);

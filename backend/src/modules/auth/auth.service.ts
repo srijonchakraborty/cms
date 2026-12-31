@@ -20,6 +20,7 @@ import type {
   ForgotPasswordInput,
   LoginInput,
   ResetPasswordInput,
+  UpdateMyAccountInput,
 } from './auth.schema.js';
 
 const MAX_FAILED_ATTEMPTS = 5;
@@ -183,6 +184,69 @@ export class AuthService {
       throw new AppError(401, 'UNAUTHORIZED', 'Authentication required');
     }
     return toAuthUserDto(user);
+  }
+
+  async updateMe(
+    userId: string,
+    tenantId: string,
+    input: UpdateMyAccountInput,
+  ): Promise<{ user: AuthUserDto; passwordChanged: boolean }> {
+    const user = await this.repo.findUserByIdAndTenant(userId, tenantId);
+    if (!user || !user.isActive) {
+      throw new AppError(401, 'UNAUTHORIZED', 'Authentication required');
+    }
+
+    let currentRecord = user;
+    let passwordChanged = false;
+
+    if (input.newPassword !== undefined) {
+      if (!input.currentPassword) {
+        throw new AppError(400, 'CURRENT_PASSWORD_REQUIRED', 'Current password is required');
+      }
+      const currentValid = await verifyPassword(user.passwordHash, input.currentPassword);
+      if (!currentValid) {
+        throw new AppError(401, 'INVALID_CREDENTIALS', 'Current password is incorrect');
+      }
+    }
+
+    if (input.email !== undefined && input.email !== user.email.toLowerCase()) {
+      const existing = await this.repo.findUserByEmail(input.email);
+      if (existing && existing.id !== user.id) {
+        throw new AppError(409, 'USER_ALREADY_EXISTS', 'An account with this email already exists');
+      }
+      if (!this.repo.updateUserEmail) {
+        throw new AppError(501, 'NOT_IMPLEMENTED', 'Account email update is not supported');
+      }
+      const updated = await this.repo.updateUserEmail(user.id, user.tenantId, input.email);
+      if (!updated) {
+        throw new AppError(404, 'USER_NOT_FOUND', 'User not found');
+      }
+      currentRecord = updated;
+    }
+
+    if (input.newPassword !== undefined) {
+      const newHash = await hashPassword(input.newPassword);
+      await this.repo.updatePasswordHash(user.id, user.tenantId, newHash);
+      await this.repo.revokeAllUserRefreshTokens(user.id, new Date());
+      passwordChanged = true;
+    }
+
+    await this.repo.writeAuditLog({
+      tenantId: user.tenantId,
+      userId: user.id,
+      action: 'auth.account_updated',
+      entity: 'user',
+      entityId: user.id,
+      metadata: {
+        emailChanged: input.email !== undefined && input.email !== user.email.toLowerCase(),
+        passwordChanged,
+      },
+    });
+
+    return {
+      user: toAuthUserDto(currentRecord),
+      passwordChanged,
+    };
   }
 
   async acceptInvite(input: AcceptInviteInput): Promise<AuthSessionResult> {

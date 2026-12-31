@@ -88,6 +88,10 @@ export const siteIdParamSchema = z.object({
 export const listSitesQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
+  allTenants: z
+    .enum(['true', 'false'])
+    .transform((v) => v === 'true')
+    .optional(),
 });
 
 export type CreateSiteInput = z.infer<typeof createSiteSchema>;

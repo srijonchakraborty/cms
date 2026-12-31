@@ -13,13 +13,35 @@ export const totpCodeSchema = z
   .trim()
   .regex(/^\d{6}$/, 'Two-factor code must be a 6-digit number');
 
+export const loginIdentifierSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .transform((value) => (value === 'admin' ? 'admin@platform.local' : value))
+  .pipe(z.string().email('Invalid email address').max(255));
+
 export const loginSchema = z
   .object({
-    email: z.string().trim().email('Invalid email address').max(255).toLowerCase(),
+    email: loginIdentifierSchema,
     password: z.string().min(1, 'Password is required').max(128),
     totpCode: totpCodeSchema.optional(),
   })
   .strict();
+
+export const updateMyAccountSchema = z
+  .object({
+    email: z.string().trim().email('Invalid email address').max(255).toLowerCase().optional(),
+    currentPassword: z.string().min(1, 'Current password is required').max(128).optional(),
+    newPassword: passwordPolicySchema.optional(),
+  })
+  .strict()
+  .refine((val) => val.email !== undefined || val.newPassword !== undefined, {
+    message: 'Provide email or newPassword to update',
+  })
+  .refine((val) => !val.newPassword || Boolean(val.currentPassword), {
+    message: 'Current password is required to set a new password',
+    path: ['currentPassword'],
+  });
 
 export const acceptInviteSchema = z
   .object({
@@ -72,6 +94,7 @@ export const authUserSchema = z.object({
 });
 
 export type LoginInput = z.infer<typeof loginSchema>;
+export type UpdateMyAccountInput = z.infer<typeof updateMyAccountSchema>;
 export type AcceptInviteInput = z.infer<typeof acceptInviteSchema>;
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;

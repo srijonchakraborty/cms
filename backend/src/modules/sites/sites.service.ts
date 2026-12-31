@@ -1,3 +1,4 @@
+import type { UserRole } from '../../db/types.js';
 import { AppError } from '../../middleware/error-handler.js';
 import type { SiteRecord, SitesRepository } from './sites.repository.js';
 import type { CreateSiteInput, ListSitesQuery, UpdateSiteInput } from './sites.schema.js';
@@ -8,14 +9,31 @@ export class SitesService {
   async listSites(
     tenantId: string,
     query: ListSitesQuery,
+    actorRole?: UserRole,
   ): Promise<{ items: SiteRecord[]; total: number; page: number; limit: number }> {
     const offset = (query.page - 1) * query.limit;
+    if (query.allTenants && actorRole === 'platform_admin' && this.repo.listAllTenants) {
+      const { items, total } = await this.repo.listAllTenants(query.limit, offset);
+      return { items, total, page: query.page, limit: query.limit };
+    }
     const { items, total } = await this.repo.list(tenantId, query.limit, offset);
     return { items, total, page: query.page, limit: query.limit };
   }
 
-  async getSite(tenantId: string, siteId: string): Promise<SiteRecord> {
-    const site = await this.repo.findById(tenantId, siteId);
+  async getSite(
+    tenantId: string,
+    siteId: string,
+    options?: { actorRole?: UserRole; isTenantSwitched?: boolean },
+  ): Promise<SiteRecord> {
+    let site = await this.repo.findById(tenantId, siteId);
+    if (
+      !site &&
+      options?.actorRole === 'platform_admin' &&
+      !options?.isTenantSwitched &&
+      this.repo.findByIdAcrossTenants
+    ) {
+      site = await this.repo.findByIdAcrossTenants(siteId);
+    }
     if (!site) {
       throw new AppError(404, 'SITE_NOT_FOUND', 'Site not found');
     }

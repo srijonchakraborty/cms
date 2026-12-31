@@ -63,6 +63,7 @@ export interface AuthRepository {
   ): Promise<void>;
   recordSuccessfulLogin(userId: string, tenantId: string, now: Date): Promise<void>;
   updatePasswordHash(userId: string, tenantId: string, passwordHash: string): Promise<void>;
+  updateUserEmail?(userId: string, tenantId: string, email: string): Promise<AuthUserRecord | null>;
   setTotpSecret(userId: string, tenantId: string, totpSecret: string | null, enabled: boolean): Promise<void>;
   createRefreshToken(userId: string, tokenHash: string, expiresAt: Date): Promise<void>;
   findRefreshTokenByHash(tokenHash: string): Promise<RefreshTokenRecord | null>;
@@ -191,6 +192,27 @@ export class DrizzleAuthRepository implements AuthRepository {
             updatedAt: now,
           })
           .where(withTenantFilter(users, tenantId, eq(users.id, userId)));
+      }),
+    );
+  }
+
+  async updateUserEmail(
+    userId: string,
+    tenantId: string,
+    email: string,
+  ): Promise<AuthUserRecord | null> {
+    const now = new Date();
+    return withDbRetry(() =>
+      withTenantTransaction(this.db, tenantId, async (tx) => {
+        const updated = await tx
+          .update(users)
+          .set({
+            email: email.trim().toLowerCase(),
+            updatedAt: now,
+          })
+          .where(withTenantFilter(users, tenantId, eq(users.id, userId)))
+          .returning(authUserColumns);
+        return updated[0] ?? null;
       }),
     );
   }

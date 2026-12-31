@@ -17,6 +17,7 @@ export function createAuthRouter(authService: AuthService, env: Env): Router {
   router.post('/refresh', authLimiter, controller.refresh);
   router.post('/logout', controller.logout);
   router.get('/me', requireAuth, controller.me);
+  router.patch('/me', requireAuth, controller.updateMe);
 
   router.post('/change-password', requireAuth, controller.changePassword);
   router.post('/forgot-password', authLimiter, controller.forgotPassword);

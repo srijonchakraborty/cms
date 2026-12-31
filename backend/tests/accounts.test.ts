@@ -102,6 +102,17 @@ class MemoryStore implements AuthRepository, TenantsRepository, AccountsReposito
     }
   }
 
+  async updateUserEmail(
+    userId: string,
+    tenantId: string,
+    email: string,
+  ): Promise<AuthUserRecord | null> {
+    const u = this.users.get(userId);
+    if (!u || u.tenantId !== tenantId) return null;
+    u.email = email.trim().toLowerCase();
+    return { ...u };
+  }
+
   async setTotpSecret(
     userId: string,
     tenantId: string,
@@ -278,6 +289,79 @@ class MemoryStore implements AuthRepository, TenantsRepository, AccountsReposito
     };
   }
 
+  async createTenantWithOwnerUser(params: {
+    name: string;
+    slug: string;
+    ownerEmail: string;
+    ownerPasswordHash: string;
+    invitedByUserId: string;
+    maxSites?: number;
+    maxPagesPerSite?: number;
+    maxUsers?: number;
+    maxStorageBytes?: number;
+  }) {
+    const now = new Date();
+    const tenant: TenantRecord = {
+      id: crypto.randomUUID(),
+      name: params.name,
+      slug: params.slug,
+      storageUsedBytes: 0,
+      maxSites: params.maxSites ?? 3,
+      maxPagesPerSite: params.maxPagesPerSite ?? 50,
+      maxUsers: params.maxUsers ?? 10,
+      maxStorageBytes: params.maxStorageBytes ?? 100 * 1024 * 1024,
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.tenants.set(tenant.id, tenant);
+
+    const ownerId = crypto.randomUUID();
+    this.users.set(ownerId, {
+      id: ownerId,
+      tenantId: tenant.id,
+      email: params.ownerEmail.toLowerCase(),
+      passwordHash: params.ownerPasswordHash,
+      role: 'owner',
+      isActive: true,
+      totpSecret: null,
+      totpEnabled: false,
+      failedLoginAttempts: 0,
+      lockedUntil: null,
+      lastLoginAt: null,
+      createdAt: now,
+    });
+
+    return {
+      tenant,
+      owner: {
+        id: ownerId,
+        email: params.ownerEmail.toLowerCase(),
+        role: 'owner' as const,
+      },
+    };
+  }
+
+  async updateTenant(
+    tenantId: string,
+    patch: {
+      name?: string;
+      maxSites?: number;
+      maxPagesPerSite?: number;
+      maxUsers?: number;
+      maxStorageBytes?: number;
+    },
+  ): Promise<TenantRecord | null> {
+    const existing = this.tenants.get(tenantId);
+    if (!existing) return null;
+    const updated: TenantRecord = {
+      ...existing,
+      ...patch,
+      updatedAt: new Date(),
+    };
+    this.tenants.set(tenantId, updated);
+    return updated;
+  }
+
   // AccountsRepository
   async listTenantUsers(
     tenantId: string,
@@ -393,9 +477,88 @@ class MemoryStore implements AuthRepository, TenantsRepository, AccountsReposito
     };
   }
 
+  async createTenantUser(params: {
+    tenantId: string;
+    email: string;
+    passwordHash: string;
+    role: UserRole;
+    isActive: boolean;
+    actorUserId: string;
+  }): Promise<TenantUserSummary> {
+    const tenant = this.tenants.get(params.tenantId);
+    if (!tenant) throw new Error('TENANT_NOT_FOUND');
+    const tenantUsers = [...this.users.values()].filter((u) => u.tenantId === params.tenantId);
+    if (tenantUsers.length >= tenant.maxUsers) throw new Error('TENANT_USER_LIMIT_REACHED');
+
+    const now = new Date();
+    const id = crypto.randomUUID();
+    const created = {
+      id,
+      tenantId: params.tenantId,
+      email: params.email.toLowerCase(),
+      passwordHash: params.passwordHash,
+      role: params.role,
+      isActive: params.isActive,
+      totpSecret: null,
+      totpEnabled: false,
+      failedLoginAttempts: 0,
+      lockedUntil: null,
+      lastLoginAt: null,
+      createdAt: now,
+    };
+    this.users.set(id, created);
+    return {
+      id: created.id,
+      tenantId: created.tenantId,
+      email: created.email,
+      role: created.role,
+      isActive: created.isActive,
+      totpEnabled: created.totpEnabled,
+      lastLoginAt: created.lastLoginAt,
+      createdAt: created.createdAt,
+    };
+  }
+
+  async updateTenantUser(params: {
+    tenantId: string;
+    userId: string;
+    actorUserId: string;
+    email?: string;
+    role?: UserRole;
+    isActive?: boolean;
+    passwordHash?: string;
+  }): Promise<TenantUserSummary | null> {
+    const u = this.users.get(params.userId);
+    if (!u || u.tenantId !== params.tenantId) return null;
+    if (params.email !== undefined) u.email = params.email.toLowerCase();
+    if (params.role !== undefined) u.role = params.role;
+    if (params.isActive !== undefined) u.isActive = params.isActive;
+    if (params.passwordHash !== undefined) {
+      u.passwordHash = params.passwordHash;
+      u.failedLoginAttempts = 0;
+      u.lockedUntil = null;
+    }
+    if (params.isActive === false || params.passwordHash !== undefined) {
+      await this.revokeAllUserRefreshTokens(params.userId, new Date());
+    }
+    return {
+      id: u.id,
+      tenantId: u.tenantId,
+      email: u.email,
+      role: u.role,
+      isActive: u.isActive,
+      totpEnabled: u.totpEnabled,
+      lastLoginAt: u.lastLoginAt,
+      createdAt: u.createdAt,
+    };
+  }
+
   async deleteTenantUser(tenantId: string, userId: string): Promise<boolean> {
     const u = this.users.get(userId);
     if (!u || u.tenantId !== tenantId) return false;
+    if (u.role === 'platform_admin' || u.email.toLowerCase() === 'admin@platform.local') {
+      return false;
+    }
     return this.users.delete(userId);
   }
 }
@@ -728,5 +891,140 @@ describe('Task 3b: Tenants, user management, password reset & 2FA', () => {
       .send({ password: 'StrongPass!1234', code: generateTotpCode(secret) });
     expect(disableRes.status).toBe(200);
     expect(disableRes.body.data.totpEnabled).toBe(false);
+  });
+
+  it('lets owners create/update own and team accounts, protects admin from deletion, and grants platform_admin cross-tenant access', async () => {
+    const { app, loginAs } = await createHarness();
+    const ownerA = await loginAs('owner@tenanta.local');
+
+    // Owner cannot delete, deactivate, or modify admin user
+    const ownerDeleteAdmin = await request(app)
+      .delete(`/api/v1/users/${ADMIN_ID}`)
+      .set('Cookie', ownerA.cookieHeader)
+      .set('X-CSRF-Token', ownerA.csrf);
+    expect(ownerDeleteAdmin.status).toBe(403);
+    expect(ownerDeleteAdmin.body.error.code).toBe('CANNOT_DELETE_ADMIN');
+
+    const ownerDeactivateAdmin = await request(app)
+      .patch(`/api/v1/users/${ADMIN_ID}/status`)
+      .set('Cookie', ownerA.cookieHeader)
+      .set('X-CSRF-Token', ownerA.csrf)
+      .send({ isActive: false });
+    expect(ownerDeactivateAdmin.status).toBe(403);
+    expect(ownerDeactivateAdmin.body.error.code).toBe('CANNOT_MODIFY_ADMIN');
+
+    const ownerEditAdmin = await request(app)
+      .patch(`/api/v1/users/${ADMIN_ID}`)
+      .set('Cookie', ownerA.cookieHeader)
+      .set('X-CSRF-Token', ownerA.csrf)
+      .send({ email: 'hijack@tenanta.local' });
+    expect(ownerEditAdmin.status).toBe(403);
+
+    // Owner can directly create a customer/staff user with a password, but not platform_admin
+    const createEscalate = await request(app)
+      .post('/api/v1/users')
+      .set('Cookie', ownerA.cookieHeader)
+      .set('X-CSRF-Token', ownerA.csrf)
+      .send({
+        email: 'badsuper@tenanta.local',
+        password: 'StrongPass!1234',
+        role: 'platform_admin',
+      });
+    expect(createEscalate.status).toBe(403);
+
+    const createMember = await request(app)
+      .post('/api/v1/users')
+      .set('Cookie', ownerA.cookieHeader)
+      .set('X-CSRF-Token', ownerA.csrf)
+      .send({
+        email: 'staff@tenanta.local',
+        password: 'StaffPass!1234',
+        role: 'editor',
+      });
+    expect(createMember.status).toBe(201);
+    const staffId = String(createMember.body.data.user.id);
+
+    // Owner can update other account (email, role, password)
+    const updateMember = await request(app)
+      .patch(`/api/v1/users/${staffId}`)
+      .set('Cookie', ownerA.cookieHeader)
+      .set('X-CSRF-Token', ownerA.csrf)
+      .send({
+        email: 'coowner@tenanta.local',
+        role: 'owner',
+        password: 'CoOwnerPass!999',
+      });
+    expect(updateMember.status).toBe(200);
+    expect(updateMember.body.data.user.email).toBe('coowner@tenanta.local');
+    expect(updateMember.body.data.user.role).toBe('owner');
+
+    const staffLogin = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ email: 'coowner@tenanta.local', password: 'CoOwnerPass!999' });
+    expect(staffLogin.status).toBe(200);
+
+    // Owner can update own account email via PATCH /api/v1/auth/me
+    const updateSelf = await request(app)
+      .patch('/api/v1/auth/me')
+      .set('Cookie', ownerA.cookieHeader)
+      .set('X-CSRF-Token', ownerA.csrf)
+      .send({ email: 'owner-updated@tenanta.local' });
+    expect(updateSelf.status).toBe(200);
+    expect(updateSelf.body.data.user.email).toBe('owner-updated@tenanta.local');
+
+    // Non-admin X-Tenant-Id header is strictly ignored
+    const ownerSpoof = await request(app)
+      .get('/api/v1/users')
+      .set('Cookie', ownerA.cookieHeader)
+      .set('X-Tenant-Id', TENANT_B);
+    expect(ownerSpoof.status).toBe(200);
+    const ownerSpoofIds = (ownerSpoof.body.data.items as Array<{ id: string }>).map((u) => u.id);
+    expect(ownerSpoofIds).not.toContain(USER_B_ID);
+
+    // Admin can log in using 'admin' shorthand and access/create across any tenant
+    const adminLoginShorthand = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ email: 'admin', password: 'StrongPass!1234' });
+    expect(adminLoginShorthand.status).toBe(200);
+    const adminCookies = parseCookies(adminLoginShorthand.headers['set-cookie']);
+    const adminCookieHeader = `${ACCESS_COOKIE_NAME}=${adminCookies.get(ACCESS_COOKIE_NAME) ?? ''}; ${REFRESH_COOKIE_NAME}=${adminCookies.get(REFRESH_COOKIE_NAME) ?? ''}; ${CSRF_COOKIE_NAME}=${adminCookies.get(CSRF_COOKIE_NAME) ?? ''}`;
+    const adminCsrf = adminCookies.get(CSRF_COOKIE_NAME) ?? '';
+
+    // Admin creates a new customer workspace with direct owner credentials
+    const directTenant = await request(app)
+      .post('/api/v1/tenants')
+      .set('Cookie', adminCookieHeader)
+      .set('X-CSRF-Token', adminCsrf)
+      .send({
+        name: 'Customer Bakery',
+        slug: 'customer-bakery',
+        ownerEmail: 'boss@bakery.local',
+        ownerPassword: 'CustomerPass!123',
+      });
+    expect(directTenant.status).toBe(201);
+    const newTenantId = String(directTenant.body.data.tenant.id);
+    expect(directTenant.body.data.owner.email).toBe('boss@bakery.local');
+
+    // New customer owner can immediately log in
+    const customerLogin = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ email: 'boss@bakery.local', password: 'CustomerPass!123' });
+    expect(customerLogin.status).toBe(200);
+
+    // Admin can switch into Customer Bakery via X-Tenant-Id and manage its users
+    const adminCrossList = await request(app)
+      .get('/api/v1/users')
+      .set('Cookie', adminCookieHeader)
+      .set('X-Tenant-Id', newTenantId);
+    expect(adminCrossList.status).toBe(200);
+    expect(adminCrossList.body.data.items[0].email).toBe('boss@bakery.local');
+
+    // Even platform_admin cannot delete the protected admin user
+    const adminSelfDelete = await request(app)
+      .delete(`/api/v1/users/${ADMIN_ID}`)
+      .set('Cookie', adminCookieHeader)
+      .set('X-CSRF-Token', adminCsrf);
+    expect(adminSelfDelete.status).toBe(403);
+    expect(adminSelfDelete.body.error.code).toBe('CANNOT_DELETE_ADMIN');
   });
 });

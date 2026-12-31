@@ -1,12 +1,17 @@
 import { AppError } from '../../middleware/error-handler.js';
 import { LogOnlyEmailSender, type EmailSender } from '../../utils/email.js';
-import { generateRandomToken, hashToken } from '../../utils/password.js';
+import { generateRandomToken, hashPassword, hashToken } from '../../utils/password.js';
 import type {
   TenantExportPayload,
+  TenantOwnerSummary,
   TenantRecord,
   TenantsRepository,
 } from './tenants.repository.js';
-import type { CreateTenantInput, ListTenantsQuery } from './tenants.schema.js';
+import type {
+  CreateTenantInput,
+  ListTenantsQuery,
+  UpdateTenantInput,
+} from './tenants.schema.js';
 
 const INVITE_TTL_MS = 48 * 60 * 60 * 1000;
 
@@ -48,11 +53,34 @@ export class TenantsService {
     input: CreateTenantInput,
   ): Promise<{
     tenant: TenantRecord;
-    invite: { id: string; email: string; role: 'owner'; expiresAt: Date };
+    invite?: { id: string; email: string; role: 'owner'; expiresAt: Date; inviteToken: string };
+    owner?: TenantOwnerSummary;
   }> {
     const existing = await this.repo.findBySlug(input.slug);
     if (existing) {
       throw new AppError(409, 'TENANT_SLUG_TAKEN', 'Tenant slug is already in use');
+    }
+
+    if (this.repo.findUserByEmail) {
+      const existingUser = await this.repo.findUserByEmail(input.ownerEmail);
+      if (existingUser) {
+        throw new AppError(409, 'USER_ALREADY_EXISTS', 'An account with this email already exists');
+      }
+    }
+
+    if (input.ownerPassword && this.repo.createTenantWithOwnerUser) {
+      const ownerPasswordHash = await hashPassword(input.ownerPassword);
+      return this.repo.createTenantWithOwnerUser({
+        name: input.name,
+        slug: input.slug,
+        ownerEmail: input.ownerEmail,
+        ownerPasswordHash,
+        invitedByUserId: actorUserId,
+        maxSites: input.maxSites,
+        maxPagesPerSite: input.maxPagesPerSite,
+        maxUsers: input.maxUsers,
+        maxStorageBytes: input.maxStorageBytes,
+      });
     }
 
     const rawInviteToken = generateRandomToken(32);
@@ -80,6 +108,23 @@ export class TenantsService {
       expiresAt: inviteExpiresAt,
     });
 
-    return created;
+    return {
+      tenant: created.tenant,
+      invite: {
+        ...created.invite,
+        inviteToken: rawInviteToken,
+      },
+    };
+  }
+
+  async updateTenant(tenantId: string, input: UpdateTenantInput): Promise<TenantRecord> {
+    if (!this.repo.updateTenant) {
+      throw new AppError(501, 'NOT_IMPLEMENTED', 'Tenant update not supported');
+    }
+    const updated = await this.repo.updateTenant(tenantId, input);
+    if (!updated) {
+      throw new AppError(404, 'TENANT_NOT_FOUND', 'Tenant not found');
+    }
+    return updated;
   }
 }

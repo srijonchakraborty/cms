@@ -13,6 +13,7 @@ export function createTenantsRouter(service: TenantsService, env: Env): Router {
   router.get('/me/export', requireAuth, requireRole('owner', 'platform_admin'), controller.exportMine);
   router.get('/', requireAuth, requireRole('platform_admin'), controller.list);
   router.post('/', requireAuth, requireRole('platform_admin'), controller.create);
+  router.patch('/:id', requireAuth, requireRole('platform_admin'), controller.update);
 
   return router;
 }

@@ -10,6 +10,8 @@ export function createAccountsRouter(service: AccountsService, env: Env): Router
   const requireAuth = createRequireAuth(env);
 
   router.get('/', requireAuth, requireRole('owner', 'platform_admin'), controller.list);
+  router.post('/', requireAuth, requireRole('owner', 'platform_admin'), controller.create);
+  router.patch('/:id', requireAuth, requireRole('owner', 'platform_admin'), controller.update);
   router.post('/invites', requireAuth, requireRole('owner', 'platform_admin'), controller.invite);
   router.patch(
     '/:id/status',

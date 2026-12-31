@@ -10,6 +10,7 @@ import {
   sites,
   tenants,
   userInvites,
+  users,
 } from '../../db/schema.js';
 import { withTenantFilter, withTenantTransaction } from '../../db/tenant-scope.js';
 
@@ -48,9 +49,16 @@ export interface TenantExportPayload {
   media: Array<Record<string, unknown>>;
 }
 
+export interface TenantOwnerSummary {
+  id: string;
+  email: string;
+  role: 'owner';
+}
+
 export interface TenantsRepository {
   findById(tenantId: string): Promise<TenantRecord | null>;
   findBySlug(slug: string): Promise<TenantRecord | null>;
+  findUserByEmail?(email: string): Promise<{ id: string } | null>;
   list(limit: number, offset: number): Promise<{ items: TenantRecord[]; total: number }>;
   exportTenantData(tenantId: string): Promise<TenantExportPayload | null>;
   createTenantWithOwnerInvite(params: {
@@ -65,6 +73,27 @@ export interface TenantsRepository {
     maxUsers?: number;
     maxStorageBytes?: number;
   }): Promise<{ tenant: TenantRecord; invite: TenantInviteSummary }>;
+  createTenantWithOwnerUser?(params: {
+    name: string;
+    slug: string;
+    ownerEmail: string;
+    ownerPasswordHash: string;
+    invitedByUserId: string;
+    maxSites?: number;
+    maxPagesPerSite?: number;
+    maxUsers?: number;
+    maxStorageBytes?: number;
+  }): Promise<{ tenant: TenantRecord; owner: TenantOwnerSummary }>;
+  updateTenant?(
+    tenantId: string,
+    patch: {
+      name?: string;
+      maxSites?: number;
+      maxPagesPerSite?: number;
+      maxUsers?: number;
+      maxStorageBytes?: number;
+    },
+  ): Promise<TenantRecord | null>;
 }
 
 export class DrizzleTenantsRepository implements TenantsRepository {
@@ -87,6 +116,17 @@ export class DrizzleTenantsRepository implements TenantsRepository {
         .select()
         .from(tenants)
         .where(eq(tenants.slug, slug))
+        .limit(1);
+      return rows[0] ?? null;
+    });
+  }
+
+  async findUserByEmail(email: string): Promise<{ id: string } | null> {
+    return withDbRetry(async () => {
+      const rows = await this.db
+        .select({ id: users.id })
+        .from(users)
+        .where(eq(users.email, email.trim().toLowerCase()))
         .limit(1);
       return rows[0] ?? null;
     });
@@ -233,6 +273,107 @@ export class DrizzleTenantsRepository implements TenantsRepository {
         };
       }),
     );
+  }
+
+  async createTenantWithOwnerUser(params: {
+    name: string;
+    slug: string;
+    ownerEmail: string;
+    ownerPasswordHash: string;
+    invitedByUserId: string;
+    maxSites?: number;
+    maxPagesPerSite?: number;
+    maxUsers?: number;
+    maxStorageBytes?: number;
+  }): Promise<{ tenant: TenantRecord; owner: TenantOwnerSummary }> {
+    return withDbRetry(() =>
+      this.db.transaction(async (tx) => {
+        const insertedTenants = await tx
+          .insert(tenants)
+          .values({
+            name: params.name,
+            slug: params.slug,
+            ...(params.maxSites !== undefined ? { maxSites: params.maxSites } : {}),
+            ...(params.maxPagesPerSite !== undefined
+              ? { maxPagesPerSite: params.maxPagesPerSite }
+              : {}),
+            ...(params.maxUsers !== undefined ? { maxUsers: params.maxUsers } : {}),
+            ...(params.maxStorageBytes !== undefined
+              ? { maxStorageBytes: params.maxStorageBytes }
+              : {}),
+          })
+          .returning();
+
+        const tenant = insertedTenants[0];
+        if (!tenant) {
+          throw new Error('Failed to create tenant');
+        }
+
+        const insertedUsers = await tx
+          .insert(users)
+          .values({
+            tenantId: tenant.id,
+            email: params.ownerEmail.trim().toLowerCase(),
+            passwordHash: params.ownerPasswordHash,
+            role: 'owner',
+            isActive: true,
+          })
+          .returning({
+            id: users.id,
+            email: users.email,
+          });
+
+        const owner = insertedUsers[0];
+        if (!owner) {
+          throw new Error('Failed to create tenant owner user');
+        }
+
+        await tx.insert(auditLogs).values({
+          tenantId: tenant.id,
+          userId: null,
+          action: 'tenant.created',
+          entity: 'tenant',
+          entityId: tenant.id,
+          metadata: {
+            slug: tenant.slug,
+            provisionedBy: params.invitedByUserId,
+            directOwnerUserId: owner.id,
+          },
+        });
+
+        return {
+          tenant,
+          owner: {
+            id: owner.id,
+            email: owner.email,
+            role: 'owner',
+          },
+        };
+      }),
+    );
+  }
+
+  async updateTenant(
+    tenantId: string,
+    patch: {
+      name?: string;
+      maxSites?: number;
+      maxPagesPerSite?: number;
+      maxUsers?: number;
+      maxStorageBytes?: number;
+    },
+  ): Promise<TenantRecord | null> {
+    return withDbRetry(async () => {
+      const updated = await this.db
+        .update(tenants)
+        .set({
+          ...patch,
+          updatedAt: new Date(),
+        })
+        .where(eq(tenants.id, tenantId))
+        .returning();
+      return updated[0] ?? null;
+    });
   }
 }
 
