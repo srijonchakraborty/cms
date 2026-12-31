@@ -6,9 +6,12 @@ import type { Env } from '../src/config/env.js';
 import { decryptSecret, resolveFcVaultKey, verifyWebhookToken } from '../src/modules/fcommerce/crypto.service.js';
 import type {
   FcCourierAccountRecord,
+  FcCustomerRecord,
+  FcOrderRecord,
   FcShopMemberRecord,
   FcShopRecord,
   FcTenantUserSummary,
+  FcWebsiteSubmissionItem,
   FcommerceRepository,
 } from '../src/modules/fcommerce/fcommerce.repository.js';
 import { ACCESS_COOKIE_NAME, CSRF_COOKIE_NAME, signAccessToken } from '../src/utils/tokens.js';
@@ -218,6 +221,34 @@ class MemoryFcommerceStore implements FcommerceRepository {
     };
     this.couriers.set(key, updated);
     return { ...updated };
+  }
+
+  async upsertCustomerForOrder(): Promise<FcCustomerRecord> {
+    throw new Error('Not used in shop settings test');
+  }
+
+  async findRecentOrderByPhone(): Promise<FcOrderRecord | null> {
+    return null;
+  }
+
+  async createOrder(): Promise<FcOrderRecord> {
+    throw new Error('Not used in shop settings test');
+  }
+
+  async listOrders(): Promise<FcOrderRecord[]> {
+    return [];
+  }
+
+  async findOrderById(): Promise<FcOrderRecord | null> {
+    return null;
+  }
+
+  async updateOrderAdvance(): Promise<FcOrderRecord | null> {
+    return null;
+  }
+
+  async listWebsiteOrderSubmissions(): Promise<FcWebsiteSubmissionItem[]> {
+    return [];
   }
 }
 

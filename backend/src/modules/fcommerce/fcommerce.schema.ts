@@ -39,7 +39,51 @@ export const upsertTeamMemberSchema = z
   })
   .strict();
 
+export const parseOrderSchema = z
+  .object({
+    rawText: z.string().trim().min(3, 'Message text is too short').max(4000),
+  })
+  .strict();
+
+export const fcOrderItemSchema = z
+  .object({
+    name: z.string().trim().min(1).max(140),
+    qty: z.coerce.number().int().min(1).max(1000).default(1),
+    unitPriceBdt: z.coerce.number().int().min(0).max(500000),
+    cogsBdt: z.coerce.number().int().min(0).max(500000).optional(),
+  })
+  .strict();
+
+export const createFcOrderSchema = z
+  .object({
+    recipientName: z.string().trim().min(2).max(100),
+    recipientPhone: z.string().trim().min(8).max(24),
+    district: z.string().trim().max(80).nullable().optional(),
+    recipientAddress: z.string().trim().min(4).max(490),
+    deliveryZone: z.enum(['dhaka', 'outside']),
+    items: z.array(fcOrderItemSchema).min(1).max(50),
+    deliveryChargeBdt: z.coerce.number().int().min(0).max(5000).optional(),
+    advancePaidBdt: z.coerce.number().int().min(0).max(500000).default(0),
+    advanceTrxId: z.string().trim().max(80).nullable().optional(),
+    advanceVerified: z.boolean().default(false),
+    cogsBdt: z.coerce.number().int().min(0).max(500000).default(0),
+    rawMessage: z.string().trim().max(4000).nullable().optional(),
+    sourceSubmissionId: z.string().trim().uuid('Invalid submission ID').nullable().optional(),
+  })
+  .strict();
+
+export const updateOrderAdvanceSchema = z
+  .object({
+    advancePaidBdt: z.coerce.number().int().min(0).max(500000),
+    advanceTrxId: z.string().trim().min(3).max(80),
+    advanceVerified: z.boolean().default(true),
+  })
+  .strict();
+
 export type CreateFcShopInput = z.infer<typeof createFcShopSchema>;
 export type UpdateFcShopInput = z.infer<typeof updateFcShopSchema>;
 export type UpdateSteadfastSettingsInput = z.infer<typeof updateSteadfastSettingsSchema>;
 export type UpsertTeamMemberInput = z.infer<typeof upsertTeamMemberSchema>;
+export type ParseOrderInput = z.infer<typeof parseOrderSchema>;
+export type CreateFcOrderInput = z.infer<typeof createFcOrderSchema>;
+export type UpdateOrderAdvanceInput = z.infer<typeof updateOrderAdvanceSchema>;

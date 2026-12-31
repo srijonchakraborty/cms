@@ -1,16 +1,18 @@
 import { Router } from 'express';
 import type { Env } from '../../config/env.js';
 import { createRequireAuth, requireRole } from '../../middleware/auth.js';
+import { createHeavyOpRateLimiter } from '../../middleware/rate-limit.js';
 import { createResolveFcShop, requireFcRole } from './fc-shop-context.js';
 import { FcommerceController } from './fcommerce.controller.js';
 import type { FcommerceService } from './fcommerce.service.js';
 
-/** Express router for `/api/v1/fc` shop, courier settings, and team endpoints. */
+/** Express router for `/api/v1/fc` shop, courier settings, team, and order endpoints. */
 export function createFcommerceRouter(service: FcommerceService, env: Env): Router {
   const router = Router();
   const controller = new FcommerceController(service);
   const requireAuth = createRequireAuth(env);
   const resolveFcShop = createResolveFcShop(service);
+  const heavyLimiter = createHeavyOpRateLimiter(env.NODE_ENV === 'test' ? 500 : 30);
 
   router.post(
     '/shops',
@@ -55,6 +57,32 @@ export function createFcommerceRouter(service: FcommerceService, env: Env): Rout
     resolveFcShop,
     requireFcRole('owner'),
     controller.upsertTeamMember,
+  );
+
+  router.get('/website-orders', requireAuth, resolveFcShop, controller.listWebsiteOrders);
+  router.post(
+    '/orders/parse',
+    heavyLimiter,
+    requireAuth,
+    resolveFcShop,
+    requireFcRole('owner', 'moderator'),
+    controller.parseOrder,
+  );
+  router.post(
+    '/orders',
+    requireAuth,
+    resolveFcShop,
+    requireFcRole('owner', 'moderator'),
+    controller.createOrder,
+  );
+  router.get('/orders', requireAuth, resolveFcShop, controller.listOrders);
+  router.get('/orders/:id', requireAuth, resolveFcShop, controller.getOrder);
+  router.patch(
+    '/orders/:id/advance',
+    requireAuth,
+    resolveFcShop,
+    requireFcRole('owner', 'moderator'),
+    controller.updateOrderAdvance,
   );
 
   return router;

@@ -1,15 +1,25 @@
-import { and, asc, eq, isNull } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, ilike, isNull, or } from 'drizzle-orm';
 import { withDbRetry, type Database } from '../../db/client.js';
 import {
   auditLogs,
   fcCourierAccounts,
+  fcCustomers,
+  fcOrders,
   fcShopMembers,
   fcShops,
+  formSubmissions,
   sites,
   users,
 } from '../../db/schema.js';
 import { withTenantFilter, withTenantTransaction } from '../../db/tenant-scope.js';
-import type { FcMemberRole, FcShopPlan } from '../../db/types.js';
+import type {
+  FcDeliveryZone,
+  FcMemberRole,
+  FcOrderItem,
+  FcOrderStatus,
+  FcRiskLevel,
+  FcShopPlan,
+} from '../../db/types.js';
 
 export interface FcShopRecord {
   id: string;
@@ -57,6 +67,68 @@ export interface FcTenantUserSummary {
   email: string;
   role: string;
   isActive: boolean;
+}
+
+export interface FcCustomerRecord {
+  id: string;
+  tenantId: string;
+  shopId: string;
+  phoneNormalized: string;
+  name: string | null;
+  defaultDistrict: string | null;
+  defaultAddress: string | null;
+  ownTotalOrders: number;
+  ownDelivered: number;
+  ownReturned: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface FcOrderRecord {
+  id: string;
+  tenantId: string;
+  shopId: string;
+  sourceSubmissionId: string | null;
+  invoiceCode: string;
+  customerId: string;
+  createdByUserId: string | null;
+  approvedByUserId: string | null;
+  rawMessage: string | null;
+  recipientName: string;
+  recipientPhone: string;
+  district: string | null;
+  recipientAddress: string;
+  deliveryZone: FcDeliveryZone;
+  itemsJson: FcOrderItem[];
+  subtotalBdt: number;
+  deliveryChargeBdt: number;
+  advancePaidBdt: number;
+  advanceTrxId: string | null;
+  advanceVerified: boolean;
+  codAmountBdt: number;
+  cogsBdt: number;
+  riskLevelSnapshot: FcRiskLevel | null;
+  riskOverrideNote: string | null;
+  status: FcOrderStatus;
+  consignmentId: string | null;
+  trackingCode: string | null;
+  courierStatus: string | null;
+  courierFeeBdt: number;
+  returnFeeBdt: number;
+  codFeeBdt: number;
+  bookedAt: Date | null;
+  deliveredAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface FcWebsiteSubmissionItem {
+  id: string;
+  siteId: string;
+  formKey: string;
+  data: Record<string, unknown>;
+  createdAt: Date;
+  alreadyImportedOrderId: string | null;
 }
 
 export interface FcommerceRepository {
@@ -120,6 +192,63 @@ export interface FcommerceRepository {
     provider: string;
     webhookTokenHash: string;
   }): Promise<FcCourierAccountRecord | null>;
+  upsertCustomerForOrder(params: {
+    tenantId: string;
+    shopId: string;
+    phoneNormalized: string;
+    name: string;
+    district: string | null;
+    address: string;
+  }): Promise<FcCustomerRecord>;
+  findRecentOrderByPhone(
+    tenantId: string,
+    shopId: string,
+    phoneNormalized: string,
+    sinceDate: Date,
+  ): Promise<FcOrderRecord | null>;
+  createOrder(params: {
+    tenantId: string;
+    shopId: string;
+    sourceSubmissionId: string | null;
+    invoiceCode: string;
+    customerId: string;
+    createdByUserId: string;
+    rawMessage: string | null;
+    recipientName: string;
+    recipientPhone: string;
+    district: string | null;
+    recipientAddress: string;
+    deliveryZone: FcDeliveryZone;
+    itemsJson: FcOrderItem[];
+    subtotalBdt: number;
+    deliveryChargeBdt: number;
+    advancePaidBdt: number;
+    advanceTrxId: string | null;
+    advanceVerified: boolean;
+    codAmountBdt: number;
+    cogsBdt: number;
+  }): Promise<FcOrderRecord>;
+  listOrders(
+    tenantId: string,
+    shopId: string,
+    filter: { status?: string; q?: string; limit?: number },
+  ): Promise<FcOrderRecord[]>;
+  findOrderById(tenantId: string, shopId: string, orderId: string): Promise<FcOrderRecord | null>;
+  updateOrderAdvance(params: {
+    tenantId: string;
+    shopId: string;
+    orderId: string;
+    actorUserId: string;
+    advancePaidBdt: number;
+    advanceTrxId: string;
+    advanceVerified: boolean;
+    codAmountBdt: number;
+  }): Promise<FcOrderRecord | null>;
+  listWebsiteOrderSubmissions(
+    tenantId: string,
+    shopId: string,
+    siteId: string | null,
+  ): Promise<FcWebsiteSubmissionItem[]>;
 }
 
 /** Drizzle implementation of F-Commerce shop, courier vault, and team persistence. */
@@ -465,6 +594,325 @@ export class DrizzleFcommerceRepository implements FcommerceRepository {
         });
 
         return updated;
+      }),
+    );
+  }
+
+  async upsertCustomerForOrder(params: {
+    tenantId: string;
+    shopId: string;
+    phoneNormalized: string;
+    name: string;
+    district: string | null;
+    address: string;
+  }): Promise<FcCustomerRecord> {
+    return withDbRetry(() =>
+      withTenantTransaction(this.db, params.tenantId, async (tx) => {
+        const now = new Date();
+        const existing = await tx
+          .select()
+          .from(fcCustomers)
+          .where(
+            withTenantFilter(
+              fcCustomers,
+              params.tenantId,
+              and(
+                eq(fcCustomers.shopId, params.shopId),
+                eq(fcCustomers.phoneNormalized, params.phoneNormalized),
+              ),
+            ),
+          )
+          .limit(1);
+
+        if (existing[0]) {
+          const [updated] = await tx
+            .update(fcCustomers)
+            .set({
+              name: params.name,
+              defaultDistrict: params.district ?? existing[0].defaultDistrict,
+              defaultAddress: params.address,
+              ownTotalOrders: existing[0].ownTotalOrders + 1,
+              updatedAt: now,
+            })
+            .where(withTenantFilter(fcCustomers, params.tenantId, eq(fcCustomers.id, existing[0].id)))
+            .returning();
+          if (!updated) {
+            throw new Error('Failed to update fc_customers record');
+          }
+          return updated;
+        }
+
+        const [created] = await tx
+          .insert(fcCustomers)
+          .values({
+            tenantId: params.tenantId,
+            shopId: params.shopId,
+            phoneNormalized: params.phoneNormalized,
+            name: params.name,
+            defaultDistrict: params.district,
+            defaultAddress: params.address,
+            ownTotalOrders: 1,
+            ownDelivered: 0,
+            ownReturned: 0,
+            createdAt: now,
+            updatedAt: now,
+          })
+          .returning();
+        if (!created) {
+          throw new Error('Failed to insert fc_customers record');
+        }
+        return created;
+      }),
+    );
+  }
+
+  async findRecentOrderByPhone(
+    tenantId: string,
+    shopId: string,
+    phoneNormalized: string,
+    sinceDate: Date,
+  ): Promise<FcOrderRecord | null> {
+    return withDbRetry(() =>
+      withTenantTransaction(this.db, tenantId, async (tx) => {
+        const rows = await tx
+          .select()
+          .from(fcOrders)
+          .where(
+            withTenantFilter(
+              fcOrders,
+              tenantId,
+              and(
+                eq(fcOrders.shopId, shopId),
+                eq(fcOrders.recipientPhone, phoneNormalized),
+                gte(fcOrders.createdAt, sinceDate),
+              ),
+            ),
+          )
+          .orderBy(desc(fcOrders.createdAt))
+          .limit(1);
+        return (rows[0] as FcOrderRecord | undefined) ?? null;
+      }),
+    );
+  }
+
+  async createOrder(params: {
+    tenantId: string;
+    shopId: string;
+    sourceSubmissionId: string | null;
+    invoiceCode: string;
+    customerId: string;
+    createdByUserId: string;
+    rawMessage: string | null;
+    recipientName: string;
+    recipientPhone: string;
+    district: string | null;
+    recipientAddress: string;
+    deliveryZone: FcDeliveryZone;
+    itemsJson: FcOrderItem[];
+    subtotalBdt: number;
+    deliveryChargeBdt: number;
+    advancePaidBdt: number;
+    advanceTrxId: string | null;
+    advanceVerified: boolean;
+    codAmountBdt: number;
+    cogsBdt: number;
+  }): Promise<FcOrderRecord> {
+    return withDbRetry(() =>
+      withTenantTransaction(this.db, params.tenantId, async (tx) => {
+        const [created] = await tx
+          .insert(fcOrders)
+          .values({
+            tenantId: params.tenantId,
+            shopId: params.shopId,
+            sourceSubmissionId: params.sourceSubmissionId,
+            invoiceCode: params.invoiceCode,
+            customerId: params.customerId,
+            createdByUserId: params.createdByUserId,
+            rawMessage: params.rawMessage,
+            recipientName: params.recipientName,
+            recipientPhone: params.recipientPhone,
+            district: params.district,
+            recipientAddress: params.recipientAddress,
+            deliveryZone: params.deliveryZone,
+            itemsJson: params.itemsJson,
+            subtotalBdt: params.subtotalBdt,
+            deliveryChargeBdt: params.deliveryChargeBdt,
+            advancePaidBdt: params.advancePaidBdt,
+            advanceTrxId: params.advanceTrxId,
+            advanceVerified: params.advanceVerified,
+            codAmountBdt: params.codAmountBdt,
+            cogsBdt: params.cogsBdt,
+            status: 'draft',
+          })
+          .returning();
+        if (!created) {
+          throw new Error('Failed to insert fc_orders record');
+        }
+
+        await tx.insert(auditLogs).values({
+          tenantId: params.tenantId,
+          userId: params.createdByUserId,
+          action: 'fc_order.create',
+          entity: 'fc_order',
+          entityId: created.id,
+          metadata: {
+            invoiceCode: created.invoiceCode,
+            codAmountBdt: created.codAmountBdt,
+            sourceSubmissionId: params.sourceSubmissionId,
+          },
+        });
+
+        return created as FcOrderRecord;
+      }),
+    );
+  }
+
+  async listOrders(
+    tenantId: string,
+    shopId: string,
+    filter: { status?: string; q?: string; limit?: number },
+  ): Promise<FcOrderRecord[]> {
+    return withDbRetry(() =>
+      withTenantTransaction(this.db, tenantId, async (tx) => {
+        const conditions = [eq(fcOrders.shopId, shopId)];
+        if (filter.status && filter.status !== 'all') {
+          conditions.push(eq(fcOrders.status, filter.status));
+        }
+        const trimmedQ = filter.q?.trim();
+        if (trimmedQ) {
+          const likePattern = `%${trimmedQ}%`;
+          const searchCond = or(
+            ilike(fcOrders.invoiceCode, likePattern),
+            ilike(fcOrders.recipientPhone, likePattern),
+            ilike(fcOrders.recipientName, likePattern),
+          );
+          if (searchCond) {
+            conditions.push(searchCond);
+          }
+        }
+        const rows = await tx
+          .select()
+          .from(fcOrders)
+          .where(withTenantFilter(fcOrders, tenantId, and(...conditions)))
+          .orderBy(desc(fcOrders.createdAt))
+          .limit(filter.limit ?? 100);
+        return rows as FcOrderRecord[];
+      }),
+    );
+  }
+
+  async findOrderById(
+    tenantId: string,
+    shopId: string,
+    orderId: string,
+  ): Promise<FcOrderRecord | null> {
+    return withDbRetry(() =>
+      withTenantTransaction(this.db, tenantId, async (tx) => {
+        const rows = await tx
+          .select()
+          .from(fcOrders)
+          .where(
+            withTenantFilter(
+              fcOrders,
+              tenantId,
+              and(eq(fcOrders.shopId, shopId), eq(fcOrders.id, orderId)),
+            ),
+          )
+          .limit(1);
+        return (rows[0] as FcOrderRecord | undefined) ?? null;
+      }),
+    );
+  }
+
+  async updateOrderAdvance(params: {
+    tenantId: string;
+    shopId: string;
+    orderId: string;
+    actorUserId: string;
+    advancePaidBdt: number;
+    advanceTrxId: string;
+    advanceVerified: boolean;
+    codAmountBdt: number;
+  }): Promise<FcOrderRecord | null> {
+    return withDbRetry(() =>
+      withTenantTransaction(this.db, params.tenantId, async (tx) => {
+        const [updated] = await tx
+          .update(fcOrders)
+          .set({
+            advancePaidBdt: params.advancePaidBdt,
+            advanceTrxId: params.advanceTrxId,
+            advanceVerified: params.advanceVerified,
+            codAmountBdt: params.codAmountBdt,
+            updatedAt: new Date(),
+          })
+          .where(
+            withTenantFilter(
+              fcOrders,
+              params.tenantId,
+              and(eq(fcOrders.shopId, params.shopId), eq(fcOrders.id, params.orderId)),
+            ),
+          )
+          .returning();
+        if (!updated) {
+          return null;
+        }
+
+        await tx.insert(auditLogs).values({
+          tenantId: params.tenantId,
+          userId: params.actorUserId,
+          action: 'fc_order.advance_update',
+          entity: 'fc_order',
+          entityId: updated.id,
+          metadata: {
+            advancePaidBdt: params.advancePaidBdt,
+            advanceVerified: params.advanceVerified,
+            codAmountBdt: params.codAmountBdt,
+          },
+        });
+
+        return updated as FcOrderRecord;
+      }),
+    );
+  }
+
+  async listWebsiteOrderSubmissions(
+    tenantId: string,
+    shopId: string,
+    siteId: string | null,
+  ): Promise<FcWebsiteSubmissionItem[]> {
+    return withDbRetry(() =>
+      withTenantTransaction(this.db, tenantId, async (tx) => {
+        const subCondition = siteId ? eq(formSubmissions.siteId, siteId) : undefined;
+        const subs = await tx
+          .select()
+          .from(formSubmissions)
+          .where(withTenantFilter(formSubmissions, tenantId, subCondition))
+          .orderBy(desc(formSubmissions.createdAt))
+          .limit(50);
+
+        const linkedOrders = await tx
+          .select({
+            id: fcOrders.id,
+            sourceSubmissionId: fcOrders.sourceSubmissionId,
+          })
+          .from(fcOrders)
+          .where(withTenantFilter(fcOrders, tenantId, eq(fcOrders.shopId, shopId)));
+
+        const importedMap = new Map<string, string>();
+        for (const o of linkedOrders) {
+          if (o.sourceSubmissionId) {
+            importedMap.set(o.sourceSubmissionId, o.id);
+          }
+        }
+
+        return subs.map((s) => ({
+          id: s.id,
+          siteId: s.siteId,
+          formKey: s.formKey,
+          data: s.data,
+          createdAt: s.createdAt,
+          alreadyImportedOrderId: importedMap.get(s.id) ?? null,
+        }));
       }),
     );
   }
