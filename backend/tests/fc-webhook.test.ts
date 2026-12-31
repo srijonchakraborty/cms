@@ -270,6 +270,9 @@ class MemoryWebhookStore implements FcommerceRepository {
   async reviewSubscriptionForAdmin(): Promise<FcSubscriptionRecord | null> {
     return null;
   }
+  async findPublicOrderByInvoice() {
+    return null;
+  }
 }
 
 describe('Task 16: Steadfast Bearer webhook authentication & replay deduplication', () => {

@@ -163,6 +163,16 @@ export const routes: Routes = [
     ],
   },
   {
+    path: 'fc/calculator',
+    loadComponent: () =>
+      import('./public/fc/cod-calculator.component').then((m) => m.CodCalculatorComponent),
+  },
+  {
+    path: 'fc/track',
+    loadComponent: () =>
+      import('./public/fc/parcel-lookup.component').then((m) => m.ParcelLookupComponent),
+  },
+  {
     path: 'sites/:slug',
     loadComponent: () =>
       import('./public/public-page.component').then((m) => m.PublicPageComponent),

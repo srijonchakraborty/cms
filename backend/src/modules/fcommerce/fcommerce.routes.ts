@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import type { Env } from '../../config/env.js';
 import { createRequireAuth, requireRole } from '../../middleware/auth.js';
-import { createBurstRateLimiter, createHeavyOpRateLimiter } from '../../middleware/rate-limit.js';
+import { createBurstRateLimiter, createHeavyOpRateLimiter, createPublicReadRateLimiter } from '../../middleware/rate-limit.js';
 import { createResolveFcShop, requireFcRole } from './fc-shop-context.js';
 import { FcommerceController } from './fcommerce.controller.js';
 import type { FcommerceService } from './fcommerce.service.js';
@@ -163,6 +163,21 @@ export function createFcommerceRouter(service: FcommerceService, env: Env): Rout
     requireRole('platform_admin'),
     controller.reviewSubscription,
   );
+
+  return router;
+}
+
+/** Public rate-limited router for `/api/v1/public/fc` privacy-safe parcel tracking. */
+export function createPublicFcommerceRouter(
+  service: FcommerceService,
+  env: Env,
+  publicReadMax?: number,
+): Router {
+  const router = Router();
+  const controller = new FcommerceController(service);
+  const limiter = createPublicReadRateLimiter(publicReadMax ?? (env.NODE_ENV === 'test' ? 1000 : 120));
+
+  router.get('/track', limiter, controller.trackPublicParcel);
 
   return router;
 }

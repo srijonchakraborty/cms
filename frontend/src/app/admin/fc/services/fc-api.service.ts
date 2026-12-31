@@ -202,4 +202,32 @@ export class FcApiService {
       )
       .pipe(map((r) => r.data));
   }
+
+  trackPublicParcel(
+    invoice: string,
+    phoneLast4: string,
+  ): Observable<{
+    invoiceCode: string;
+    status: string;
+    courierStatus: string | null;
+    trackingCode: string | null;
+    deliveryZone: string;
+    updatedAt: string;
+  }> {
+    const params = new HttpParams()
+      .set('invoice', invoice.trim())
+      .set('phoneLast4', phoneLast4.trim());
+    return this.http
+      .get<
+        ApiResponse<{
+          invoiceCode: string;
+          status: string;
+          courierStatus: string | null;
+          trackingCode: string | null;
+          deliveryZone: string;
+          updatedAt: string;
+        }>
+      >(`${environment.apiBaseUrl}/public/fc/track`, { params })
+      .pipe(map((r) => r.data));
+  }
 }

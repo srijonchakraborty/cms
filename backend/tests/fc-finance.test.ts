@@ -237,6 +237,9 @@ class MemoryFinanceStore implements FcommerceRepository {
     }
     return { ...updated };
   }
+  async findPublicOrderByInvoice() {
+    return null;
+  }
 }
 
 async function authHeaders(

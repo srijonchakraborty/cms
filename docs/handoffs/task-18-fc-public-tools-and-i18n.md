@@ -1,0 +1,31 @@
+# Task 18: Public COD Calculator, Privacy-Safe Parcel Lookup, i18n & Workflow Docs, 2026-12-31
+
+- **Status**: done (public no-login `/fc/calculator`, privacy-safe `/api/v1/public/fc/track` & `/fc/track` SSR routes, 1:1 EN/BN translation parity, permanent `.agents/workflows/fcommerce-workflow.md` playbook, unit/integration tests, and full verification complete)
+- **What was built**:
+  - `backend/src/modules/fcommerce/` & `backend/src/app.ts` — Mounted `createPublicFcommerceRouter` on `/api/v1/public/fc/track` with `createPublicReadRateLimiter` (`120/1m`), strict Zod query validation (`invoice`, 4-digit `phoneLast4`), returning parcel milestones (`invoiceCode`, `status`, `courierStatus`, `trackingCode`, `deliveryZone`, `updatedAt`) with zero customer PII.
+  - `frontend/src/app/public/fc/cod-calculator.component.ts` (`/fc/calculator`) — Bilingual EN/BN COD Return-Loss & Profit Calculator computing monthly returned parcels, wasted courier fees, estimated net profit, and recoverable savings.
+  - `frontend/src/app/public/fc/parcel-lookup.component.ts` (`/fc/track`) — Privacy-safe customer parcel status checker delegating HTTP calls to `FcApiService.trackPublicParcel`.
+  - `frontend/src/app/app.routes.ts` — Lazy-loaded `/fc/calculator` and `/fc/track` outside `authGuard` before fallback routes.
+  - `frontend/src/app/core/i18n/locales/{en,bn}.ts` — Complete 1:1 English and Bangla coverage for all F-Commerce and public utility screens.
+  - `.agents/workflows/fcommerce-workflow.md`, `.agents/workflows/README.md`, `.agents/skills/feature-workflow/SKILL.md` — Registered permanent F-Commerce engineering workflow playbook.
+  - `backend/tests/fc-public-track.test.ts` & `frontend/src/app/public/fc/cod-calculator.component.spec.ts` — Privacy verification (no PII fields), invalid query rejection (`400`/`404`), calculator math, Bangla switching, and EN/BN key parity assertion.
+- **Decisions made and why**:
+  - **Zero PII on parcel lookup**: Requiring both `invoice` and `phoneLast4` and omitting name, address, full phone, and money amounts keeps public tracking resilient against enumeration/doxxing.
+  - **Component HTTP boundary**: Placed `trackPublicParcel` inside `FcApiService` instead of injecting `HttpClient` directly inside `ParcelLookupComponent`.
+- **Environment variables added or changed**:
+  - None.
+- **How to run and test it**:
+  - Public tracking test: `npm --prefix backend run test -- tests/fc-public-track.test.ts`
+  - Full verification gate: `npm run lint`, `npm run test`, `npm run build`, `npm run audit`
+- **Tests**:
+  - Backend: 27 test files, 77/77 tests passing.
+  - Frontend: 29 test files, 56/56 tests passing.
+  - Lint: 0 errors, 0 warnings across `backend` and `frontend`.
+  - Build: backend `tsc` and frontend Angular browser + SSR builds pass cleanly.
+  - Security audit: 0 high/critical vulnerabilities.
+- **Security findings**:
+  - Verified `GET /api/v1/public/fc/track` leaks zero PII (`recipientName`, `recipientPhone`, `recipientAddress`, `codAmountBdt` undefined in response) and returns `404` on phone mismatch.
+- **Known problems and open questions**:
+  - None.
+- **Next task and what it needs from this one**:
+  - **Task 19 (`task-19-fc-security-audit-and-qa`)**: Runs the end-to-end Staff Engineer audit across all F-Commerce tasks (Tasks 12–18), adds final regression assertions across tenant isolation/RBAC/CSRF/rate-limit/XSS, and completes the final `docs/handoffs/README.md` sign-off.
