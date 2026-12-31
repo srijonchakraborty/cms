@@ -192,3 +192,22 @@ export interface UpdateOrderAdvancePayload {
   advanceTrxId: string;
   advanceVerified: boolean;
 }
+
+export interface FcRiskEvaluation {
+  phoneNormalized: string;
+  riskLevel: FcRiskLevel;
+  score: number | null;
+  deliveryRatio: number | null;
+  returnRatio: number | null;
+  ownTotalOrders: number;
+  ownDelivered: number;
+  ownReturned: number;
+  fromCache: boolean;
+  degraded: boolean;
+  message: string;
+}
+
+export interface FcBookOrderResponse {
+  order: FcOrder;
+  risk: FcRiskEvaluation;
+}

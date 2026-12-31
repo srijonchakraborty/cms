@@ -2,6 +2,7 @@ import type { NextFunction, Request, Response } from 'express';
 import { z } from 'zod';
 import { AppError } from '../../middleware/error-handler.js';
 import {
+  bookOrderSchema,
   createFcOrderSchema,
   createFcShopSchema,
   parseOrderSchema,
@@ -12,6 +13,7 @@ import {
 } from './fcommerce.schema.js';
 
 const uuidParamSchema = z.string().trim().uuid('Invalid order identifier');
+const shopUuidParamSchema = z.string().trim().uuid('Invalid shop identifier');
 import type { FcommerceService } from './fcommerce.service.js';
 
 /** Thin Express HTTP controller for F-Commerce shop settings and team endpoints. */
@@ -234,6 +236,67 @@ export class FcommerceController {
         input,
       );
       res.status(200).json({ data: order });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  evaluateRisk = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      if (!req.auth || !req.fcShop) {
+        next(new AppError(404, 'FC_SHOP_NOT_FOUND', 'F-Commerce shop not found'));
+        return;
+      }
+      const rawPhone = typeof req.params['phone'] === 'string' ? req.params['phone'] : '';
+      const result = await this.service.evaluatePhoneRisk(
+        req.auth.tenantId,
+        req.fcShop.shop.id,
+        rawPhone,
+      );
+      res.status(200).json({ data: result });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  bookOrder = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      if (!req.auth || !req.fcShop) {
+        next(new AppError(404, 'FC_SHOP_NOT_FOUND', 'F-Commerce shop not found'));
+        return;
+      }
+      const orderId = uuidParamSchema.parse(req.params['id']);
+      const input = bookOrderSchema.parse(req.body ?? {});
+      const result = await this.service.bookOrderToSteadfast(
+        req.auth.tenantId,
+        req.fcShop,
+        orderId,
+        req.auth.userId,
+        input,
+      );
+      res.status(200).json({ data: result });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  handleSteadfastWebhook = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const shopId = shopUuidParamSchema.parse(req.params['shopId']);
+      const body =
+        req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+          ? (req.body as Record<string, unknown>)
+          : {};
+      const result = await this.service.processSteadfastWebhook({
+        shopId,
+        authorizationHeader: req.get('authorization'),
+        payload: body,
+      });
+      res.status(200).json({ data: result });
     } catch (err) {
       next(err);
     }

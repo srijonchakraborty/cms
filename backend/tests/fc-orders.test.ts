@@ -6,6 +6,7 @@ import type { Env } from '../src/config/env.js';
 import type {
   FcCourierAccountRecord,
   FcCustomerRecord,
+  FcFraudScoreCacheRecord,
   FcOrderRecord,
   FcShopMemberRecord,
   FcShopRecord,
@@ -250,6 +251,28 @@ class MemoryOrdersStore implements FcommerceRepository {
       ...s,
       alreadyImportedOrderId: imported.has(s.id) ? 'linked' : null,
     }));
+  }
+  async findCustomerByPhone(): Promise<FcCustomerRecord | null> {
+    return null;
+  }
+  async findFraudCache(): Promise<FcFraudScoreCacheRecord | null> {
+    return null;
+  }
+  async upsertFraudCache(): Promise<FcFraudScoreCacheRecord> {
+    throw new Error('Unused');
+  }
+  async recordCourierAuthError(): Promise<FcCourierAccountRecord | null> {
+    return null;
+  }
+  async resetCourierAuthErrors(): Promise<void> {}
+  async markOrderBooked(): Promise<FcOrderRecord | null> {
+    return null;
+  }
+  async findCourierAccountByShopForWebhook(): Promise<FcCourierAccountRecord | null> {
+    return null;
+  }
+  async recordAndApplyWebhookEvent(): Promise<{ duplicate: boolean; updatedOrderId: string | null }> {
+    return { duplicate: false, updatedOrderId: null };
   }
 }
 

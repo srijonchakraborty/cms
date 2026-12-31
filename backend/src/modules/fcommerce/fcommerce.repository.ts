@@ -1,12 +1,14 @@
-import { and, asc, desc, eq, gte, ilike, isNull, or } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, ilike, isNull, or, sql } from 'drizzle-orm';
 import { withDbRetry, type Database } from '../../db/client.js';
 import {
   auditLogs,
   fcCourierAccounts,
   fcCustomers,
+  fcFraudScoreCache,
   fcOrders,
   fcShopMembers,
   fcShops,
+  fcWebhookEvents,
   formSubmissions,
   sites,
   users,
@@ -131,6 +133,22 @@ export interface FcWebsiteSubmissionItem {
   alreadyImportedOrderId: string | null;
 }
 
+export interface FcFraudScoreCacheRecord {
+  id: string;
+  tenantId: string;
+  shopId: string;
+  phoneNormalized: string;
+  score: number | null;
+  riskLevel: FcRiskLevel;
+  deliveryRatio: number | null;
+  returnRatio: number | null;
+  cancellationRatio: number | null;
+  volumeBand: string | null;
+  rawResponse: Record<string, unknown> | null;
+  checkedAt: Date;
+  expiresAt: Date;
+}
+
 export interface FcommerceRepository {
   siteExistsForTenant(tenantId: string, siteId: string): Promise<boolean>;
   findTenantUserById(tenantId: string, userId: string): Promise<FcTenantUserSummary | null>;
@@ -249,6 +267,64 @@ export interface FcommerceRepository {
     shopId: string,
     siteId: string | null,
   ): Promise<FcWebsiteSubmissionItem[]>;
+  findCustomerByPhone(
+    tenantId: string,
+    shopId: string,
+    phoneNormalized: string,
+  ): Promise<FcCustomerRecord | null>;
+  findFraudCache(
+    tenantId: string,
+    shopId: string,
+    phoneNormalized: string,
+  ): Promise<FcFraudScoreCacheRecord | null>;
+  upsertFraudCache(params: {
+    tenantId: string;
+    shopId: string;
+    phoneNormalized: string;
+    score: number | null;
+    riskLevel: FcRiskLevel;
+    deliveryRatio: number | null;
+    returnRatio: number | null;
+    cancellationRatio: number | null;
+    volumeBand: string | null;
+    rawResponse: Record<string, unknown>;
+    checkedAt: Date;
+    expiresAt: Date;
+  }): Promise<FcFraudScoreCacheRecord>;
+  recordCourierAuthError(
+    tenantId: string,
+    accountId: string,
+    strikeLimit: number,
+  ): Promise<FcCourierAccountRecord | null>;
+  resetCourierAuthErrors(tenantId: string, accountId: string): Promise<void>;
+  markOrderBooked(params: {
+    tenantId: string;
+    shopId: string;
+    orderId: string;
+    actorUserId: string;
+    consignmentId: string;
+    trackingCode: string;
+    courierStatus: string;
+    riskLevelSnapshot: FcRiskLevel;
+    riskOverrideNote: string | null;
+  }): Promise<FcOrderRecord | null>;
+  findCourierAccountByShopForWebhook(
+    shopId: string,
+    provider: string,
+  ): Promise<FcCourierAccountRecord | null>;
+  recordAndApplyWebhookEvent(params: {
+    tenantId: string;
+    shopId: string;
+    dedupeKey: string;
+    payload: Record<string, unknown>;
+    consignmentId: string | null;
+    invoiceCode: string | null;
+    mappedStatus: FcOrderStatus | null;
+    courierStatus: string;
+    courierFeeBdt: number | null;
+    returnFeeBdt: number | null;
+    codFeeBdt: number | null;
+  }): Promise<{ duplicate: boolean; updatedOrderId: string | null }>;
 }
 
 /** Drizzle implementation of F-Commerce shop, courier vault, and team persistence. */
@@ -913,6 +989,385 @@ export class DrizzleFcommerceRepository implements FcommerceRepository {
           createdAt: s.createdAt,
           alreadyImportedOrderId: importedMap.get(s.id) ?? null,
         }));
+      }),
+    );
+  }
+
+  async findCustomerByPhone(
+    tenantId: string,
+    shopId: string,
+    phoneNormalized: string,
+  ): Promise<FcCustomerRecord | null> {
+    return withDbRetry(() =>
+      withTenantTransaction(this.db, tenantId, async (tx) => {
+        const rows = await tx
+          .select()
+          .from(fcCustomers)
+          .where(
+            withTenantFilter(
+              fcCustomers,
+              tenantId,
+              and(
+                eq(fcCustomers.shopId, shopId),
+                eq(fcCustomers.phoneNormalized, phoneNormalized),
+              ),
+            ),
+          )
+          .limit(1);
+        return rows[0] ?? null;
+      }),
+    );
+  }
+
+  async findFraudCache(
+    tenantId: string,
+    shopId: string,
+    phoneNormalized: string,
+  ): Promise<FcFraudScoreCacheRecord | null> {
+    return withDbRetry(() =>
+      withTenantTransaction(this.db, tenantId, async (tx) => {
+        const rows = await tx
+          .select()
+          .from(fcFraudScoreCache)
+          .where(
+            withTenantFilter(
+              fcFraudScoreCache,
+              tenantId,
+              and(
+                eq(fcFraudScoreCache.shopId, shopId),
+                eq(fcFraudScoreCache.phoneNormalized, phoneNormalized),
+              ),
+            ),
+          )
+          .limit(1);
+        return (rows[0] as FcFraudScoreCacheRecord | undefined) ?? null;
+      }),
+    );
+  }
+
+  async upsertFraudCache(params: {
+    tenantId: string;
+    shopId: string;
+    phoneNormalized: string;
+    score: number | null;
+    riskLevel: FcRiskLevel;
+    deliveryRatio: number | null;
+    returnRatio: number | null;
+    cancellationRatio: number | null;
+    volumeBand: string | null;
+    rawResponse: Record<string, unknown>;
+    checkedAt: Date;
+    expiresAt: Date;
+  }): Promise<FcFraudScoreCacheRecord> {
+    return withDbRetry(() =>
+      withTenantTransaction(this.db, params.tenantId, async (tx) => {
+        const [saved] = await tx
+          .insert(fcFraudScoreCache)
+          .values({
+            tenantId: params.tenantId,
+            shopId: params.shopId,
+            phoneNormalized: params.phoneNormalized,
+            score: params.score,
+            riskLevel: params.riskLevel,
+            deliveryRatio: params.deliveryRatio,
+            returnRatio: params.returnRatio,
+            cancellationRatio: params.cancellationRatio,
+            volumeBand: params.volumeBand,
+            rawResponse: params.rawResponse,
+            checkedAt: params.checkedAt,
+            expiresAt: params.expiresAt,
+          })
+          .onConflictDoUpdate({
+            target: [fcFraudScoreCache.shopId, fcFraudScoreCache.phoneNormalized],
+            set: {
+              score: params.score,
+              riskLevel: params.riskLevel,
+              deliveryRatio: params.deliveryRatio,
+              returnRatio: params.returnRatio,
+              cancellationRatio: params.cancellationRatio,
+              volumeBand: params.volumeBand,
+              rawResponse: params.rawResponse,
+              checkedAt: params.checkedAt,
+              expiresAt: params.expiresAt,
+            },
+          })
+          .returning();
+        if (!saved) {
+          throw new Error('Failed to upsert fc_fraud_score_cache record');
+        }
+        return saved as FcFraudScoreCacheRecord;
+      }),
+    );
+  }
+
+  async recordCourierAuthError(
+    tenantId: string,
+    accountId: string,
+    strikeLimit: number,
+  ): Promise<FcCourierAccountRecord | null> {
+    return withDbRetry(() =>
+      withTenantTransaction(this.db, tenantId, async (tx) => {
+        const rows = await tx
+          .select()
+          .from(fcCourierAccounts)
+          .where(withTenantFilter(fcCourierAccounts, tenantId, eq(fcCourierAccounts.id, accountId)))
+          .limit(1);
+        const existing = rows[0];
+        if (!existing) {
+          return null;
+        }
+        const nextCount = existing.authErrorCount + 1;
+        const [updated] = await tx
+          .update(fcCourierAccounts)
+          .set({
+            authErrorCount: nextCount,
+            lastAuthErrorAt: new Date(),
+            isValid: nextCount < strikeLimit,
+            updatedAt: new Date(),
+          })
+          .where(withTenantFilter(fcCourierAccounts, tenantId, eq(fcCourierAccounts.id, accountId)))
+          .returning();
+        return updated ?? null;
+      }),
+    );
+  }
+
+  async resetCourierAuthErrors(tenantId: string, accountId: string): Promise<void> {
+    await withDbRetry(() =>
+      withTenantTransaction(this.db, tenantId, async (tx) => {
+        await tx
+          .update(fcCourierAccounts)
+          .set({
+            authErrorCount: 0,
+            lastAuthErrorAt: null,
+            isValid: true,
+            updatedAt: new Date(),
+          })
+          .where(withTenantFilter(fcCourierAccounts, tenantId, eq(fcCourierAccounts.id, accountId)));
+      }),
+    );
+  }
+
+  async markOrderBooked(params: {
+    tenantId: string;
+    shopId: string;
+    orderId: string;
+    actorUserId: string;
+    consignmentId: string;
+    trackingCode: string;
+    courierStatus: string;
+    riskLevelSnapshot: FcRiskLevel;
+    riskOverrideNote: string | null;
+  }): Promise<FcOrderRecord | null> {
+    return withDbRetry(() =>
+      withTenantTransaction(this.db, params.tenantId, async (tx) => {
+        const now = new Date();
+        const [updated] = await tx
+          .update(fcOrders)
+          .set({
+            status: 'booked',
+            consignmentId: params.consignmentId,
+            trackingCode: params.trackingCode,
+            courierStatus: params.courierStatus,
+            riskLevelSnapshot: params.riskLevelSnapshot,
+            riskOverrideNote: params.riskOverrideNote,
+            approvedByUserId: params.actorUserId,
+            bookedAt: now,
+            updatedAt: now,
+          })
+          .where(
+            withTenantFilter(
+              fcOrders,
+              params.tenantId,
+              and(eq(fcOrders.shopId, params.shopId), eq(fcOrders.id, params.orderId)),
+            ),
+          )
+          .returning();
+        if (!updated) {
+          return null;
+        }
+
+        await tx.insert(auditLogs).values({
+          tenantId: params.tenantId,
+          userId: params.actorUserId,
+          action: 'fc_order.book_steadfast',
+          entity: 'fc_order',
+          entityId: updated.id,
+          metadata: {
+            consignmentId: params.consignmentId,
+            trackingCode: params.trackingCode,
+            riskLevelSnapshot: params.riskLevelSnapshot,
+          },
+        });
+
+        return updated as FcOrderRecord;
+      }),
+    );
+  }
+
+  async findCourierAccountByShopForWebhook(
+    shopId: string,
+    provider: string,
+  ): Promise<FcCourierAccountRecord | null> {
+    return withDbRetry(async () => {
+      const rows = await this.db
+        .select()
+        .from(fcCourierAccounts)
+        .where(
+          and(
+            eq(fcCourierAccounts.shopId, shopId),
+            eq(fcCourierAccounts.provider, provider),
+          ),
+        )
+        .limit(1);
+      return rows[0] ?? null;
+    });
+  }
+
+  async recordAndApplyWebhookEvent(params: {
+    tenantId: string;
+    shopId: string;
+    dedupeKey: string;
+    payload: Record<string, unknown>;
+    consignmentId: string | null;
+    invoiceCode: string | null;
+    mappedStatus: FcOrderStatus | null;
+    courierStatus: string;
+    courierFeeBdt: number | null;
+    returnFeeBdt: number | null;
+    codFeeBdt: number | null;
+  }): Promise<{ duplicate: boolean; updatedOrderId: string | null }> {
+    return withDbRetry(() =>
+      withTenantTransaction(this.db, params.tenantId, async (tx) => {
+        const existingEvent = await tx
+          .select({ id: fcWebhookEvents.id })
+          .from(fcWebhookEvents)
+          .where(
+            withTenantFilter(
+              fcWebhookEvents,
+              params.tenantId,
+              eq(fcWebhookEvents.dedupeKey, params.dedupeKey),
+            ),
+          )
+          .limit(1);
+
+        if (existingEvent.length > 0) {
+          return { duplicate: true, updatedOrderId: null };
+        }
+
+        const [insertedEvent] = await tx
+          .insert(fcWebhookEvents)
+          .values({
+            tenantId: params.tenantId,
+            shopId: params.shopId,
+            dedupeKey: params.dedupeKey,
+            payload: params.payload,
+            processed: false,
+          })
+          .returning();
+
+        let targetOrder: FcOrderRecord | undefined;
+        if (params.consignmentId) {
+          const rows = await tx
+            .select()
+            .from(fcOrders)
+            .where(
+              withTenantFilter(
+                fcOrders,
+                params.tenantId,
+                and(
+                  eq(fcOrders.shopId, params.shopId),
+                  eq(fcOrders.consignmentId, params.consignmentId),
+                ),
+              ),
+            )
+            .limit(1);
+          targetOrder = rows[0] as FcOrderRecord | undefined;
+        }
+        if (!targetOrder && params.invoiceCode) {
+          const rows = await tx
+            .select()
+            .from(fcOrders)
+            .where(
+              withTenantFilter(
+                fcOrders,
+                params.tenantId,
+                and(
+                  eq(fcOrders.shopId, params.shopId),
+                  eq(fcOrders.invoiceCode, params.invoiceCode),
+                ),
+              ),
+            )
+            .limit(1);
+          targetOrder = rows[0] as FcOrderRecord | undefined;
+        }
+
+        if (targetOrder) {
+          const nextStatus = params.mappedStatus ?? targetOrder.status;
+          const now = new Date();
+          await tx
+            .update(fcOrders)
+            .set({
+              status: nextStatus,
+              courierStatus: params.courierStatus,
+              courierFeeBdt: params.courierFeeBdt ?? targetOrder.courierFeeBdt,
+              returnFeeBdt: params.returnFeeBdt ?? targetOrder.returnFeeBdt,
+              codFeeBdt: params.codFeeBdt ?? targetOrder.codFeeBdt,
+              deliveredAt:
+                nextStatus === 'delivered' && !targetOrder.deliveredAt
+                  ? now
+                  : targetOrder.deliveredAt,
+              updatedAt: now,
+            })
+            .where(withTenantFilter(fcOrders, params.tenantId, eq(fcOrders.id, targetOrder.id)));
+
+          if (targetOrder.status !== nextStatus) {
+            if (nextStatus === 'delivered') {
+              await tx
+                .update(fcCustomers)
+                .set({
+                  ownDelivered: sql`${fcCustomers.ownDelivered} + 1`,
+                  updatedAt: now,
+                })
+                .where(
+                  withTenantFilter(
+                    fcCustomers,
+                    params.tenantId,
+                    eq(fcCustomers.id, targetOrder.customerId),
+                  ),
+                );
+            } else if (nextStatus === 'returned') {
+              await tx
+                .update(fcCustomers)
+                .set({
+                  ownReturned: sql`${fcCustomers.ownReturned} + 1`,
+                  updatedAt: now,
+                })
+                .where(
+                  withTenantFilter(
+                    fcCustomers,
+                    params.tenantId,
+                    eq(fcCustomers.id, targetOrder.customerId),
+                  ),
+                );
+            }
+          }
+        }
+
+        if (insertedEvent) {
+          await tx
+            .update(fcWebhookEvents)
+            .set({ processed: true })
+            .where(
+              withTenantFilter(
+                fcWebhookEvents,
+                params.tenantId,
+                eq(fcWebhookEvents.id, insertedEvent.id),
+              ),
+            );
+        }
+
+        return { duplicate: false, updatedOrderId: targetOrder?.id ?? null };
       }),
     );
   }

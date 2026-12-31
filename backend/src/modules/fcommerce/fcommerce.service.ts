@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import type { Env } from '../../config/env.js';
-import type { UserRole } from '../../db/types.js';
+import type { FcOrderStatus, UserRole } from '../../db/types.js';
 import { AppError } from '../../middleware/error-handler.js';
 import {
   AiOrderParserService,
@@ -12,7 +12,13 @@ import {
   normalizeBdPhone,
   normalizeDistrictAndZone,
 } from './bd-normalizer.service.js';
-import { encryptSecret, hashWebhookToken, resolveFcVaultKey } from './crypto.service.js';
+import {
+  decryptSecret,
+  encryptSecret,
+  hashWebhookToken,
+  resolveFcVaultKey,
+  verifyWebhookToken,
+} from './crypto.service.js';
 import type { FcEffectiveRole, RequestFcShopContext } from './fc-shop-context.js';
 import type {
   FcCourierAccountRecord,
@@ -23,6 +29,7 @@ import type {
   FcommerceRepository,
 } from './fcommerce.repository.js';
 import type {
+  BookOrderInput,
   CreateFcOrderInput,
   CreateFcShopInput,
   UpdateFcShopInput,
@@ -30,6 +37,12 @@ import type {
   UpdateSteadfastSettingsInput,
   UpsertTeamMemberInput,
 } from './fcommerce.schema.js';
+import { RiskEngineService, type RiskEvaluationResult } from './risk-engine.service.js';
+import {
+  SteadfastClient,
+  SteadfastHttpError,
+  type CourierFetchLike,
+} from './steadfast.client.js';
 
 export interface CourierStatusView {
   provider: string;
@@ -67,9 +80,27 @@ function toCourierStatusView(account: FcCourierAccountRecord | null): CourierSta
   };
 }
 
+const STEADFAST_STATUS_MAP = new Map<string, FcOrderStatus>([
+  ['in_review', 'booked'],
+  ['pending', 'booked'],
+  ['pickup_pending', 'booked'],
+  ['hold', 'in_transit'],
+  ['in_transit', 'in_transit'],
+  ['delivered', 'delivered'],
+  ['delivered_approval_pending', 'delivered'],
+  ['partial_delivered', 'partial_delivered'],
+  ['partial_delivered_approval_pending', 'partial_delivered'],
+  ['cancelled', 'cancelled'],
+  ['cancelled_approval_pending', 'cancelled'],
+  ['returned', 'returned'],
+  ['unknown', 'in_transit'],
+]);
+
 /** Coordinates F-Commerce shop onboarding, encrypted courier credentials, and team roles. */
 export class FcommerceService {
   private readonly aiParser: AiOrderParserService;
+  private readonly steadfastClient: SteadfastClient;
+  private readonly riskEngine: RiskEngineService;
 
   constructor(
     private readonly repository: FcommerceRepository,
@@ -78,8 +109,11 @@ export class FcommerceService {
       'NODE_ENV' | 'JWT_SECRET' | 'FC_KEYS_ENCRYPTION_KEY' | 'GEMINI_API_KEY' | 'OPENAI_API_KEY'
     >,
     fetchImpl?: FetchLike,
+    steadfastFetchImpl?: CourierFetchLike,
   ) {
     this.aiParser = new AiOrderParserService(env, fetchImpl);
+    this.steadfastClient = new SteadfastClient(steadfastFetchImpl);
+    this.riskEngine = new RiskEngineService(repository, this.steadfastClient, env);
   }
 
   async resolveShopContext(params: {
@@ -440,5 +474,189 @@ export class FcommerceService {
       throw new AppError(404, 'ORDER_NOT_FOUND', 'Order not found');
     }
     return updated;
+  }
+
+  async evaluatePhoneRisk(
+    tenantId: string,
+    shopId: string,
+    rawPhone: string,
+  ): Promise<RiskEvaluationResult> {
+    return this.riskEngine.evaluatePhone(tenantId, shopId, rawPhone);
+  }
+
+  async bookOrderToSteadfast(
+    tenantId: string,
+    context: RequestFcShopContext,
+    orderId: string,
+    actorUserId: string,
+    input: BookOrderInput,
+  ): Promise<{ order: FcOrderRecord; risk: RiskEvaluationResult }> {
+    const order = await this.repository.findOrderById(tenantId, context.shop.id, orderId);
+    if (!order) {
+      throw new AppError(404, 'ORDER_NOT_FOUND', 'Order not found');
+    }
+    if (order.consignmentId || order.status === 'booked' || order.status === 'delivered') {
+      throw new AppError(409, 'ORDER_ALREADY_BOOKED', 'Order has already been booked with courier');
+    }
+
+    const account = await this.repository.findCourierAccount(
+      tenantId,
+      context.shop.id,
+      STEADFAST_PROVIDER,
+    );
+    if (!account) {
+      throw new AppError(
+        400,
+        'COURIER_NOT_CONFIGURED',
+        'Configure Steadfast API credentials before booking orders',
+      );
+    }
+    if (!account.isValid || account.authErrorCount >= 3) {
+      throw new AppError(
+        423,
+        'COURIER_AUTH_LOCKED',
+        'Steadfast API credentials locked after 3 authentication failures; update keys in Settings',
+      );
+    }
+
+    const risk = await this.riskEngine.evaluatePhone(tenantId, context.shop.id, order.recipientPhone);
+
+    if (risk.riskLevel === 'red' && !order.advanceVerified) {
+      const hasOwnerOverride =
+        context.fcRole === 'owner' && Boolean(input.riskOverrideNote?.trim());
+      if (!hasOwnerOverride) {
+        throw new AppError(
+          422,
+          'RISK_GATE_ADVANCE_REQUIRED',
+          'High-risk order blocked: verify advance payment TrxID or provide an Owner override note',
+        );
+      }
+    }
+
+    const masterKey = resolveFcVaultKey(this.env);
+    const creds = {
+      apiKey: decryptSecret(account.apiKeyEnc, masterKey),
+      secretKey: decryptSecret(account.secretKeyEnc, masterKey),
+    };
+
+    const noteSummary = order.itemsJson.map((i) => `${i.name} x${i.qty}`).join(', ');
+    try {
+      const booking = await this.steadfastClient.createOrder(
+        {
+          invoice: order.invoiceCode,
+          recipientName: order.recipientName,
+          recipientPhone: order.recipientPhone,
+          recipientAddress: order.recipientAddress,
+          codAmount: order.codAmountBdt,
+          note: noteSummary,
+        },
+        creds,
+      );
+
+      if (account.authErrorCount > 0) {
+        await this.repository.resetCourierAuthErrors(tenantId, account.id);
+      }
+
+      const bookedOrder = await this.repository.markOrderBooked({
+        tenantId,
+        shopId: context.shop.id,
+        orderId: order.id,
+        actorUserId,
+        consignmentId: booking.consignmentId,
+        trackingCode: booking.trackingCode,
+        courierStatus: booking.status,
+        riskLevelSnapshot: risk.riskLevel,
+        riskOverrideNote: input.riskOverrideNote?.trim() ?? null,
+      });
+
+      if (!bookedOrder) {
+        throw new AppError(404, 'ORDER_NOT_FOUND', 'Order not found');
+      }
+
+      return { order: bookedOrder, risk };
+    } catch (err) {
+      if (err instanceof SteadfastHttpError && err.statusCode === 401) {
+        await this.repository.recordCourierAuthError(tenantId, account.id, 3);
+        throw new AppError(
+          401,
+          'COURIER_AUTH_FAILED',
+          'Steadfast rejected merchant API credentials',
+        );
+      }
+      if (err instanceof SteadfastHttpError) {
+        throw new AppError(502, err.code, err.message);
+      }
+      throw err;
+    }
+  }
+
+  async processSteadfastWebhook(params: {
+    shopId: string;
+    authorizationHeader: string | undefined;
+    payload: Record<string, unknown>;
+  }): Promise<{ ok: true; duplicate: boolean; updatedOrderId: string | null }> {
+    const rawHeader = params.authorizationHeader?.trim() ?? '';
+    const bearerToken = rawHeader.toLowerCase().startsWith('bearer ')
+      ? rawHeader.slice(7).trim()
+      : '';
+    if (!bearerToken) {
+      throw new AppError(401, 'WEBHOOK_UNAUTHORIZED', 'Missing webhook Bearer token');
+    }
+
+    const account = await this.repository.findCourierAccountByShopForWebhook(
+      params.shopId,
+      STEADFAST_PROVIDER,
+    );
+    if (!account || !account.webhookTokenHash) {
+      throw new AppError(401, 'WEBHOOK_UNAUTHORIZED', 'Invalid webhook configuration');
+    }
+
+    if (!verifyWebhookToken(bearerToken, account.webhookTokenHash)) {
+      throw new AppError(401, 'WEBHOOK_UNAUTHORIZED', 'Invalid webhook Bearer token');
+    }
+
+    const rawStatus =
+      typeof params.payload['status'] === 'string'
+        ? params.payload['status']
+        : typeof params.payload['delivery_status'] === 'string'
+          ? params.payload['delivery_status']
+          : 'unknown';
+    const normalizedCourierStatus = rawStatus.trim().toLowerCase();
+    const mappedStatus = STEADFAST_STATUS_MAP.get(normalizedCourierStatus) ?? null;
+
+    const consignmentId =
+      params.payload['consignment_id'] !== undefined && params.payload['consignment_id'] !== null
+        ? String(params.payload['consignment_id'])
+        : null;
+    const invoiceCode =
+      typeof params.payload['invoice'] === 'string' ? params.payload['invoice'].trim() : null;
+
+    const canonicalKey = consignmentId
+      ? `${params.shopId}:${consignmentId}:${normalizedCourierStatus}`
+      : `${params.shopId}:${crypto
+          .createHash('sha256')
+          .update(JSON.stringify(params.payload))
+          .digest('hex')}`;
+
+    const toIntOrNull = (val: unknown): number | null => {
+      const n = Number(val);
+      return Number.isFinite(n) && n >= 0 ? Math.round(n) : null;
+    };
+
+    const result = await this.repository.recordAndApplyWebhookEvent({
+      tenantId: account.tenantId,
+      shopId: params.shopId,
+      dedupeKey: canonicalKey,
+      payload: params.payload,
+      consignmentId,
+      invoiceCode,
+      mappedStatus,
+      courierStatus: normalizedCourierStatus,
+      courierFeeBdt: toIntOrNull(params.payload['delivery_charge']),
+      returnFeeBdt: toIntOrNull(params.payload['return_charge']),
+      codFeeBdt: toIntOrNull(params.payload['cod_charge']),
+    });
+
+    return { ok: true, ...result };
   }
 }

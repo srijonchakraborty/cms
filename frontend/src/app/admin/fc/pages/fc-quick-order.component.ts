@@ -5,13 +5,22 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 import type { SiteCategory } from '../../../core/models/cms.models';
 import { CmsApiService } from '../../../core/services/cms-api.service';
-import type { FcDuplicateWarning, FcShop, FcWebsiteOrder } from '../fc.models';
+import { DuplicateAlertComponent } from '../components/duplicate-alert.component';
+import { RiskBadgeComponent } from '../components/risk-badge.component';
+import type { FcDuplicateWarning, FcRiskEvaluation, FcShop, FcWebsiteOrder } from '../fc.models';
 import { FcApiService } from '../services/fc-api.service';
 
 @Component({
   selector: 'app-fc-quick-order',
   standalone: true,
-  imports: [FormsModule, ReactiveFormsModule, RouterLink, TranslatePipe],
+  imports: [
+    FormsModule,
+    ReactiveFormsModule,
+    RouterLink,
+    TranslatePipe,
+    DuplicateAlertComponent,
+    RiskBadgeComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page-head">
@@ -22,12 +31,10 @@ import { FcApiService } from '../services/fc-api.service';
       <a class="studio-btn" routerLink="/admin/fc/orders">{{ 'fc.nav.orders' | t }}</a>
     </div>
 
-    @if (duplicateWarning(); as dup) {
-      <div class="studio-card warn-banner">
-        Duplicate Phone Alert: Recent order <strong>{{ dup.recentInvoiceCode }}</strong> exists within
-        {{ shop()?.dupWindowHours ?? 48 }}h.
-      </div>
-    }
+    <app-fc-duplicate-alert
+      [warning]="duplicateWarning()"
+      [windowHours]="shop()?.dupWindowHours ?? 48"
+    />
     @if (savedInvoice()) {
       <div class="studio-card success-banner">
         Order <strong>{{ savedInvoice() }}</strong> created!
@@ -129,7 +136,23 @@ import { FcApiService } from '../services/fc-api.service';
           </div>
           <div class="field">
             <label for="qo-phone">Phone (01XXXXXXXXX)</label>
-            <input id="qo-phone" class="studio-input" formControlName="recipientPhone" type="text" />
+            <div style="display: flex; gap: 6px;">
+              <input id="qo-phone" class="studio-input" formControlName="recipientPhone" type="text" />
+              <button
+                type="button"
+                class="studio-btn"
+                [disabled]="checkingRisk() || !orderForm.getRawValue().recipientPhone.trim()"
+                (click)="checkPhoneRisk()"
+              >
+                {{ checkingRisk() ? '...' : 'Risk' }}
+              </button>
+            </div>
+            @if (riskPreview(); as risk) {
+              <div class="small" style="display: flex; align-items: center; gap: 6px; margin-top: 4px;">
+                <app-fc-risk-badge [level]="risk.riskLevel" [score]="risk.score" />
+                <span class="muted">{{ risk.message }}</span>
+              </div>
+            }
           </div>
         </div>
 
@@ -243,10 +266,12 @@ export class FcQuickOrderComponent implements OnInit {
   readonly sourceSubmissionId = signal<string | null>(null);
 
   readonly parsing = signal(false);
+  readonly checkingRisk = signal(false);
   readonly saving = signal(false);
   readonly error = signal<string | null>(null);
   readonly savedInvoice = signal<string | null>(null);
   readonly duplicateWarning = signal<FcDuplicateWarning | null>(null);
+  readonly riskPreview = signal<FcRiskEvaluation | null>(null);
 
   readonly orderForm = this.fb.nonNullable.group({
     recipientName: ['', [Validators.required, Validators.minLength(2)]],
@@ -364,6 +389,23 @@ export class FcQuickOrderComponent implements OnInit {
 
   applyCatalogCategory(catName: string): void {
     this.orderForm.patchValue({ itemName: catName });
+  }
+
+  checkPhoneRisk(): void {
+    const phone = this.orderForm.getRawValue().recipientPhone.trim();
+    if (!phone || this.checkingRisk()) {
+      return;
+    }
+    this.checkingRisk.set(true);
+    this.fcApi.evaluateRisk(phone).subscribe({
+      next: (res) => {
+        this.riskPreview.set(res);
+        this.checkingRisk.set(false);
+      },
+      error: () => {
+        this.checkingRisk.set(false);
+      },
+    });
   }
 
   onZoneChanged(): void {

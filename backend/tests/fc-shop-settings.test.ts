@@ -7,6 +7,7 @@ import { decryptSecret, resolveFcVaultKey, verifyWebhookToken } from '../src/mod
 import type {
   FcCourierAccountRecord,
   FcCustomerRecord,
+  FcFraudScoreCacheRecord,
   FcOrderRecord,
   FcShopMemberRecord,
   FcShopRecord,
@@ -249,6 +250,36 @@ class MemoryFcommerceStore implements FcommerceRepository {
 
   async listWebsiteOrderSubmissions(): Promise<FcWebsiteSubmissionItem[]> {
     return [];
+  }
+
+  async findCustomerByPhone(): Promise<FcCustomerRecord | null> {
+    return null;
+  }
+
+  async findFraudCache(): Promise<FcFraudScoreCacheRecord | null> {
+    return null;
+  }
+
+  async upsertFraudCache(): Promise<FcFraudScoreCacheRecord> {
+    throw new Error('Not used');
+  }
+
+  async recordCourierAuthError(): Promise<FcCourierAccountRecord | null> {
+    return null;
+  }
+
+  async resetCourierAuthErrors(): Promise<void> {}
+
+  async markOrderBooked(): Promise<FcOrderRecord | null> {
+    return null;
+  }
+
+  async findCourierAccountByShopForWebhook(): Promise<FcCourierAccountRecord | null> {
+    return null;
+  }
+
+  async recordAndApplyWebhookEvent(): Promise<{ duplicate: boolean; updatedOrderId: string | null }> {
+    return { duplicate: false, updatedOrderId: null };
   }
 }
 

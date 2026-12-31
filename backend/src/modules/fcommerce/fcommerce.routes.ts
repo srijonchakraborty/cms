@@ -1,18 +1,19 @@
 import { Router } from 'express';
 import type { Env } from '../../config/env.js';
 import { createRequireAuth, requireRole } from '../../middleware/auth.js';
-import { createHeavyOpRateLimiter } from '../../middleware/rate-limit.js';
+import { createBurstRateLimiter, createHeavyOpRateLimiter } from '../../middleware/rate-limit.js';
 import { createResolveFcShop, requireFcRole } from './fc-shop-context.js';
 import { FcommerceController } from './fcommerce.controller.js';
 import type { FcommerceService } from './fcommerce.service.js';
 
-/** Express router for `/api/v1/fc` shop, courier settings, team, and order endpoints. */
+/** Express router for `/api/v1/fc` shop, courier settings, team, orders, risk & webhooks. */
 export function createFcommerceRouter(service: FcommerceService, env: Env): Router {
   const router = Router();
   const controller = new FcommerceController(service);
   const requireAuth = createRequireAuth(env);
   const resolveFcShop = createResolveFcShop(service);
   const heavyLimiter = createHeavyOpRateLimiter(env.NODE_ENV === 'test' ? 500 : 30);
+  const webhookLimiter = createBurstRateLimiter(env.NODE_ENV === 'test' ? 200 : 30);
 
   router.post(
     '/shops',
@@ -84,6 +85,18 @@ export function createFcommerceRouter(service: FcommerceService, env: Env): Rout
     requireFcRole('owner', 'moderator'),
     controller.updateOrderAdvance,
   );
+  router.get('/risk/:phone', heavyLimiter, requireAuth, resolveFcShop, controller.evaluateRisk);
+  router.post(
+    '/orders/:id/book',
+    heavyLimiter,
+    requireAuth,
+    resolveFcShop,
+    requireFcRole('owner', 'moderator'),
+    controller.bookOrder,
+  );
+
+  // Public server-to-server webhook verified with per-shop Bearer token (CSRF-exempt in csrf.ts)
+  router.post('/webhooks/steadfast/:shopId', webhookLimiter, controller.handleSteadfastWebhook);
 
   return router;
 }
