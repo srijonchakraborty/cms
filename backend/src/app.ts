@@ -31,7 +31,16 @@ import {
   createSiteCategoriesRouter,
 } from './modules/categories/categories.routes.js';
 import { CategoriesService } from './modules/categories/categories.service.js';
-import { DrizzleFormsRepository, type FormsRepository } from './modules/forms/forms.repository.js';
+import {
+  DrizzleFormsRepository,
+  type FormsRepository,
+} from './modules/forms/forms.repository.js';
+import {
+  DrizzleFcommerceRepository,
+  type FcommerceRepository,
+} from './modules/fcommerce/fcommerce.repository.js';
+import { createFcommerceRouter } from './modules/fcommerce/fcommerce.routes.js';
+import { FcommerceService } from './modules/fcommerce/fcommerce.service.js';
 import {
   createPublicFormsRouter,
   createSiteSubmissionsRouter,
@@ -115,6 +124,7 @@ export interface AppDependencies {
   mediaRepository?: MediaRepository;
   mediaStorage?: MediaStorageProvider;
   formsRepository?: FormsRepository;
+  fcommerceRepository?: FcommerceRepository;
   templatesRepository?: TemplatesRepository;
   socialFetch?: FetchLike;
   rateLimitOverrides?: {
@@ -302,6 +312,11 @@ export function createApp(env: Env, deps?: AppDependencies): Express {
   app.use('/api/v1/media', createMediaRouter(mediaService, env));
   app.use('/api/v1/trash', governanceRoutes.trashRouter);
   app.use('/api/v1/audit-logs', governanceRoutes.auditRouter);
+
+  const fcommerceRepository =
+    deps?.fcommerceRepository ?? new DrizzleFcommerceRepository(getDb());
+  const fcommerceService = new FcommerceService(fcommerceRepository, env);
+  app.use('/api/v1/fc', createFcommerceRouter(fcommerceService, env));
 
   // Public published-only routes
   const publicRepository = deps?.publicRepository ?? new DrizzlePublicRepository(getDb());
