@@ -3,7 +3,15 @@ export type PageStatus = 'draft' | 'published';
 
 export interface PageBlock {
   id: string;
-  type: 'hero' | 'text' | 'image' | 'gallery' | 'button' | 'contact_form' | 'footer';
+  type:
+    | 'hero'
+    | 'text'
+    | 'image'
+    | 'gallery'
+    | 'button'
+    | 'contact_form'
+    | 'footer'
+    | 'facebook_post';
   props: Record<string, unknown>;
 }
 

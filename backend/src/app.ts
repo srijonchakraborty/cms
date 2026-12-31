@@ -77,6 +77,8 @@ import { PublicService } from './modules/public/public.service.js';
 import { DrizzleSitesRepository, type SitesRepository } from './modules/sites/sites.repository.js';
 import { createSitesRouter } from './modules/sites/sites.routes.js';
 import { SitesService } from './modules/sites/sites.service.js';
+import { createSiteSocialRouter } from './modules/social/social.routes.js';
+import { SocialService, type FetchLike } from './modules/social/social.service.js';
 import {
   DrizzleTenantsRepository,
   type TenantsRepository,
@@ -109,6 +111,7 @@ export interface AppDependencies {
   mediaStorage?: MediaStorageProvider;
   formsRepository?: FormsRepository;
   templatesRepository?: TemplatesRepository;
+  socialFetch?: FetchLike;
 }
 
 export function createApp(env: Env, deps?: AppDependencies): Express {
@@ -250,12 +253,19 @@ export function createApp(env: Env, deps?: AppDependencies): Express {
   const templatesRepository = deps?.templatesRepository ?? new DrizzleTemplatesRepository(getDb());
   const templatesService = new TemplatesService(templatesRepository);
   const templatesRoutes = createTemplatesRoutes(templatesService, env);
+  const socialService = new SocialService(
+    sitesRepository,
+    pagesRepository,
+    governanceRepository,
+    deps?.socialFetch,
+  );
 
   app.post('/api/v1/sites/from-template', ...templatesRoutes.createFromTemplateHandler);
   app.use('/api/v1/sites/:siteId/pages', createSitePagesRouter(pagesService, env));
   app.use('/api/v1/sites/:siteId/menus', createSiteMenusRouter(menusService, env));
   app.use('/api/v1/sites/:siteId/categories', createSiteCategoriesRouter(categoriesService, env));
   app.use('/api/v1/sites/:siteId/languages', createSiteLanguagesRouter(languagesService, env));
+  app.use('/api/v1/sites/:siteId/facebook', createSiteSocialRouter(socialService, env));
   app.use('/api/v1/sites/:siteId/media', createSiteMediaRouter(mediaService, env));
   app.use('/api/v1/sites/:siteId/forms/submissions', createSiteSubmissionsRouter(formsService, env));
   app.post('/api/v1/sites/:id/restore', ...governanceRoutes.restoreSiteHandler);

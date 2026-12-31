@@ -158,6 +158,53 @@ const footerBlockSchema = z
   })
   .strict();
 
+const FACEBOOK_HOSTNAMES = new Set([
+  'facebook.com',
+  'www.facebook.com',
+  'm.facebook.com',
+  'mbasic.facebook.com',
+  'fb.com',
+  'www.fb.com',
+  'fb.watch',
+]);
+
+export const safeFacebookUrlSchema = z
+  .string()
+  .trim()
+  .max(2048, 'URL too long')
+  .refine((val) => {
+    try {
+      const parsed = new URL(val);
+      return (
+        (parsed.protocol === 'https:' || parsed.protocol === 'http:') &&
+        FACEBOOK_HOSTNAMES.has(parsed.hostname.toLowerCase())
+      );
+    } catch {
+      return false;
+    }
+  }, 'Must be a valid Facebook post or page URL (facebook.com / fb.com / fb.watch)');
+
+const facebookPostBlockSchema = z
+  .object({
+    id: blockIdSchema,
+    type: z.literal('facebook_post'),
+    props: z
+      .object({
+        heading: z.string().trim().max(200).optional(),
+        authorName: z.string().trim().min(1).max(120),
+        authorAvatarUrl: safeHttpUrlSchema.optional(),
+        postUrl: safeFacebookUrlSchema,
+        publishedDate: z.string().trim().max(60).optional(),
+        caption: z.string().trim().min(1).max(4000),
+        imageUrl: safeHttpUrlSchema.optional(),
+        imageAlt: z.string().trim().max(300).optional(),
+        ctaLabel: z.string().trim().max(60).optional(),
+        displayStyle: z.enum(['card', 'featured']).optional(),
+      })
+      .strict(),
+  })
+  .strict();
+
 export const pageBlockSchema = z.discriminatedUnion('type', [
   heroBlockSchema,
   textBlockSchema,
@@ -166,6 +213,7 @@ export const pageBlockSchema = z.discriminatedUnion('type', [
   buttonBlockSchema,
   contactFormBlockSchema,
   footerBlockSchema,
+  facebookPostBlockSchema,
 ]);
 
 export const pageBlocksArraySchema = z
