@@ -102,6 +102,11 @@ export const reviewSubscriptionSchema = z
   })
   .strict();
 
+export const publicParcelTrackQuerySchema = z.object({
+  invoice: z.string().trim().min(3, 'Invoice code is required').max(100),
+  phoneLast4: z.string().trim().regex(/^\d{4}$/, 'Last 4 digits of phone required'),
+});
+
 export type CreateFcShopInput = z.infer<typeof createFcShopSchema>;
 export type UpdateFcShopInput = z.infer<typeof updateFcShopSchema>;
 export type UpdateSteadfastSettingsInput = z.infer<typeof updateSteadfastSettingsSchema>;

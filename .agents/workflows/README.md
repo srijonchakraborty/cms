@@ -10,3 +10,4 @@ Operational and development workflows for every feature in the Website Builder C
 6. [SEO Optimization Workflow](./seo-workflow.md) — Site-wide defaults, page SEO audit, SERP preview, sitemap, and robots.txt.
 7. [Multi-Language (i18n) Workflow](./i18n-workflow.md) — English, Bangla, and dynamically adding future languages across CMS and public sites.
 8. [Auth & Governance Workflow](./auth-governance-workflow.md) — Invite-only onboarding, 2FA, RBAC, trash/restore, audit logs, and data export.
+9. [F-Commerce & COD Tracker Workflow](./fcommerce-workflow.md) — Paste-to-order AI, Steadfast fraud checks, webhooks, COD reconciliation, and public calculator.

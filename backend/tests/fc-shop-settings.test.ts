@@ -307,6 +307,10 @@ class MemoryFcommerceStore implements FcommerceRepository {
   async reviewSubscriptionForAdmin(): Promise<FcSubscriptionRecord | null> {
     return null;
   }
+
+  async findPublicOrderByInvoice() {
+    return null;
+  }
 }
 
 async function authHeaders(

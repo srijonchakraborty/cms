@@ -6,6 +6,7 @@ import {
   createFcOrderSchema,
   createFcShopSchema,
   parseOrderSchema,
+  publicParcelTrackQuerySchema,
   reviewSubscriptionSchema,
   subscriptionRequestSchema,
   updateFcShopSchema,
@@ -439,6 +440,16 @@ export class FcommerceController {
       const subId = uuidParamSchema.parse(req.params['id']);
       const input = reviewSubscriptionSchema.parse(req.body);
       const data = await this.service.reviewSubscription(subId, req.auth.userId, input);
+      res.status(200).json({ data });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  trackPublicParcel = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const query = publicParcelTrackQuerySchema.parse(req.query);
+      const data = await this.service.trackParcelPublic(query);
       res.status(200).json({ data });
     } catch (err) {
       next(err);

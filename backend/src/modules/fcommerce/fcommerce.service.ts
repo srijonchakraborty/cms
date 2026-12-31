@@ -784,4 +784,30 @@ export class FcommerceService {
     }
     return updated;
   }
+
+  async trackParcelPublic(params: {
+    invoice: string;
+    phoneLast4: string;
+  }): Promise<{
+    invoiceCode: string;
+    status: FcOrderStatus;
+    courierStatus: string | null;
+    trackingCode: string | null;
+    deliveryZone: string;
+    updatedAt: Date;
+  }> {
+    const row = await this.repository.findPublicOrderByInvoice(params.invoice);
+    if (!row || !row.recipientPhone.endsWith(params.phoneLast4)) {
+      throw new AppError(404, 'PARCEL_NOT_FOUND', 'No matching parcel found for invoice and phone');
+    }
+    // Never expose customer name, full phone, address, or financial totals publicly
+    return {
+      invoiceCode: row.invoiceCode,
+      status: row.status,
+      courierStatus: row.courierStatus,
+      trackingCode: row.trackingCode,
+      deliveryZone: row.deliveryZone,
+      updatedAt: row.updatedAt,
+    };
+  }
 }

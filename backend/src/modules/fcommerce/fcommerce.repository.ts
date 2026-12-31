@@ -387,6 +387,15 @@ export interface FcommerceRepository {
     status: 'active' | 'rejected';
     periodDays: number;
   }): Promise<FcSubscriptionRecord | null>;
+  findPublicOrderByInvoice(invoiceCode: string): Promise<{
+    invoiceCode: string;
+    recipientPhone: string;
+    status: FcOrderStatus;
+    courierStatus: string | null;
+    trackingCode: string | null;
+    deliveryZone: FcDeliveryZone;
+    updatedAt: Date;
+  } | null>;
 }
 
 /** Drizzle implementation of F-Commerce shop, courier vault, and team persistence. */
@@ -1629,6 +1638,39 @@ export class DrizzleFcommerceRepository implements FcommerceRepository {
 
         return updated as FcSubscriptionRecord;
       });
+    });
+  }
+
+  async findPublicOrderByInvoice(invoiceCode: string): Promise<{
+    invoiceCode: string;
+    recipientPhone: string;
+    status: FcOrderStatus;
+    courierStatus: string | null;
+    trackingCode: string | null;
+    deliveryZone: FcDeliveryZone;
+    updatedAt: Date;
+  } | null> {
+    return withDbRetry(async () => {
+      const rows = await this.db
+        .select({
+          invoiceCode: fcOrders.invoiceCode,
+          recipientPhone: fcOrders.recipientPhone,
+          status: fcOrders.status,
+          courierStatus: fcOrders.courierStatus,
+          trackingCode: fcOrders.trackingCode,
+          deliveryZone: fcOrders.deliveryZone,
+          updatedAt: fcOrders.updatedAt,
+        })
+        .from(fcOrders)
+        .where(eq(fcOrders.invoiceCode, invoiceCode))
+        .limit(1);
+      const row = rows[0];
+      if (!row) return null;
+      return {
+        ...row,
+        status: row.status as FcOrderStatus,
+        deliveryZone: row.deliveryZone as FcDeliveryZone,
+      };
     });
   }
 }

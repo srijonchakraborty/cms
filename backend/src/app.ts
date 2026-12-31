@@ -39,7 +39,7 @@ import {
   DrizzleFcommerceRepository,
   type FcommerceRepository,
 } from './modules/fcommerce/fcommerce.repository.js';
-import { createFcommerceRouter } from './modules/fcommerce/fcommerce.routes.js';
+import { createFcommerceRouter, createPublicFcommerceRouter } from './modules/fcommerce/fcommerce.routes.js';
 import { FcommerceService } from './modules/fcommerce/fcommerce.service.js';
 import type { CourierFetchLike } from './modules/fcommerce/steadfast.client.js';
 import {
@@ -328,6 +328,10 @@ export function createApp(env: Env, deps?: AppDependencies): Express {
   // Public published-only routes
   const publicRepository = deps?.publicRepository ?? new DrizzlePublicRepository(getDb());
   const publicService = new PublicService(publicRepository, env);
+  app.use(
+    '/api/v1/public/fc',
+    createPublicFcommerceRouter(fcommerceService, env, deps?.rateLimitOverrides?.publicReadMax),
+  );
   app.use('/api/v1/public/sites/:slug/forms', createPublicFormsRouter(formsService, env));
   app.use(
     '/api/v1/public',
