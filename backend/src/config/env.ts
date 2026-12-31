@@ -12,6 +12,12 @@ export const envSchema = z.object({
   COOKIE_DOMAIN: z.string().min(1).optional(),
   FRONTEND_URL: z.string().url('FRONTEND_URL must be a valid URL'),
   CLOUDINARY_URL: z.string().min(1).optional(),
+  FC_KEYS_ENCRYPTION_KEY: z
+    .string()
+    .regex(/^[0-9a-fA-F]{64}$/, 'FC_KEYS_ENCRYPTION_KEY must be a 64-character hex string')
+    .optional(),
+  GEMINI_API_KEY: z.string().min(1).optional(),
+  OPENAI_API_KEY: z.string().min(1).optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;
