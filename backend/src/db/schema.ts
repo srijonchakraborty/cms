@@ -1,6 +1,8 @@
 import {
   bigint,
   boolean,
+  date,
+  doublePrecision,
   index,
   integer,
   jsonb,
@@ -13,6 +15,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import type {
   CategoryTranslation,
+  FcOrderItem,
   MenuItem,
   PageBlock,
   SiteSettings,
@@ -381,6 +384,274 @@ export const siteTemplates = pgTable('site_templates', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+export const fcShops = pgTable(
+  'fc_shops',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    siteId: uuid('site_id').references(() => sites.id, { onDelete: 'set null' }),
+    ownerCmsUserId: uuid('owner_cms_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    dhakaFeeBdt: integer('dhaka_fee_bdt').notNull().default(70),
+    outsideFeeBdt: integer('outside_fee_bdt').notNull().default(130),
+    dupWindowHours: integer('dup_window_hours').notNull().default(48),
+    plan: text('plan').notNull().default('trial'),
+    trialEndsAt: timestamp('trial_ends_at', { withTimezone: true }).notNull(),
+    subscriptionEnds: timestamp('subscription_ends', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_fc_shops_tenant_id').on(table.tenantId),
+    index('idx_fc_shops_site_id').on(table.siteId),
+  ],
+);
+
+export const fcShopMembers = pgTable(
+  'fc_shop_members',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    shopId: uuid('shop_id')
+      .notNull()
+      .references(() => fcShops.id, { onDelete: 'cascade' }),
+    cmsUserId: uuid('cms_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    displayName: text('display_name').notNull(),
+    role: text('role').notNull().default('moderator'),
+    isActive: boolean('is_active').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_fc_shop_members_tenant_id').on(table.tenantId),
+    uniqueIndex('idx_fc_shop_members_shop_user').on(table.shopId, table.cmsUserId),
+  ],
+);
+
+export const fcCourierAccounts = pgTable(
+  'fc_courier_accounts',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    shopId: uuid('shop_id')
+      .notNull()
+      .references(() => fcShops.id, { onDelete: 'cascade' }),
+    provider: text('provider').notNull().default('steadfast'),
+    apiKeyEnc: text('api_key_enc').notNull(),
+    secretKeyEnc: text('secret_key_enc').notNull(),
+    webhookTokenHash: text('webhook_token_hash'),
+    authErrorCount: integer('auth_error_count').notNull().default(0),
+    lastAuthErrorAt: timestamp('last_auth_error_at', { withTimezone: true }),
+    isValid: boolean('is_valid').notNull().default(true),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_fc_courier_accounts_tenant_id').on(table.tenantId),
+    uniqueIndex('idx_fc_courier_accounts_shop_provider').on(table.shopId, table.provider),
+  ],
+);
+
+export const fcCustomers = pgTable(
+  'fc_customers',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    shopId: uuid('shop_id')
+      .notNull()
+      .references(() => fcShops.id, { onDelete: 'cascade' }),
+    phoneNormalized: text('phone_normalized').notNull(),
+    name: text('name'),
+    defaultDistrict: text('default_district'),
+    defaultAddress: text('default_address'),
+    ownTotalOrders: integer('own_total_orders').notNull().default(0),
+    ownDelivered: integer('own_delivered').notNull().default(0),
+    ownReturned: integer('own_returned').notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_fc_customers_tenant_id').on(table.tenantId),
+    uniqueIndex('idx_fc_customers_shop_phone').on(table.shopId, table.phoneNormalized),
+  ],
+);
+
+export const fcFraudScoreCache = pgTable(
+  'fc_fraud_score_cache',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    shopId: uuid('shop_id')
+      .notNull()
+      .references(() => fcShops.id, { onDelete: 'cascade' }),
+    phoneNormalized: text('phone_normalized').notNull(),
+    score: integer('score'),
+    riskLevel: text('risk_level').notNull().default('unknown'),
+    deliveryRatio: doublePrecision('delivery_ratio'),
+    returnRatio: doublePrecision('return_ratio'),
+    cancellationRatio: doublePrecision('cancellation_ratio'),
+    volumeBand: text('volume_band'),
+    rawResponse: jsonb('raw_response').$type<Record<string, unknown>>(),
+    checkedAt: timestamp('checked_at', { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    index('idx_fc_fraud_cache_tenant_id').on(table.tenantId),
+    uniqueIndex('idx_fc_fraud_cache_shop_phone').on(table.shopId, table.phoneNormalized),
+    index('idx_fc_fraud_cache_expires_at').on(table.expiresAt),
+  ],
+);
+
+export const fcOrders = pgTable(
+  'fc_orders',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    shopId: uuid('shop_id')
+      .notNull()
+      .references(() => fcShops.id, { onDelete: 'cascade' }),
+    sourceSubmissionId: uuid('source_submission_id').references(() => formSubmissions.id, {
+      onDelete: 'set null',
+    }),
+    invoiceCode: text('invoice_code').notNull(),
+    customerId: uuid('customer_id')
+      .notNull()
+      .references(() => fcCustomers.id, { onDelete: 'restrict' }),
+    createdByUserId: uuid('created_by_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    approvedByUserId: uuid('approved_by_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    rawMessage: text('raw_message'),
+    recipientName: text('recipient_name').notNull(),
+    recipientPhone: text('recipient_phone').notNull(),
+    district: text('district'),
+    recipientAddress: text('recipient_address').notNull(),
+    deliveryZone: text('delivery_zone').notNull().default('outside'),
+    itemsJson: jsonb('items_json').$type<FcOrderItem[]>().notNull().default([]),
+    subtotalBdt: integer('subtotal_bdt').notNull(),
+    deliveryChargeBdt: integer('delivery_charge_bdt').notNull().default(0),
+    advancePaidBdt: integer('advance_paid_bdt').notNull().default(0),
+    advanceTrxId: text('advance_trx_id'),
+    advanceVerified: boolean('advance_verified').notNull().default(false),
+    codAmountBdt: integer('cod_amount_bdt').notNull(),
+    cogsBdt: integer('cogs_bdt').notNull().default(0),
+    riskLevelSnapshot: text('risk_level_snapshot'),
+    riskOverrideNote: text('risk_override_note'),
+    status: text('status').notNull().default('draft'),
+    consignmentId: text('consignment_id'),
+    trackingCode: text('tracking_code'),
+    courierStatus: text('courier_status'),
+    courierFeeBdt: integer('courier_fee_bdt').notNull().default(0),
+    returnFeeBdt: integer('return_fee_bdt').notNull().default(0),
+    codFeeBdt: integer('cod_fee_bdt').notNull().default(0),
+    bookedAt: timestamp('booked_at', { withTimezone: true }),
+    deliveredAt: timestamp('delivered_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_fc_orders_tenant_id').on(table.tenantId),
+    index('idx_fc_orders_shop_status').on(table.shopId, table.status),
+    index('idx_fc_orders_shop_phone_created').on(
+      table.shopId,
+      table.recipientPhone,
+      table.createdAt,
+    ),
+    uniqueIndex('idx_fc_orders_shop_invoice').on(table.shopId, table.invoiceCode),
+  ],
+);
+
+export const fcPayouts = pgTable(
+  'fc_payouts',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    shopId: uuid('shop_id')
+      .notNull()
+      .references(() => fcShops.id, { onDelete: 'cascade' }),
+    provider: text('provider').notNull().default('steadfast'),
+    externalPaymentId: text('external_payment_id').notNull(),
+    payoutDate: date('payout_date'),
+    expectedBdt: integer('expected_bdt').notNull().default(0),
+    receivedBdt: integer('received_bdt').notNull().default(0),
+    discrepancyBdt: integer('discrepancy_bdt').notNull().default(0),
+    status: text('status').notNull().default('pending'),
+    rawPayload: jsonb('raw_payload').$type<Record<string, unknown>>(),
+    syncedAt: timestamp('synced_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_fc_payouts_tenant_id').on(table.tenantId),
+    uniqueIndex('idx_fc_payouts_shop_ext').on(table.shopId, table.provider, table.externalPaymentId),
+  ],
+);
+
+export const fcWebhookEvents = pgTable(
+  'fc_webhook_events',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    shopId: uuid('shop_id')
+      .notNull()
+      .references(() => fcShops.id, { onDelete: 'cascade' }),
+    dedupeKey: text('dedupe_key').notNull(),
+    payload: jsonb('payload').$type<Record<string, unknown>>().notNull(),
+    processed: boolean('processed').notNull().default(false),
+    errorMsg: text('error_msg'),
+    receivedAt: timestamp('received_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_fc_webhook_events_tenant_id').on(table.tenantId),
+    uniqueIndex('idx_fc_webhook_events_dedupe').on(table.dedupeKey),
+  ],
+);
+
+export const fcSubscriptions = pgTable(
+  'fc_subscriptions',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    shopId: uuid('shop_id')
+      .notNull()
+      .references(() => fcShops.id, { onDelete: 'cascade' }),
+    plan: text('plan').notNull(),
+    amountBdt: integer('amount_bdt').notNull(),
+    method: text('method').notNull(),
+    trxId: text('trx_id').notNull(),
+    status: text('status').notNull().default('pending'),
+    reviewedByUserId: uuid('reviewed_by_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    periodEnd: timestamp('period_end', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_fc_subscriptions_tenant_id').on(table.tenantId),
+    index('idx_fc_subscriptions_shop_status').on(table.shopId, table.status),
+  ],
+);
+
 export const schema = {
   userRoleEnum,
   pageStatusEnum,
@@ -401,4 +672,13 @@ export const schema = {
   domains,
   auditLogs,
   siteTemplates,
+  fcShops,
+  fcShopMembers,
+  fcCourierAccounts,
+  fcCustomers,
+  fcFraudScoreCache,
+  fcOrders,
+  fcPayouts,
+  fcWebhookEvents,
+  fcSubscriptions,
 };

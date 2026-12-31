@@ -80,3 +80,26 @@ export interface TemplatePageDefinition {
   sortOrder: number;
   blocks: PageBlock[];
 }
+
+export type FcShopPlan = 'trial' | 'starter' | 'growth';
+export type FcMemberRole = 'owner' | 'moderator';
+export type FcRiskLevel = 'green' | 'yellow' | 'red' | 'unknown';
+export type FcDeliveryZone = 'dhaka' | 'outside';
+export type FcOrderStatus =
+  | 'draft'
+  | 'hold_advance'
+  | 'ready_to_book'
+  | 'booked'
+  | 'in_transit'
+  | 'delivered'
+  | 'partial_delivered'
+  | 'returned'
+  | 'cancelled';
+export type FcSubscriptionStatus = 'pending' | 'active' | 'rejected';
+
+export interface FcOrderItem {
+  name: string;
+  qty: number;
+  unitPriceBdt: number;
+  cogsBdt?: number;
+}
