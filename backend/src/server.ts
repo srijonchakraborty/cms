@@ -11,6 +11,12 @@ const server = app.listen(env.PORT, () => {
   logger.info({ port: env.PORT, env: env.NODE_ENV }, 'CMS API server listening');
 });
 
+// Slowloris & HTTP flood connection hardening
+server.requestTimeout = 30_000;
+server.headersTimeout = 15_000;
+server.keepAliveTimeout = 5_000;
+server.maxHeadersCount = 100;
+
 function shutdown(signal: string): void {
   logger.info({ signal }, 'Shutting down server');
   server.close(() => {

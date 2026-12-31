@@ -7,7 +7,12 @@ import type { Env } from './config/env.js';
 import { createDb, type Database } from './db/client.js';
 import { createCsrfMiddleware } from './middleware/csrf.js';
 import { AppError, createErrorHandler } from './middleware/error-handler.js';
-import { createGlobalRateLimiter } from './middleware/rate-limit.js';
+import {
+  createBurstRateLimiter,
+  createGlobalRateLimiter,
+  createWriteRateLimiter,
+} from './middleware/rate-limit.js';
+import { createQueryAbuseGuard, noStoreSensitiveHeaders } from './middleware/security.js';
 import {
   DrizzleAccountsRepository,
   type AccountsRepository,
@@ -112,11 +117,20 @@ export interface AppDependencies {
   formsRepository?: FormsRepository;
   templatesRepository?: TemplatesRepository;
   socialFetch?: FetchLike;
+  rateLimitOverrides?: {
+    burstMax?: number;
+    globalMax?: number;
+    writeMax?: number;
+    publicReadMax?: number;
+  };
 }
 
 export function createApp(env: Env, deps?: AppDependencies): Express {
   const app = express();
   const isProduction = env.NODE_ENV === 'production';
+  const isTest = env.NODE_ENV === 'test';
+
+  app.disable('x-powered-by');
 
   // Trust first proxy (Render / reverse proxy) so rate limiting and secure cookies work
   app.set('trust proxy', 1);
@@ -130,8 +144,13 @@ export function createApp(env: Env, deps?: AppDependencies): Express {
           scriptSrc: ["'self'"],
           objectSrc: ["'none'"],
           frameAncestors: ["'none'"],
+          baseUri: ["'self'"],
+          formAction: ["'self'"],
         },
       },
+      referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+      crossOriginOpenerPolicy: { policy: 'same-origin' },
+      xFrameOptions: { action: 'deny' },
       hsts: isProduction
         ? {
             maxAge: 31536000,
@@ -156,13 +175,17 @@ export function createApp(env: Env, deps?: AppDependencies): Express {
     }),
   );
 
-  // Global rate limit
-  app.use(createGlobalRateLimiter());
+  // Multi-tier DDoS & flood rate limiting (before body parsing & DB access)
+  app.use(createBurstRateLimiter(deps?.rateLimitOverrides?.burstMax ?? (isTest ? 1000 : 80)));
+  app.use(createGlobalRateLimiter(deps?.rateLimitOverrides?.globalMax ?? (isTest ? 3000 : 300)));
 
-  // Request size limits & cookie parsing
+  // Request size limits, query parameter guard & cookie parsing
   app.use(express.json({ limit: '1mb' }));
-  app.use(express.urlencoded({ extended: false, limit: '1mb' }));
+  app.use(express.urlencoded({ extended: false, limit: '100kb', parameterLimit: 50 }));
   app.use(cookieParser());
+  app.use('/api/v1', createQueryAbuseGuard());
+  app.use('/api/v1', createWriteRateLimiter(deps?.rateLimitOverrides?.writeMax ?? (isTest ? 1000 : 120)));
+  app.use('/api/v1', noStoreSensitiveHeaders);
 
   // Origin & double-submit CSRF protection on all state-changing API requests
   app.use('/api/v1', createCsrfMiddleware(env));
@@ -284,7 +307,10 @@ export function createApp(env: Env, deps?: AppDependencies): Express {
   const publicRepository = deps?.publicRepository ?? new DrizzlePublicRepository(getDb());
   const publicService = new PublicService(publicRepository, env);
   app.use('/api/v1/public/sites/:slug/forms', createPublicFormsRouter(formsService, env));
-  app.use('/api/v1/public', createPublicRouter(publicService));
+  app.use(
+    '/api/v1/public',
+    createPublicRouter(publicService, env, deps?.rateLimitOverrides?.publicReadMax),
+  );
 
   // 404 handler
   app.use((_req, _res, next) => {

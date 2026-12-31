@@ -16,6 +16,31 @@ export class AppError extends Error {
 
 export function createErrorHandler(isProduction: boolean) {
   return (err: unknown, _req: Request, res: Response, _next: NextFunction): void => {
+    if (err instanceof SyntaxError && 'status' in err && (err as { status?: unknown }).status === 400) {
+      res.status(400).json({
+        error: {
+          code: 'INVALID_JSON',
+          message: 'Malformed JSON request body',
+        },
+      });
+      return;
+    }
+
+    if (
+      err &&
+      typeof err === 'object' &&
+      'type' in err &&
+      (err as { type?: unknown }).type === 'entity.too.large'
+    ) {
+      res.status(413).json({
+        error: {
+          code: 'PAYLOAD_TOO_LARGE',
+          message: 'Request payload exceeds size limit',
+        },
+      });
+      return;
+    }
+
     if (err instanceof AppError) {
       res.status(err.statusCode).json({
         error: {
