@@ -74,6 +74,10 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'fc',
+        loadChildren: () => import('./admin/fc/fc.routes').then((m) => m.FC_ROUTES),
+      },
+      {
         path: 'pages/:pageId/edit',
         canDeactivate: [unsavedChangesGuard],
         loadComponent: () =>
