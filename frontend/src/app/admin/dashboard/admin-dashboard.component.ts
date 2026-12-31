@@ -7,6 +7,7 @@ import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import type { ApiErrorBody, Site, SiteTemplate, TenantInfo } from '../../core/models/cms.models';
 import { AuthService } from '../../core/services/auth.service';
 import { CmsApiService } from '../../core/services/cms-api.service';
+import { WorkspaceContextService } from '../../core/services/workspace-context.service';
 import { toUrlSlug } from '../../core/utils/slugify';
 import { StatusBannerComponent } from '../../shared/components/status-banner.component';
 
@@ -131,6 +132,11 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
               <div>
                 <h2 class="site-title">{{ site.title }}</h2>
                 <p class="site-slug">/sites/{{ site.slug }}</p>
+                @if (site.tenantName) {
+                  <span class="badge badge-draft" style="margin-top: 6px; display: inline-block;">
+                    {{ site.tenantName }}
+                  </span>
+                }
               </div>
               <span class="badge" [class.badge-published]="site.isPublished" [class.badge-draft]="!site.isPublished">
                 {{ site.isPublished ? 'Published' : 'Draft' }}
@@ -138,10 +144,18 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
             </div>
 
             <div class="site-actions">
-              <a class="studio-btn studio-btn-primary" [routerLink]="['/admin/sites', site.id, 'pages']">
+              <a
+                class="studio-btn studio-btn-primary"
+                [routerLink]="['/admin/sites', site.id, 'pages']"
+                (click)="activateSiteWorkspace(site)"
+              >
                 {{ 'dashboard.editSite' | t }}
               </a>
-              <a class="studio-btn" [routerLink]="['/admin/sites', site.id, 'themes']">
+              <a
+                class="studio-btn"
+                [routerLink]="['/admin/sites', site.id, 'themes']"
+                (click)="activateSiteWorkspace(site)"
+              >
                 {{ 'nav.themes' | t }}
               </a>
               @if (site.isPublished) {
@@ -280,6 +294,7 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
 export class AdminDashboardComponent implements OnInit {
   private readonly api = inject(CmsApiService);
   private readonly auth = inject(AuthService);
+  private readonly workspaceContext = inject(WorkspaceContextService);
   private readonly fb = inject(FormBuilder);
 
   readonly sites = signal<Site[]>([]);
@@ -319,7 +334,8 @@ export class AdminDashboardComponent implements OnInit {
     this.loading.set(true);
     this.error.set(null);
 
-    this.api.listSites().subscribe({
+    const isSystemAdmin = this.auth.user()?.role === 'platform_admin';
+    this.api.listSites(1, 50, isSystemAdmin).subscribe({
       next: (res) => {
         this.sites.set(res.items);
         this.loading.set(false);
@@ -339,6 +355,12 @@ export class AdminDashboardComponent implements OnInit {
       next: (tpls) => this.templates.set(tpls),
       error: () => {},
     });
+  }
+
+  activateSiteWorkspace(site: Site): void {
+    if (this.auth.user()?.role === 'platform_admin') {
+      this.workspaceContext.setActiveTenantId(site.tenantId);
+    }
   }
 
   onTitleInput(): void {
@@ -379,9 +401,10 @@ export class AdminDashboardComponent implements OnInit {
   }
 
   togglePublish(site: Site): void {
+    this.activateSiteWorkspace(site);
     this.api.updateSite(site.id, { isPublished: !site.isPublished }).subscribe({
       next: (updated) => {
-        this.sites.update((list) => list.map((s) => (s.id === updated.id ? updated : s)));
+        this.sites.update((list) => list.map((s) => (s.id === updated.id ? { ...s, ...updated } : s)));
       },
       error: (err: unknown) => {
         this.error.set(this.extractError(err, 'Failed to update publish state.'));
@@ -390,6 +413,7 @@ export class AdminDashboardComponent implements OnInit {
   }
 
   deleteSite(site: Site): void {
+    this.activateSiteWorkspace(site);
     this.api.deleteSite(site.id).subscribe({
       next: () => {
         this.sites.update((list) => list.filter((s) => s.id !== site.id));

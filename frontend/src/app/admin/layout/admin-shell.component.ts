@@ -1,14 +1,16 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { AuthService } from '../../core/services/auth.service';
 import { CmsApiService } from '../../core/services/cms-api.service';
+import { WorkspaceContextService } from '../../core/services/workspace-context.service';
 
 @Component({
   selector: 'app-admin-shell',
   standalone: true,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, TranslatePipe],
+  imports: [FormsModule, RouterOutlet, RouterLink, RouterLinkActive, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="shell">
@@ -57,6 +59,16 @@ import { CmsApiService } from '../../core/services/cms-api.service';
               {{ 'nav.team' | t }}
             </a>
           }
+          @if (user()?.role === 'platform_admin') {
+            <a
+              class="nav-item"
+              routerLink="/admin/workspaces"
+              routerLinkActive="active"
+              (click)="mobileNavOpen.set(false)"
+            >
+              {{ 'nav.workspaces' | t }}
+            </a>
+          }
           <a
             class="nav-item"
             routerLink="/admin/localization"
@@ -74,6 +86,23 @@ import { CmsApiService } from '../../core/services/cms-api.service';
             {{ 'nav.security' | t }}
           </a>
         </nav>
+
+        @if (user()?.role === 'platform_admin' && workspaces().length > 0) {
+          <div class="ws-switcher">
+            <label class="ws-label" for="shell-ws-select">Active Workspace</label>
+            <select
+              id="shell-ws-select"
+              class="studio-select"
+              style="font-size: 12px; padding: 6px 8px;"
+              [ngModel]="activeTenantId()"
+              (ngModelChange)="switchWorkspace($event)"
+            >
+              @for (t of workspaces(); track t.id) {
+                <option [value]="t.id">{{ t.name }}</option>
+              }
+            </select>
+          </div>
+        }
 
         <div class="sidebar-footer">
           @if (user(); as currentUser) {
@@ -192,6 +221,20 @@ import { CmsApiService } from '../../core/services/cms-api.service';
         flex-direction: column;
         gap: 10px;
       }
+      .ws-switcher {
+        padding: 10px 4px;
+        border-top: 1px solid var(--border-hairline);
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .ws-label {
+        font-size: 10px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--ink-muted);
+      }
       .user-card {
         display: flex;
         flex-direction: column;
@@ -283,11 +326,17 @@ import { CmsApiService } from '../../core/services/cms-api.service';
 export class AdminShellComponent implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly api = inject(CmsApiService);
+  private readonly workspaceContext = inject(WorkspaceContextService);
   private readonly router = inject(Router);
   readonly i18n = inject(I18nService);
 
   readonly user = this.authService.user;
   readonly mobileNavOpen = signal(false);
+  readonly workspaces = this.workspaceContext.tenants;
+
+  activeTenantId(): string {
+    return this.workspaceContext.activeTenantId() ?? this.user()?.tenantId ?? '';
+  }
 
   ngOnInit(): void {
     if (typeof this.api.getPublishedCmsLocalizationBundle === 'function') {
@@ -296,6 +345,20 @@ export class AdminShellComponent implements OnInit {
         error: () => {},
       });
     }
+    if (this.user()?.role === 'platform_admin' && typeof this.api.listTenants === 'function') {
+      this.api.listTenants(1, 50).subscribe({
+        next: (res) => this.workspaceContext.setTenants(res.items),
+        error: () => {},
+      });
+    }
+  }
+
+  switchWorkspace(tenantId: string): void {
+    this.workspaceContext.setActiveTenantId(tenantId || null);
+    const currentUrl = this.router.url.startsWith('/admin/sites/') ? '/admin' : this.router.url;
+    void this.router.navigateByUrl('/admin/security', { skipLocationChange: true }).then(() => {
+      void this.router.navigateByUrl(currentUrl);
+    });
   }
 
   signOut(): void {

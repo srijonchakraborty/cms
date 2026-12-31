@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { environment } from '../../../environments/environment';
 import type { AuthUser } from '../models/cms.models';
 import { AuthService } from '../services/auth.service';
+import { WorkspaceContextService } from '../services/workspace-context.service';
 import { apiInterceptor } from './api.interceptor';
 
 const mockUser: AuthUser = {
@@ -88,6 +89,35 @@ describe('apiInterceptor', () => {
 
     expect(responseBody).toEqual({ data: { items: [] } });
     expect(authService.user()).toEqual(mockUser);
+  });
+
+  it('attaches X-Tenant-Id header only for platform_admin when workspace is selected', () => {
+    const workspaceContext = TestBed.inject(WorkspaceContextService);
+    workspaceContext.setActiveTenantId('33333333-3333-4333-8333-333333333333');
+
+    // Non-admin user must NOT send X-Tenant-Id
+    authService.login({ email: 'owner@demo.local', password: 'x' }).subscribe();
+    const ownerLoginReq = httpMock.expectOne(`${environment.apiBaseUrl}/auth/login`);
+    ownerLoginReq.flush({ data: { user: mockUser, csrfToken: 'csrf-abc-123' } });
+
+    http.get(`${environment.apiBaseUrl}/sites`).subscribe();
+    const ownerSiteReq = httpMock.expectOne(`${environment.apiBaseUrl}/sites`);
+    expect(ownerSiteReq.request.headers.get('X-Tenant-Id')).toBeNull();
+    ownerSiteReq.flush({ data: { items: [] } });
+
+    // System admin user sends X-Tenant-Id when workspace is active
+    authService.login({ email: 'admin@platform.local', password: 'x' }).subscribe();
+    const adminLoginReq = httpMock.expectOne(`${environment.apiBaseUrl}/auth/login`);
+    adminLoginReq.flush({
+      data: { user: { ...mockUser, role: 'platform_admin' }, csrfToken: 'csrf-abc-123' },
+    });
+
+    http.get(`${environment.apiBaseUrl}/sites`).subscribe();
+    const adminSiteReq = httpMock.expectOne(`${environment.apiBaseUrl}/sites`);
+    expect(adminSiteReq.request.headers.get('X-Tenant-Id')).toBe(
+      '33333333-3333-4333-8333-333333333333',
+    );
+    adminSiteReq.flush({ data: { items: [] } });
   });
 
   it('clears session and navigates to /login when refresh fails after 401', () => {

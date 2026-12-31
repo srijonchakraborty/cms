@@ -1,41 +1,93 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import type { ApiErrorBody, AuditLogItem } from '../../core/models/cms.models';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import type { ApiErrorBody, AuditLogItem, AuthUser, UserRole } from '../../core/models/cms.models';
+import { AuthService } from '../../core/services/auth.service';
 import { CmsApiService, type TenantUserItem } from '../../core/services/cms-api.service';
 import { StatusBannerComponent } from '../../shared/components/status-banner.component';
 
 @Component({
   selector: 'app-team-audit',
   standalone: true,
-  imports: [ReactiveFormsModule, StatusBannerComponent],
+  imports: [FormsModule, ReactiveFormsModule, StatusBannerComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <h1 style="margin: 0 0 18px; font-size: 22px;">Team &amp; Audit Log</h1>
+    <h1 style="margin: 0 0 18px; font-size: 22px;">Team, Accounts &amp; Audit Log</h1>
 
-    <section class="studio-card" style="margin-bottom: 18px;">
-      <h2 style="margin: 0 0 12px; font-size: 16px;">Invite team member</h2>
-      @if (message()) {
-        <div class="alert-banner alert-success" role="status" style="margin-bottom: 12px;">
-          {{ message() }}
+    @if (message()) {
+      <div class="alert-banner alert-success" role="status" style="margin-bottom: 12px;">
+        {{ message() }}
+      </div>
+    }
+    @if (inviteLink()) {
+      <div class="studio-card" style="margin-bottom: 14px; background: var(--accent-soft); border-color: #bfdbfe;">
+        <div style="font-size: 13px; font-weight: 600; margin-bottom: 6px;">Invite Activation Link</div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <input class="studio-input" type="text" [value]="inviteLink() ?? ''" readonly style="flex: 1; font-family: var(--font-mono); font-size: 12px;" />
+          <button class="studio-btn" type="button" (click)="copyInviteLink()">Copy link</button>
         </div>
-      }
-      @if (error()) {
-        <div class="alert-banner alert-error" role="alert" style="margin-bottom: 12px;">
-          {{ error() }}
-        </div>
-      }
+      </div>
+    }
+    @if (error()) {
+      <div class="alert-banner alert-error" role="alert" style="margin-bottom: 12px;">
+        {{ error() }}
+      </div>
+    }
 
-      <form class="invite-row" [formGroup]="inviteForm" (ngSubmit)="sendInvite()" novalidate>
-        <input class="studio-input" type="email" formControlName="email" placeholder="colleague@company.com" />
-        <select class="studio-select" formControlName="role">
-          <option value="editor">Editor</option>
-          <option value="viewer">Viewer</option>
-          <option value="owner">Owner</option>
-        </select>
-        <button class="studio-btn studio-btn-primary" type="submit">Send invite</button>
-      </form>
-    </section>
+    <div class="forms-grid" style="margin-bottom: 18px;">
+      <section class="studio-card">
+        <h2 style="margin: 0 0 10px; font-size: 16px;">Create user account directly</h2>
+        <p style="margin: 0 0 12px; font-size: 12px; color: var(--ink-secondary);">
+          Create an active customer owner, editor, or viewer login immediately with a password.
+        </p>
+        <form [formGroup]="createForm" (ngSubmit)="createAccount()" novalidate>
+          <div class="field-group">
+            <label class="field-label" for="cu-email">Email</label>
+            <input id="cu-email" class="studio-input" type="email" formControlName="email" placeholder="user@company.com" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="cu-password">Password (12+ chars, A-Z, a-z, 0-9)</label>
+            <input id="cu-password" class="studio-input" type="password" formControlName="password" autocomplete="new-password" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="cu-role">Role</label>
+            <select id="cu-role" class="studio-select" formControlName="role">
+              <option value="owner">Owner</option>
+              <option value="editor">Editor</option>
+              <option value="viewer">Viewer</option>
+              @if (isPlatformAdmin()) {
+                <option value="platform_admin">Platform Admin</option>
+              }
+            </select>
+          </div>
+          <button class="studio-btn studio-btn-primary" type="submit" [disabled]="creating()">
+            {{ creating() ? 'Creating…' : 'Create account' }}
+          </button>
+        </form>
+      </section>
+
+      <section class="studio-card">
+        <h2 style="margin: 0 0 10px; font-size: 16px;">Or generate invite link</h2>
+        <p style="margin: 0 0 12px; font-size: 12px; color: var(--ink-secondary);">
+          Let a teammate set their own password using a 48-hour activation link.
+        </p>
+        <form [formGroup]="inviteForm" (ngSubmit)="sendInvite()" novalidate>
+          <div class="field-group">
+            <label class="field-label" for="inv-email">Email</label>
+            <input id="inv-email" class="studio-input" type="email" formControlName="email" placeholder="colleague@company.com" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="inv-role">Role</label>
+            <select id="inv-role" class="studio-select" formControlName="role">
+              <option value="editor">Editor</option>
+              <option value="viewer">Viewer</option>
+              <option value="owner">Owner</option>
+            </select>
+          </div>
+          <button class="studio-btn" type="submit">Generate invite link</button>
+        </form>
+      </section>
+    </div>
 
     <section class="studio-card" style="margin-bottom: 18px;">
       <h2 style="margin: 0 0 12px; font-size: 16px;">Workspace members</h2>
@@ -45,19 +97,68 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
           <div>
             <strong>{{ u.email }}</strong>
             <span class="badge badge-draft" style="margin-left: 8px;">{{ u.role }}</span>
+            @if (u.id === currentUser()?.id) {
+              <span class="badge badge-published" style="margin-left: 6px;">You</span>
+            }
+            @if (isProtectedAdmin(u)) {
+              <span class="badge badge-published" style="margin-left: 6px;">Protected Admin</span>
+            }
             @if (!u.isActive) {
               <span class="badge badge-draft" style="margin-left: 6px;">Inactive</span>
             }
           </div>
           <div class="member-actions">
-            <button class="studio-btn" type="button" (click)="toggleStatus(u)">
-              {{ u.isActive ? 'Deactivate' : 'Activate' }}
-            </button>
-            <button class="studio-btn studio-btn-danger" type="button" (click)="removeUser(u.id)">
-              Remove
-            </button>
+            @if (!isProtectedAdmin(u) || isPlatformAdmin()) {
+              <button class="studio-btn" type="button" (click)="startEdit(u)">
+                Edit
+              </button>
+            }
+            @if (!isProtectedAdmin(u) && u.id !== currentUser()?.id) {
+              <button class="studio-btn" type="button" (click)="toggleStatus(u)">
+                {{ u.isActive ? 'Deactivate' : 'Activate' }}
+              </button>
+              <button class="studio-btn studio-btn-danger" type="button" (click)="removeUser(u.id)">
+                Remove
+              </button>
+            }
           </div>
         </div>
+
+        @if (editingUserId() === u.id) {
+          <div class="edit-panel">
+            <div class="edit-grid">
+              <div class="field-group">
+                <label class="field-label">Email</label>
+                <input class="studio-input" type="email" [(ngModel)]="editEmail" />
+              </div>
+              <div class="field-group">
+                <label class="field-label">Role</label>
+                <select class="studio-select" [(ngModel)]="editRole" [disabled]="isProtectedAdmin(u)">
+                  <option value="owner">Owner</option>
+                  <option value="editor">Editor</option>
+                  <option value="viewer">Viewer</option>
+                  @if (isPlatformAdmin()) {
+                    <option value="platform_admin">Platform Admin</option>
+                  }
+                </select>
+              </div>
+              <div class="field-group">
+                <label class="field-label">New Password (optional; 12+ chars, Aa1)</label>
+                <input class="studio-input" type="password" [(ngModel)]="editPassword" placeholder="Leave blank to keep current" />
+              </div>
+            </div>
+            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+              @if (!isProtectedAdmin(u) && u.id !== currentUser()?.id) {
+                <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px; margin-right: 12px;">
+                  <input type="checkbox" [(ngModel)]="editIsActive" />
+                  Active account
+                </label>
+              }
+              <button class="studio-btn studio-btn-primary" type="button" (click)="saveUserEdit(u)">Save changes</button>
+              <button class="studio-btn" type="button" (click)="editingUserId.set(null)">Cancel</button>
+            </div>
+          </div>
+        }
       }
     </section>
 
@@ -76,10 +177,10 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
   `,
   styles: [
     `
-      .invite-row {
+      .forms-grid {
         display: grid;
-        grid-template-columns: 1.5fr 1fr auto;
-        gap: 10px;
+        grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+        gap: 16px;
       }
       .member-row,
       .audit-row {
@@ -87,6 +188,7 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
         justify-content: space-between;
         align-items: center;
         gap: 12px;
+        flex-wrap: wrap;
         padding: 10px 0;
         border-top: 1px solid var(--border-hairline);
         font-size: 13px;
@@ -94,6 +196,18 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
       .member-actions {
         display: flex;
         gap: 8px;
+        flex-wrap: wrap;
+      }
+      .edit-panel {
+        padding: 12px;
+        margin-bottom: 10px;
+        background: var(--bg-subtle);
+        border-radius: var(--radius-md);
+      }
+      .edit-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 10px;
       }
       .audit-entity {
         color: var(--ink-secondary);
@@ -107,13 +221,29 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
 })
 export class TeamAuditComponent implements OnInit {
   private readonly api = inject(CmsApiService);
+  private readonly auth = inject(AuthService);
   private readonly fb = inject(FormBuilder);
 
+  readonly currentUser = this.auth.user;
   readonly users = signal<TenantUserItem[]>([]);
   readonly logs = signal<AuditLogItem[]>([]);
   readonly loading = signal(true);
+  readonly creating = signal(false);
   readonly error = signal<string | null>(null);
   readonly message = signal<string | null>(null);
+  readonly inviteLink = signal<string | null>(null);
+  readonly editingUserId = signal<string | null>(null);
+
+  editEmail = '';
+  editRole: UserRole = 'editor';
+  editIsActive = true;
+  editPassword = '';
+
+  readonly createForm = this.fb.nonNullable.group({
+    email: ['', [Validators.required, Validators.email]],
+    password: ['', [Validators.required, Validators.minLength(12)]],
+    role: ['owner' as UserRole],
+  });
 
   readonly inviteForm = this.fb.nonNullable.group({
     email: ['', [Validators.required, Validators.email]],
@@ -122,6 +252,15 @@ export class TeamAuditComponent implements OnInit {
 
   ngOnInit(): void {
     this.load();
+  }
+
+  isPlatformAdmin(): boolean {
+    return this.currentUser()?.role === 'platform_admin';
+  }
+
+  isProtectedAdmin(u: { role: UserRole; email: string }): boolean {
+    const email = u.email.trim().toLowerCase();
+    return u.role === 'platform_admin' || email === 'admin@platform.local' || email === 'admin';
   }
 
   load(): void {
@@ -141,43 +280,154 @@ export class TeamAuditComponent implements OnInit {
     });
   }
 
+  createAccount(): void {
+    if (this.createForm.invalid) {
+      this.error.set('Enter a valid email address and a strong password (12+ chars, Aa1).');
+      return;
+    }
+    this.error.set(null);
+    this.message.set(null);
+    this.creating.set(true);
+
+    const val = this.createForm.getRawValue();
+    this.api
+      .createUser({
+        email: val.email.trim(),
+        password: val.password,
+        role: val.role,
+        isActive: true,
+      })
+      .subscribe({
+        next: (user) => {
+          this.creating.set(false);
+          this.users.update((list) => [user, ...list]);
+          this.createForm.reset({ email: '', password: '', role: 'owner' });
+          this.message.set(`Account ${user.email} (${user.role}) created and active.`);
+        },
+        error: (err: unknown) => {
+          this.creating.set(false);
+          this.error.set(this.extractError(err, 'Could not create account.'));
+        },
+      });
+  }
+
   sendInvite(): void {
     if (this.inviteForm.invalid) return;
     this.error.set(null);
     this.message.set(null);
+    this.inviteLink.set(null);
     this.api.inviteUser(this.inviteForm.getRawValue()).subscribe({
-      next: () => {
-        this.message.set('Invite created and queued.');
+      next: (res) => {
+        const token = res?.invite?.inviteToken;
+        if (token) {
+          const origin = typeof window !== 'undefined' ? window.location.origin : '';
+          this.inviteLink.set(`${origin}/accept-invite?token=${encodeURIComponent(token)}`);
+          this.message.set(`Invite created for ${res.invite.email}. Copy and share the link above.`);
+        } else {
+          this.message.set('Invite created.');
+        }
         this.inviteForm.reset({ email: '', role: 'editor' });
       },
       error: (err: unknown) => {
-        const body = err instanceof HttpErrorResponse ? (err.error as ApiErrorBody) : undefined;
-        this.error.set(body?.error?.message ?? 'Could not send invite.');
+        this.error.set(this.extractError(err, 'Could not send invite.'));
+      },
+    });
+  }
+
+  startEdit(u: TenantUserItem): void {
+    this.editingUserId.set(u.id);
+    this.editEmail = u.email;
+    this.editRole = u.role;
+    this.editIsActive = u.isActive;
+    this.editPassword = '';
+  }
+
+  saveUserEdit(u: TenantUserItem): void {
+    this.error.set(null);
+    this.message.set(null);
+
+    const patch: { email?: string; role?: UserRole; isActive?: boolean; password?: string } = {};
+    const trimmedEmail = this.editEmail.trim().toLowerCase();
+    if (trimmedEmail && trimmedEmail !== u.email.toLowerCase()) {
+      patch.email = trimmedEmail;
+    }
+    if (!this.isProtectedAdmin(u) && this.editRole !== u.role) {
+      patch.role = this.editRole;
+    }
+    if (!this.isProtectedAdmin(u) && u.id !== this.currentUser()?.id && this.editIsActive !== u.isActive) {
+      patch.isActive = this.editIsActive;
+    }
+    if (this.editPassword.trim().length > 0) {
+      patch.password = this.editPassword;
+    }
+
+    if (Object.keys(patch).length === 0) {
+      this.editingUserId.set(null);
+      return;
+    }
+
+    this.api.updateUser(u.id, patch).subscribe({
+      next: (updated) => {
+        this.users.update((list) => list.map((x) => (x.id === updated.id ? updated : x)));
+        this.editingUserId.set(null);
+        this.editPassword = '';
+        if (updated.id === this.currentUser()?.id) {
+          const selfUser: AuthUser = {
+            id: updated.id,
+            tenantId: updated.tenantId,
+            email: updated.email,
+            role: updated.role,
+            isActive: updated.isActive,
+            totpEnabled: updated.totpEnabled,
+            lastLoginAt: updated.lastLoginAt,
+          };
+          this.auth.applyUpdatedSelfUser(selfUser);
+        }
+        this.message.set(`Updated account ${updated.email}.`);
+      },
+      error: (err: unknown) => {
+        this.error.set(this.extractError(err, 'Failed to update account.'));
       },
     });
   }
 
   toggleStatus(u: TenantUserItem): void {
+    this.error.set(null);
     this.api.updateUserStatus(u.id, !u.isActive).subscribe({
       next: (updated) => {
         this.users.update((list) => list.map((x) => (x.id === updated.id ? updated : x)));
       },
       error: (err: unknown) => {
-        const body = err instanceof HttpErrorResponse ? (err.error as ApiErrorBody) : undefined;
-        this.error.set(body?.error?.message ?? 'Failed to update member status.');
+        this.error.set(this.extractError(err, 'Failed to update member status.'));
       },
     });
   }
 
   removeUser(id: string): void {
+    this.error.set(null);
     this.api.deleteUser(id).subscribe({
       next: () => {
         this.users.update((list) => list.filter((u) => u.id !== id));
+        this.message.set('User removed.');
       },
       error: (err: unknown) => {
-        const body = err instanceof HttpErrorResponse ? (err.error as ApiErrorBody) : undefined;
-        this.error.set(body?.error?.message ?? 'Failed to remove member.');
+        this.error.set(this.extractError(err, 'Failed to remove member.'));
       },
     });
+  }
+
+  copyInviteLink(): void {
+    const url = this.inviteLink();
+    if (!url || typeof navigator === 'undefined' || !navigator.clipboard) return;
+    void navigator.clipboard.writeText(url);
+    this.message.set('Invite link copied to clipboard.');
+  }
+
+  private extractError(err: unknown, fallback: string): string {
+    if (err instanceof HttpErrorResponse) {
+      const body = err.error as ApiErrorBody | undefined;
+      if (body?.error?.message) return body.error.message;
+    }
+    return fallback;
   }
 }

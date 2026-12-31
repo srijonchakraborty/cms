@@ -1,7 +1,20 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  AbstractControl,
+  FormBuilder,
+  ReactiveFormsModule,
+  ValidationErrors,
+  Validators,
+} from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+
+function emailOrAdminValidator(control: AbstractControl<string>): ValidationErrors | null {
+  const val = control.value.trim().toLowerCase();
+  if (!val) return { required: true };
+  if (val === 'admin') return null;
+  return Validators.email(control);
+}
 import { sanitizeReturnUrl } from '../../core/guards/auth.guard';
 import type { ApiErrorBody } from '../../core/models/cms.models';
 import { AuthService } from '../../core/services/auth.service';
@@ -30,14 +43,14 @@ import { AuthService } from '../../core/services/auth.service';
 
         <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
           <div class="field-group">
-            <label class="field-label" for="login-email">Work email</label>
+            <label class="field-label" for="login-email">Work email or username (admin)</label>
             <input
               id="login-email"
               class="studio-input"
-              type="email"
+              type="text"
               formControlName="email"
-              autocomplete="email"
-              placeholder="name@company.com"
+              autocomplete="username"
+              placeholder="name@company.com or admin"
             />
           </div>
 
@@ -173,14 +186,14 @@ export class LoginComponent {
   readonly errorMessage = signal<string | null>(null);
 
   readonly form = this.fb.nonNullable.group({
-    email: ['', [Validators.required, Validators.email]],
+    email: ['', [emailOrAdminValidator]],
     password: ['', [Validators.required]],
     totpCode: [''],
   });
 
   submit(): void {
     if (this.form.invalid) {
-      this.errorMessage.set('Please enter a valid email address and password.');
+      this.errorMessage.set('Please enter a valid email address (or admin) and password.');
       this.form.markAllAsTouched();
       return;
     }

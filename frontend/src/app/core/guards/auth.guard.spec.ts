@@ -90,6 +90,45 @@ describe('Auth & Role guards', () => {
     expect(router.serializeUrl(roleResult as UrlTree)).toBe('/admin');
   });
 
+  it('always allows platform_admin via roleGuard and skips roleGuard during SSR', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        { provide: PLATFORM_ID, useValue: 'browser' },
+        {
+          provide: AuthService,
+          useValue: {
+            loadSession: () => of({ ...mockOwner, role: 'platform_admin' }),
+            user: () => ({ ...mockOwner, role: 'platform_admin' }),
+          },
+        },
+      ],
+    });
+
+    const ownerOnlyGuard = roleGuard('owner');
+    const adminAllowed = await TestBed.runInInjectionContext(() =>
+      resolveGuard(
+        ownerOnlyGuard({} as ActivatedRouteSnapshot, { url: '/admin/team' } as RouterStateSnapshot),
+      ),
+    );
+    expect(adminAllowed).toBe(true);
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        { provide: PLATFORM_ID, useValue: 'server' },
+        { provide: AuthService, useValue: { loadSession: () => of(null), user: () => null } },
+      ],
+    });
+    const ssrResult = await TestBed.runInInjectionContext(() =>
+      resolveGuard(
+        ownerOnlyGuard({} as ActivatedRouteSnapshot, { url: '/admin/team' } as RouterStateSnapshot),
+      ),
+    );
+    expect(ssrResult).toBe(true);
+  });
+
   it('blocks open-redirect protocol-relative or external returnUrls', () => {
     expect(sanitizeReturnUrl('https://evil.com')).toBe('/admin');
     expect(sanitizeReturnUrl('//evil.com')).toBe('/admin');

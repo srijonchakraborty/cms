@@ -79,4 +79,43 @@ describe('LoginComponent', () => {
     expect(loginMock).toHaveBeenCalledTimes(2);
     expect(navSpy).toHaveBeenCalledWith('/admin');
   });
+
+  it('allows admin shorthand username in the login form', () => {
+    const loginMock = vi.fn().mockReturnValue(
+      of({
+        id: '0',
+        tenantId: '2',
+        email: 'admin@platform.local',
+        role: 'platform_admin',
+        isActive: true,
+        totpEnabled: false,
+        lastLoginAt: null,
+      }),
+    );
+
+    TestBed.configureTestingModule({
+      imports: [LoginComponent],
+      providers: [
+        provideRouter([]),
+        { provide: AuthService, useValue: { login: loginMock } },
+        {
+          provide: ActivatedRoute,
+          useValue: { snapshot: { queryParamMap: { get: () => '/admin' } } },
+        },
+      ],
+    });
+
+    const router = TestBed.inject(Router);
+    vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+
+    const fixture = TestBed.createComponent(LoginComponent);
+    const component = fixture.componentInstance;
+    component.form.setValue({ email: 'admin', password: 'SystemAdmin!ChangeMe2026', totpCode: '' });
+    component.submit();
+
+    expect(loginMock).toHaveBeenCalledWith({
+      email: 'admin',
+      password: 'SystemAdmin!ChangeMe2026',
+    });
+  });
 });

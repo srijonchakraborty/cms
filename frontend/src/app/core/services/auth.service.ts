@@ -3,6 +3,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, catchError, finalize, map, of, shareReplay, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import type { ApiResponse, AuthUser } from '../models/cms.models';
+import { WorkspaceContextService } from './workspace-context.service';
 
 interface AuthSessionData {
   user: AuthUser;
@@ -12,6 +13,7 @@ interface AuthSessionData {
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly http = inject(HttpClient);
+  private readonly workspaceContext = inject(WorkspaceContextService);
   private readonly baseUrl = environment.apiBaseUrl;
 
   private readonly userSignal = signal<AuthUser | null>(null);
@@ -133,6 +135,36 @@ export class AuthService {
     this.userSignal.set(null);
     this.csrfTokenSignal.set(null);
     this.sessionLoadedSignal.set(true);
+    this.workspaceContext.clear();
+  }
+
+  updateMe(payload: {
+    email?: string;
+    currentPassword?: string;
+    newPassword?: string;
+  }): Observable<{ user: AuthUser; passwordChanged: boolean }> {
+    return this.http
+      .patch<ApiResponse<{ user: AuthUser; passwordChanged: boolean }>>(
+        `${this.baseUrl}/auth/me`,
+        payload,
+      )
+      .pipe(
+        map((res) => res.data),
+        tap((data) => {
+          if (data.passwordChanged) {
+            this.clearSession();
+          } else {
+            this.userSignal.set(data.user);
+          }
+        }),
+      );
+  }
+
+  applyUpdatedSelfUser(user: AuthUser): void {
+    const current = this.userSignal();
+    if (current && current.id === user.id) {
+      this.userSignal.set(user);
+    }
   }
 
   private applySessionData(data: AuthSessionData): void {

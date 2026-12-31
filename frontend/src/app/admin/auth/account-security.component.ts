@@ -12,7 +12,7 @@ import { CmsApiService } from '../../core/services/cms-api.service';
   imports: [FormsModule, ReactiveFormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <h1 style="margin: 0 0 18px; font-size: 22px;">Account Security</h1>
+    <h1 style="margin: 0 0 18px; font-size: 22px;">My Account &amp; Security</h1>
 
     @if (feedback()) {
       <div class="alert-banner alert-success" role="status" style="margin-bottom: 14px;">
@@ -26,6 +26,22 @@ import { CmsApiService } from '../../core/services/cms-api.service';
     }
 
     <div class="sec-grid">
+      <section class="studio-card">
+        <h2 style="margin: 0 0 12px; font-size: 16px;">Account details</h2>
+        @if (user(); as currentUser) {
+          <p style="font-size: 12px; color: var(--ink-secondary); margin: 0 0 12px;">
+            Role: <span class="badge badge-draft">{{ currentUser.role }}</span>
+          </p>
+        }
+        <form [formGroup]="profileForm" (ngSubmit)="updateAccount()" novalidate>
+          <div class="field-group">
+            <label class="field-label" for="sec-email">Account email</label>
+            <input id="sec-email" class="studio-input" type="email" formControlName="email" />
+          </div>
+          <button class="studio-btn studio-btn-primary" type="submit">Save account</button>
+        </form>
+      </section>
+
       <section class="studio-card">
         <h2 style="margin: 0 0 12px; font-size: 16px;">Change password</h2>
         <form [formGroup]="pwForm" (ngSubmit)="changePassword()" novalidate>
@@ -112,6 +128,29 @@ export class AccountSecurityComponent {
     currentPassword: ['', [Validators.required]],
     newPassword: ['', [Validators.required, Validators.minLength(12)]],
   });
+
+  readonly profileForm = this.fb.nonNullable.group({
+    email: [this.user()?.email ?? '', [Validators.required, Validators.email]],
+  });
+
+  updateAccount(): void {
+    if (this.profileForm.invalid) {
+      this.error.set('Please enter a valid email address.');
+      return;
+    }
+    this.error.set(null);
+    this.feedback.set(null);
+    this.auth.updateMe({ email: this.profileForm.controls.email.value.trim() }).subscribe({
+      next: (res) => {
+        this.profileForm.controls.email.setValue(res.user.email);
+        this.feedback.set('Account email updated.');
+      },
+      error: (err: unknown) => {
+        const body = err instanceof HttpErrorResponse ? (err.error as ApiErrorBody) : undefined;
+        this.error.set(body?.error?.message ?? 'Failed to update account.');
+      },
+    });
+  }
 
   changePassword(): void {
     if (this.pwForm.invalid) return;

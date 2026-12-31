@@ -50,15 +50,24 @@ export const guestGuard: CanActivateFn = () => {
 export function roleGuard(...allowedRoles: UserRole[]): CanActivateFn {
   const allowed = new Set<UserRole>(allowedRoles);
   return () => {
+    const platformId = inject(PLATFORM_ID);
     const authService = inject(AuthService);
     const router = inject(Router);
-    const currentUser = authService.user();
-    if (!currentUser) {
-      return router.createUrlTree(['/login']);
+
+    if (!isPlatformBrowser(platformId)) {
+      return true;
     }
-    if (!allowed.has(currentUser.role)) {
-      return router.createUrlTree(['/admin']);
-    }
-    return true;
+
+    return authService.loadSession().pipe(
+      map((currentUser) => {
+        if (!currentUser) {
+          return router.createUrlTree(['/login']);
+        }
+        if (currentUser.role === 'platform_admin' || allowed.has(currentUser.role)) {
+          return true;
+        }
+        return router.createUrlTree(['/admin']);
+      }),
+    );
   };
 }

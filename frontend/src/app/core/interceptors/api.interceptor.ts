@@ -5,6 +5,7 @@ import { Router } from '@angular/router';
 import { Observable, catchError, switchMap, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../services/auth.service';
+import { WorkspaceContextService } from '../services/workspace-context.service';
 
 const STATE_CHANGING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const CSRF_COOKIE_NAME = 'cms_csrf_token';
@@ -57,9 +58,27 @@ function withCsrfHeader(req: HttpRequest<unknown>, token: string | null): HttpRe
   });
 }
 
+function withTenantHeader(req: HttpRequest<unknown>, tenantId: string | null): HttpRequest<unknown> {
+  if (!tenantId) {
+    return req;
+  }
+  const path = req.url.split('?')[0] ?? '';
+  if (
+    path.includes('/auth/login') ||
+    path.includes('/auth/refresh') ||
+    path.includes('/public/')
+  ) {
+    return req;
+  }
+  return req.clone({
+    headers: req.headers.set('X-Tenant-Id', tenantId),
+  });
+}
+
 export const apiInterceptor: HttpInterceptorFn = (req, next) => {
   const platformId = inject(PLATFORM_ID);
   const authService = inject(AuthService);
+  const workspaceContext = inject(WorkspaceContextService);
   const router = inject(Router);
 
   const isApiRequest = req.url.startsWith(environment.apiBaseUrl);
@@ -72,10 +91,15 @@ export const apiInterceptor: HttpInterceptorFn = (req, next) => {
   const existingCsrf = needsCsrf
     ? (authService.csrfToken() ?? readBrowserCookie(CSRF_COOKIE_NAME))
     : null;
+  const activeTenantId =
+    isBrowser && authService.user()?.role === 'platform_admin'
+      ? workspaceContext.activeTenantId()
+      : null;
 
-  const baseReq = req.clone({
+  let baseReq = req.clone({
     withCredentials: true,
   });
+  baseReq = withTenantHeader(baseReq, activeTenantId);
 
   const dispatchRequest = (readyReq: HttpRequest<unknown>): Observable<HttpEvent<unknown>> =>
     next(readyReq).pipe(
