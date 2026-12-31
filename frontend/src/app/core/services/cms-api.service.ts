@@ -6,13 +6,21 @@ import type {
   ApiResponse,
   AuditLogItem,
   FormSubmission,
+  ImportLanguagePackResult,
+  LocalizationEntry,
+  LocalizationScope,
   MediaItem,
   MenuItem,
   Page,
   PageBlock,
   PageRevision,
+  PageTranslation,
+  PublicCategory,
   PublicPagePayload,
   Site,
+  SiteCategory,
+  SiteLanguagePack,
+  SiteLocaleDefinition,
   SiteMenu,
   SiteSettings,
   SiteTemplate,
@@ -193,6 +201,41 @@ export class CmsApiService {
       .pipe(map((r) => r.data));
   }
 
+  listPageTranslations(pageId: string): Observable<PageTranslation[]> {
+    return this.http
+      .get<ApiResponse<{ translations: PageTranslation[] }>>(
+        `${this.baseUrl}/pages/${pageId}/translations`,
+      )
+      .pipe(map((r) => r.data.translations));
+  }
+
+  upsertPageTranslation(
+    pageId: string,
+    locale: string,
+    payload: {
+      title: string;
+      seoTitle?: string | null;
+      seoDescription?: string | null;
+      blocks: PageBlock[];
+      publish?: boolean;
+    },
+  ): Observable<PageTranslation> {
+    return this.http
+      .put<ApiResponse<{ translation: PageTranslation }>>(
+        `${this.baseUrl}/pages/${pageId}/translations/${encodeURIComponent(locale)}`,
+        payload,
+      )
+      .pipe(map((r) => r.data.translation));
+  }
+
+  deletePageTranslation(pageId: string, locale: string): Observable<void> {
+    return this.http
+      .delete<ApiResponse<{ success: boolean }>>(
+        `${this.baseUrl}/pages/${pageId}/translations/${encodeURIComponent(locale)}`,
+      )
+      .pipe(map(() => undefined));
+  }
+
   // Menus
   listMenus(siteId: string): Observable<SiteMenu[]> {
     return this.http
@@ -204,6 +247,57 @@ export class CmsApiService {
     return this.http
       .put<ApiResponse<{ menu: SiteMenu }>>(`${this.baseUrl}/sites/${siteId}/menus`, payload)
       .pipe(map((r) => r.data.menu));
+  }
+
+  // Categories
+  listCategories(siteId: string): Observable<SiteCategory[]> {
+    return this.http
+      .get<ApiResponse<{ categories: SiteCategory[] }>>(
+        `${this.baseUrl}/sites/${siteId}/categories`,
+      )
+      .pipe(map((r) => r.data.categories));
+  }
+
+  createCategory(
+    siteId: string,
+    payload: {
+      name: string;
+      slug: string;
+      description?: string;
+      translations?: Record<string, { name?: string; description?: string }>;
+      sortOrder?: number;
+    },
+  ): Observable<SiteCategory> {
+    return this.http
+      .post<ApiResponse<{ category: SiteCategory }>>(
+        `${this.baseUrl}/sites/${siteId}/categories`,
+        payload,
+      )
+      .pipe(map((r) => r.data.category));
+  }
+
+  updateCategory(
+    categoryId: string,
+    patch: {
+      name?: string;
+      slug?: string;
+      description?: string;
+      translations?: Record<string, { name?: string; description?: string }>;
+      sortOrder?: number;
+    },
+  ): Observable<SiteCategory> {
+    return this.http
+      .patch<ApiResponse<{ category: SiteCategory }>>(
+        `${this.baseUrl}/categories/${categoryId}`,
+        patch,
+      )
+      .pipe(map((r) => r.data.category));
+  }
+
+  deleteCategory(categoryId: string): Observable<void> {
+    return this.http
+      .delete<ApiResponse<{ success: boolean }>>(`${this.baseUrl}/categories/${categoryId}`)
+      .pipe(map(() => undefined));
   }
 
   // Media
@@ -238,6 +332,99 @@ export class CmsApiService {
     return this.http
       .delete<ApiResponse<{ success: boolean }>>(`${this.baseUrl}/media/${mediaId}`)
       .pipe(map(() => undefined));
+  }
+
+  // Localization Portal
+  listLocalizationEntries(filters?: {
+    scope?: LocalizationScope;
+    siteId?: string;
+    search?: string;
+  }): Observable<LocalizationEntry[]> {
+    let params = new HttpParams();
+    if (filters?.scope) params = params.set('scope', filters.scope);
+    if (filters?.siteId) params = params.set('siteId', filters.siteId);
+    if (filters?.search) params = params.set('search', filters.search);
+    return this.http
+      .get<ApiResponse<{ entries: LocalizationEntry[] }>>(`${this.baseUrl}/localization`, {
+        params,
+      })
+      .pipe(map((r) => r.data.entries));
+  }
+
+  getPublishedCmsLocalizationBundle(): Observable<Record<string, Record<string, string>>> {
+    return this.http
+      .get<ApiResponse<{ bundles: Record<string, Record<string, string>> }>>(
+        `${this.baseUrl}/localization/cms-bundle`,
+      )
+      .pipe(map((r) => r.data.bundles));
+  }
+
+  upsertLocalizationEntry(payload: {
+    scope: LocalizationScope;
+    siteId?: string | null;
+    key: string;
+    description?: string;
+    values: Record<string, string>;
+    publish?: boolean;
+  }): Observable<LocalizationEntry> {
+    return this.http
+      .put<ApiResponse<{ entry: LocalizationEntry }>>(`${this.baseUrl}/localization`, payload)
+      .pipe(map((r) => r.data.entry));
+  }
+
+  importLocalizationEntries(payload: {
+    scope: LocalizationScope;
+    siteId?: string | null;
+    entries: Array<{ key: string; description?: string; values: Record<string, string> }>;
+    publish?: boolean;
+    overwriteExisting?: boolean;
+  }): Observable<{ createdCount: number; updatedCount: number }> {
+    return this.http
+      .post<ApiResponse<{ createdCount: number; updatedCount: number }>>(
+        `${this.baseUrl}/localization/import`,
+        payload,
+      )
+      .pipe(map((r) => r.data));
+  }
+
+  publishLocalizationEntries(payload: {
+    scope?: LocalizationScope;
+    siteId?: string;
+    ids?: string[];
+  }): Observable<{ publishedCount: number }> {
+    return this.http
+      .post<ApiResponse<{ publishedCount: number }>>(`${this.baseUrl}/localization/publish`, payload)
+      .pipe(map((r) => r.data));
+  }
+
+  deleteLocalizationEntry(entryId: string): Observable<void> {
+    return this.http
+      .delete<ApiResponse<{ success: boolean }>>(`${this.baseUrl}/localization/${entryId}`)
+      .pipe(map(() => undefined));
+  }
+
+  // Site Language Pack Export / Import
+  exportSiteLanguages(siteId: string, locale?: string): Observable<SiteLanguagePack> {
+    let params = new HttpParams();
+    if (locale) params = params.set('locale', locale);
+    return this.http
+      .get<ApiResponse<{ pack: SiteLanguagePack }>>(
+        `${this.baseUrl}/sites/${siteId}/languages/export`,
+        { params },
+      )
+      .pipe(map((r) => r.data.pack));
+  }
+
+  importSiteLanguages(
+    siteId: string,
+    pack: Partial<SiteLanguagePack> & { publish?: boolean },
+  ): Observable<ImportLanguagePackResult> {
+    return this.http
+      .post<ApiResponse<ImportLanguagePackResult>>(
+        `${this.baseUrl}/sites/${siteId}/languages/import`,
+        pack,
+      )
+      .pipe(map((r) => r.data));
   }
 
   // Form submissions
@@ -334,14 +521,20 @@ export class CmsApiService {
   }
 
   // Public SSR endpoints
-  getPublicSite(slug: string): Observable<{
+  getPublicSite(slug: string, lang?: string): Observable<{
     slug: string;
     title: string;
     theme: SiteTheme;
     settings: SiteSettings;
+    locale?: string;
+    defaultLocale?: string;
+    supportedLocales?: SiteLocaleDefinition[];
     pages: Array<{ slug: string; title: string; sortOrder: number }>;
     menus: Array<{ name: string; items: MenuItem[] }>;
+    categories?: PublicCategory[];
   }> {
+    let params = new HttpParams();
+    if (lang) params = params.set('lang', lang);
     return this.http
       .get<
         ApiResponse<{
@@ -350,24 +543,32 @@ export class CmsApiService {
             title: string;
             theme: SiteTheme;
             settings: SiteSettings;
+            locale?: string;
+            defaultLocale?: string;
+            supportedLocales?: SiteLocaleDefinition[];
             pages: Array<{ slug: string; title: string; sortOrder: number }>;
             menus: Array<{ name: string; items: MenuItem[] }>;
+            categories?: PublicCategory[];
           };
         }>
-      >(`${this.baseUrl}/public/sites/${slug}`)
+      >(`${this.baseUrl}/public/sites/${slug}`, { params })
       .pipe(map((r) => r.data.site));
   }
 
-  getPublicPage(siteSlug: string, pageSlug: string): Observable<PublicPagePayload> {
+  getPublicPage(siteSlug: string, pageSlug: string, lang?: string): Observable<PublicPagePayload> {
+    let params = new HttpParams();
+    if (lang) params = params.set('lang', lang);
     return this.http
       .get<ApiResponse<PublicPagePayload>>(
         `${this.baseUrl}/public/sites/${siteSlug}/pages/${pageSlug}`,
+        { params },
       )
       .pipe(map((r) => r.data));
   }
 
-  getPreviewByToken(token: string): Observable<PublicPagePayload> {
-    const params = new HttpParams().set('token', token);
+  getPreviewByToken(token: string, lang?: string): Observable<PublicPagePayload> {
+    let params = new HttpParams().set('token', token);
+    if (lang) params = params.set('lang', lang);
     return this.http
       .get<ApiResponse<PublicPagePayload>>(`${this.baseUrl}/public/preview`, { params })
       .pipe(map((r) => r.data));

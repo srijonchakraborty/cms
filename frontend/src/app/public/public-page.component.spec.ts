@@ -134,4 +134,158 @@ describe('PublicPageComponent', () => {
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('Draft Preview');
   });
+
+  it('applies site SEO defaults and respects robotsAllowIndexing=false', () => {
+    const fallbackPayload: PublicPagePayload = {
+      ...publishedPayload,
+      site: {
+        ...publishedPayload.site,
+        settings: {
+          defaultSeoTitle: 'Acme Default Home Title',
+          defaultSeoDescription: 'Acme site default meta description',
+          defaultSeoImageUrl: 'https://example.com/default-og.jpg',
+          robotsAllowIndexing: false,
+        },
+      },
+      page: {
+        ...publishedPayload.page,
+        seoTitle: null,
+        seoDescription: null,
+        seoImageUrl: null,
+      },
+    };
+    const apiMock = {
+      getPublicPage: vi.fn(() => of(fallbackPayload)),
+      getPreviewByToken: vi.fn(),
+    };
+
+    TestBed.configureTestingModule({
+      imports: [PublicPageComponent],
+      providers: [
+        provideRouter([]),
+        { provide: CmsApiService, useValue: apiMock },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            paramMap: of(convertToParamMap({ slug: 'acme-studio', pageSlug: 'home' })),
+            snapshot: {
+              routeConfig: { path: 'sites/:slug/:pageSlug' },
+              queryParamMap: convertToParamMap({}),
+            },
+          },
+        },
+      ],
+    });
+
+    const fixture = TestBed.createComponent(PublicPageComponent);
+    fixture.detectChanges();
+
+    const title = TestBed.inject(Title);
+    const meta = TestBed.inject(Meta);
+    expect(title.getTitle()).toBe('Acme Default Home Title');
+    expect(meta.getTag("name='description'")?.content).toBe('Acme site default meta description');
+    expect(meta.getTag("property='og:image'")?.content).toBe('https://example.com/default-og.jpg');
+    expect(meta.getTag("name='robots'")?.content).toBe('noindex, nofollow');
+  });
+
+  it('renders public language switcher and fetches requested ?lang=bn', () => {
+    const bnPayload: PublicPagePayload = {
+      ...publishedPayload,
+      locale: 'bn',
+      defaultLocale: 'en',
+      supportedLocales: [
+        { code: 'en', name: 'English', nativeName: 'English', dir: 'ltr' },
+        { code: 'bn', name: 'Bangla', nativeName: 'বাংলা', dir: 'ltr' },
+      ],
+      site: {
+        ...publishedPayload.site,
+        title: 'মারিয়া কেক',
+      },
+      page: {
+        ...publishedPayload.page,
+        blocks: [{ id: 'h1', type: 'hero', props: { heading: 'স্বাগতম মারিয়া কেক-এ' } }],
+      },
+    };
+    const apiMock = {
+      getPublicPage: vi.fn(() => of(bnPayload)),
+      getPreviewByToken: vi.fn(),
+    };
+
+    TestBed.configureTestingModule({
+      imports: [PublicPageComponent],
+      providers: [
+        provideRouter([]),
+        { provide: CmsApiService, useValue: apiMock },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            paramMap: of(convertToParamMap({ slug: 'maria-cake', pageSlug: 'home' })),
+            queryParamMap: of(convertToParamMap({ lang: 'bn' })),
+            snapshot: {
+              routeConfig: { path: 'sites/:slug/:pageSlug' },
+              queryParamMap: convertToParamMap({ lang: 'bn' }),
+            },
+          },
+        },
+      ],
+    });
+
+    const fixture = TestBed.createComponent(PublicPageComponent);
+    fixture.detectChanges();
+
+    expect(apiMock.getPublicPage).toHaveBeenCalledWith('maria-cake', 'home', 'bn');
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('মারিয়া কেক');
+    expect(el.textContent).toContain('স্বাগতম মারিয়া কেক-এ');
+    expect(el.querySelectorAll('.pub-lang-btn')).toHaveLength(2);
+  });
+
+  it('hides visitor language switcher when showLanguageSwitcher is false', () => {
+    const lockedPayload: PublicPagePayload = {
+      ...publishedPayload,
+      locale: 'bn',
+      defaultLocale: 'bn',
+      supportedLocales: [
+        { code: 'en', name: 'English', nativeName: 'English', dir: 'ltr' },
+        { code: 'bn', name: 'Bangla', nativeName: 'বাংলা', dir: 'ltr' },
+      ],
+      site: {
+        ...publishedPayload.site,
+        settings: {
+          ...publishedPayload.site.settings,
+          defaultLocale: 'bn',
+          showLanguageSwitcher: false,
+        },
+      },
+    };
+    const apiMock = {
+      getPublicPage: vi.fn(() => of(lockedPayload)),
+      getPreviewByToken: vi.fn(),
+    };
+
+    TestBed.configureTestingModule({
+      imports: [PublicPageComponent],
+      providers: [
+        provideRouter([]),
+        { provide: CmsApiService, useValue: apiMock },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            paramMap: of(convertToParamMap({ slug: 'maria-cake', pageSlug: 'home' })),
+            queryParamMap: of(convertToParamMap({})),
+            snapshot: {
+              routeConfig: { path: 'sites/:slug/:pageSlug' },
+              queryParamMap: convertToParamMap({}),
+            },
+          },
+        },
+      ],
+    });
+
+    const fixture = TestBed.createComponent(PublicPageComponent);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.public-lang-switch')).toBeNull();
+  });
 });

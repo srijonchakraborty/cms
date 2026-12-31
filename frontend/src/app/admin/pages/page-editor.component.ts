@@ -26,7 +26,9 @@ import type {
   Page,
   PageBlock,
   PageRevision,
+  PageTranslation,
   Site,
+  SiteLocaleDefinition,
 } from '../../core/models/cms.models';
 import { CmsApiService } from '../../core/services/cms-api.service';
 import {
@@ -34,6 +36,8 @@ import {
   detectActiveThemeId,
   resolveSiteThemeTokens,
 } from '../../core/themes/theme-presets';
+import { auditPageSeo, suggestSeoFromPage } from '../../core/utils/seo-audit';
+import { SeoPreviewPanelComponent } from '../../shared/components/seo-preview-panel.component';
 import { StatusBannerComponent } from '../../shared/components/status-banner.component';
 import {
   BlockInspectorComponent,
@@ -54,6 +58,7 @@ type EditorMediaTarget = MediaPickTarget | { kind: 'seo_image' };
     NgComponentOutlet,
     RouterLink,
     StatusBannerComponent,
+    SeoPreviewPanelComponent,
     BlockInspectorComponent,
     MediaPickerModalComponent,
   ],
@@ -115,6 +120,20 @@ type EditorMediaTarget = MediaPickTarget | { kind: 'seo_image' };
       </div>
 
       <div class="topbar-actions">
+        @if (availableLocales().length > 1) {
+          <div class="topbar-center" role="group" aria-label="Editing language">
+            @for (loc of availableLocales(); track loc.code) {
+              <button
+                type="button"
+                class="vp-btn"
+                [class.active]="activeLocale() === loc.code"
+                (click)="switchEditingLocale(loc.code)"
+              >
+                {{ loc.nativeName }}
+              </button>
+            }
+          </div>
+        }
         <button
           class="studio-btn"
           type="button"
@@ -507,6 +526,7 @@ type EditorMediaTarget = MediaPickTarget | { kind: 'seo_image' };
           @if (inspectorTab() === 'block') {
             <app-block-inspector
               [block]="selectedBlock()"
+              [siteCategories]="siteCategoryNames()"
               (propChange)="updateSelectedProp($event.key, $event.value)"
               (pickMedia)="openMediaPicker($event)"
             />
@@ -578,7 +598,12 @@ type EditorMediaTarget = MediaPickTarget | { kind: 'seo_image' };
 
               <hr class="divider" />
 
-              <h2 class="rail-heading">SEO &amp; Social</h2>
+              <div class="rev-head" style="margin-bottom: 10px;">
+                <h2 class="rail-heading" style="margin: 0;">SEO &amp; Social</h2>
+                <button class="mini-btn" type="button" (click)="autoFillSeo()">
+                  Auto-fill
+                </button>
+              </div>
               <div class="field-group">
                 <label class="field-label" for="ed-seo-title">
                   SEO title ({{ seoTitle().length }}/160)
@@ -636,6 +661,11 @@ type EditorMediaTarget = MediaPickTarget | { kind: 'seo_image' };
                   (ngModelChange)="onMetaChange('canonicalUrl', $event)"
                 />
               </div>
+
+              <app-seo-preview-panel
+                [audit]="pageSeoAudit()"
+                [previewUrl]="seoPreviewUrl()"
+              />
 
               <hr class="divider" />
 
@@ -774,6 +804,20 @@ export class PageEditorComponent implements OnInit, OnDestroy, HasUnsavedChanges
   readonly page = signal<Page | null>(null);
   readonly site = signal<Site | null>(null);
   readonly siteSlug = signal<string | null>(null);
+  readonly siteCategoryNames = signal<string[]>([]);
+  readonly translations = signal<PageTranslation[]>([]);
+  readonly activeLocale = signal('en');
+  readonly availableLocales = computed<SiteLocaleDefinition[]>(() => {
+    const s = this.site();
+    const def = s?.settings.defaultLocale ?? 'en';
+    const configured = s?.settings.supportedLocales;
+    return configured && configured.length > 0
+      ? configured
+      : [{ code: def, name: def.toUpperCase(), nativeName: def.toUpperCase(), dir: 'ltr' }];
+  });
+  readonly isDefaultLocale = computed(
+    () => this.activeLocale() === (this.site()?.settings.defaultLocale ?? 'en'),
+  );
   readonly blocks = signal<PageBlock[]>([]);
   readonly selectedBlockId = signal<string | null>(null);
   readonly undoStack = signal<PageBlock[][]>([]);
@@ -833,6 +877,22 @@ export class PageEditorComponent implements OnInit, OnDestroy, HasUnsavedChanges
 
   readonly themeTokens = computed(() => resolveSiteThemeTokens(this.site()?.theme));
   readonly activeThemeId = computed(() => detectActiveThemeId(this.site()?.theme));
+  readonly pageSeoAudit = computed(() =>
+    auditPageSeo({
+      pageTitle: this.title() || this.page()?.title || 'Page',
+      pageSlug: this.slug() || this.page()?.slug || 'home',
+      seoTitle: this.seoTitle(),
+      seoDescription: this.seoDescription(),
+      seoImageUrl: this.seoImageUrl(),
+      canonicalUrl: this.canonicalUrl(),
+      blocks: this.blocks(),
+      siteTitle: this.site()?.title,
+      siteSettings: this.site()?.settings,
+    }),
+  );
+  readonly seoPreviewUrl = computed(
+    () => `https://yoursite.com/sites/${this.siteSlug() ?? 'site'}/${this.slug() || 'home'}`,
+  );
 
   @HostListener('window:beforeunload', ['$event'])
   onBeforeUnload(event: BeforeUnloadEvent): void {
@@ -879,12 +939,37 @@ export class PageEditorComponent implements OnInit, OnDestroy, HasUnsavedChanges
         this.selectedBlockId.set(p.blocks[0]?.id ?? null);
         this.loading.set(false);
 
+        const requestedLang = this.route.snapshot.queryParamMap?.get('lang')?.trim().toLowerCase();
+
         if (typeof this.api.getSite === 'function') {
           this.api.getSite(p.siteId).subscribe({
             next: (site) => {
               this.site.set(site);
               this.siteSlug.set(site.slug);
+              const defLoc = site.settings.defaultLocale ?? 'en';
+              if (requestedLang && requestedLang !== defLoc) {
+                this.activeLocale.set(requestedLang);
+              } else {
+                this.activeLocale.set(defLoc);
+              }
             },
+            error: () => {},
+          });
+        }
+        if (typeof this.api.listPageTranslations === 'function') {
+          this.api.listPageTranslations(p.id).subscribe({
+            next: (trs) => {
+              this.translations.set(trs);
+              if (requestedLang && requestedLang !== (this.site()?.settings.defaultLocale ?? 'en')) {
+                this.applyLocaleToEditor(requestedLang, p, trs);
+              }
+            },
+            error: () => {},
+          });
+        }
+        if (typeof this.api.listCategories === 'function') {
+          this.api.listCategories(p.siteId).subscribe({
+            next: (cats) => this.siteCategoryNames.set(cats.map((c) => c.name)),
             error: () => {},
           });
         }
@@ -1109,6 +1194,20 @@ export class PageEditorComponent implements OnInit, OnDestroy, HasUnsavedChanges
     this.markDirtyAndScheduleAutosave();
   }
 
+  autoFillSeo(): void {
+    const suggestion = suggestSeoFromPage({
+      pageTitle: this.title() || this.page()?.title || 'Page',
+      siteTitle: this.site()?.title,
+      blocks: this.blocks(),
+    });
+    if (!this.seoTitle().trim()) this.seoTitle.set(suggestion.seoTitle);
+    if (!this.seoDescription().trim()) this.seoDescription.set(suggestion.seoDescription);
+    if (!this.seoImageUrl().trim() && suggestion.seoImageUrl) {
+      this.seoImageUrl.set(suggestion.seoImageUrl);
+    }
+    this.markDirtyAndScheduleAutosave();
+  }
+
   onSortOrderChange(value: number): void {
     const parsed = Number.isFinite(Number(value)) ? Math.max(0, Math.min(10_000, Math.trunc(Number(value)))) : 0;
     this.sortOrder.set(parsed);
@@ -1143,6 +1242,34 @@ export class PageEditorComponent implements OnInit, OnDestroy, HasUnsavedChanges
     this.saving.set(true);
     this.error.set(null);
 
+    if (!this.isDefaultLocale() && typeof this.api.upsertPageTranslation === 'function') {
+      const loc = this.activeLocale();
+      this.api
+        .upsertPageTranslation(current.id, loc, {
+          title: this.title().trim() || current.title,
+          seoTitle: this.seoTitle().trim() || null,
+          seoDescription: this.seoDescription().trim() || null,
+          blocks: this.blocks(),
+          publish: false,
+        })
+        .subscribe({
+          next: (tr) => {
+            this.translations.update((list) => [
+              ...list.filter((t) => t.locale !== tr.locale),
+              tr,
+            ]);
+            this.saving.set(false);
+            this.dirty.set(false);
+            this.feedback.set(`Saved ${loc.toUpperCase()} draft translation.`);
+          },
+          error: (err: unknown) => {
+            this.saving.set(false);
+            this.error.set(this.extractError(err, 'Failed to save translation.'));
+          },
+        });
+      return;
+    }
+
     this.api.updatePage(current.id, this.buildUpdatePatch(current)).subscribe({
       next: (updated) => {
         this.page.set(updated);
@@ -1162,6 +1289,34 @@ export class PageEditorComponent implements OnInit, OnDestroy, HasUnsavedChanges
     this.clearAutosaveTimer();
     this.saving.set(true);
     this.error.set(null);
+
+    if (!this.isDefaultLocale() && typeof this.api.upsertPageTranslation === 'function') {
+      const loc = this.activeLocale();
+      this.api
+        .upsertPageTranslation(current.id, loc, {
+          title: this.title().trim() || current.title,
+          seoTitle: this.seoTitle().trim() || null,
+          seoDescription: this.seoDescription().trim() || null,
+          blocks: this.blocks(),
+          publish: true,
+        })
+        .subscribe({
+          next: (tr) => {
+            this.translations.update((list) => [
+              ...list.filter((t) => t.locale !== tr.locale),
+              tr,
+            ]);
+            this.saving.set(false);
+            this.dirty.set(false);
+            this.feedback.set(`Published ${loc.toUpperCase()} translation.`);
+          },
+          error: (err: unknown) => {
+            this.saving.set(false);
+            this.error.set(this.extractError(err, 'Failed to publish translation.'));
+          },
+        });
+      return;
+    }
 
     const publishOp$ = this.dirty()
       ? this.api
@@ -1325,6 +1480,48 @@ export class PageEditorComponent implements OnInit, OnDestroy, HasUnsavedChanges
           : img,
       );
       this.updateBlockProp(block.id, 'images', updated);
+    }
+  }
+
+  switchEditingLocale(localeCode: string): void {
+    const current = this.page();
+    if (!current || localeCode === this.activeLocale()) return;
+    this.clearAutosaveTimer();
+    this.activeLocale.set(localeCode);
+    this.applyLocaleToEditor(localeCode, current, this.translations());
+    this.dirty.set(false);
+    this.undoStack.set([]);
+    this.redoStack.set([]);
+  }
+
+  private applyLocaleToEditor(
+    localeCode: string,
+    page: Page,
+    translations: PageTranslation[],
+  ): void {
+    const defLoc = this.site()?.settings.defaultLocale ?? 'en';
+    if (localeCode === defLoc) {
+      this.title.set(page.title);
+      this.seoTitle.set(page.seoTitle ?? '');
+      this.seoDescription.set(page.seoDescription ?? '');
+      this.blocks.set(structuredClone(page.blocks));
+      this.selectedBlockId.set(page.blocks[0]?.id ?? null);
+      return;
+    }
+    const existing = translations.find((t) => t.locale === localeCode);
+    if (existing) {
+      this.title.set(existing.title);
+      this.seoTitle.set(existing.seoTitle ?? '');
+      this.seoDescription.set(existing.seoDescription ?? '');
+      this.blocks.set(structuredClone(existing.blocks));
+      this.selectedBlockId.set(existing.blocks[0]?.id ?? null);
+    } else {
+      // Prefill from default language blocks so translating is immediate
+      this.title.set(page.title);
+      this.seoTitle.set(page.seoTitle ?? '');
+      this.seoDescription.set(page.seoDescription ?? '');
+      this.blocks.set(structuredClone(page.blocks));
+      this.selectedBlockId.set(page.blocks[0]?.id ?? null);
     }
   }
 

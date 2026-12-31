@@ -1,11 +1,14 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { I18nService } from '../../core/i18n/i18n.service';
+import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { AuthService } from '../../core/services/auth.service';
+import { CmsApiService } from '../../core/services/cms-api.service';
 
 @Component({
   selector: 'app-admin-shell',
   standalone: true,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="shell">
@@ -13,8 +16,8 @@ import { AuthService } from '../../core/services/auth.service';
         <div class="sidebar-brand">
           <span class="brand-mark" aria-hidden="true">A</span>
           <div>
-            <div class="brand-name">Atelier CMS</div>
-            <div class="brand-sub">Studio Workspace</div>
+            <div class="brand-name">{{ 'brand.name' | t }}</div>
+            <div class="brand-sub">{{ 'brand.subtitle' | t }}</div>
           </div>
         </div>
 
@@ -26,7 +29,7 @@ import { AuthService } from '../../core/services/auth.service';
             [routerLinkActiveOptions]="{ exact: true }"
             (click)="mobileNavOpen.set(false)"
           >
-            Sites
+            {{ 'nav.sites' | t }}
           </a>
           <a
             class="nav-item"
@@ -34,7 +37,7 @@ import { AuthService } from '../../core/services/auth.service';
             routerLinkActive="active"
             (click)="mobileNavOpen.set(false)"
           >
-            Themes
+            {{ 'nav.themes' | t }}
           </a>
           <a
             class="nav-item"
@@ -42,7 +45,7 @@ import { AuthService } from '../../core/services/auth.service';
             routerLinkActive="active"
             (click)="mobileNavOpen.set(false)"
           >
-            Trash
+            {{ 'nav.trash' | t }}
           </a>
           @if (user()?.role === 'owner' || user()?.role === 'platform_admin') {
             <a
@@ -51,16 +54,24 @@ import { AuthService } from '../../core/services/auth.service';
               routerLinkActive="active"
               (click)="mobileNavOpen.set(false)"
             >
-              Team &amp; Audit
+              {{ 'nav.team' | t }}
             </a>
           }
+          <a
+            class="nav-item"
+            routerLink="/admin/localization"
+            routerLinkActive="active"
+            (click)="mobileNavOpen.set(false)"
+          >
+            {{ 'nav.localization' | t }}
+          </a>
           <a
             class="nav-item"
             routerLink="/admin/security"
             routerLinkActive="active"
             (click)="mobileNavOpen.set(false)"
           >
-            Account Security
+            {{ 'nav.security' | t }}
           </a>
         </nav>
 
@@ -72,7 +83,7 @@ import { AuthService } from '../../core/services/auth.service';
             </div>
           }
           <button class="studio-btn logout-btn" type="button" (click)="signOut()">
-            Sign out
+            {{ 'nav.signOut' | t }}
           </button>
         </div>
       </aside>
@@ -85,9 +96,22 @@ import { AuthService } from '../../core/services/auth.service';
             aria-label="Toggle navigation"
             (click)="mobileNavOpen.set(!mobileNavOpen())"
           >
-            Menu
+            {{ 'nav.menu' | t }}
           </button>
-          <span class="topbar-meta">Multi-tenant Website Builder</span>
+          <span class="topbar-meta">{{ 'brand.tagline' | t }}</span>
+          <div class="lang-switcher" role="group" aria-label="CMS language">
+            @for (loc of i18n.availableLocales(); track loc.code) {
+              <button
+                type="button"
+                class="lang-btn"
+                [class.active]="i18n.locale() === loc.code"
+                [attr.aria-pressed]="i18n.locale() === loc.code"
+                (click)="i18n.setLocale(loc.code)"
+              >
+                {{ loc.nativeName }}
+              </button>
+            }
+          </div>
         </header>
 
         <main class="content">
@@ -203,6 +227,30 @@ import { AuthService } from '../../core/services/auth.service';
         font-size: 12px;
         color: var(--ink-muted);
       }
+      .lang-switcher {
+        display: inline-flex;
+        gap: 4px;
+        padding: 3px;
+        border-radius: 999px;
+        background: var(--bg-subtle);
+        border: 1px solid var(--border-hairline);
+      }
+      .lang-btn {
+        border: 0;
+        background: transparent;
+        color: var(--ink-secondary);
+        font-family: inherit;
+        font-size: 12px;
+        font-weight: 600;
+        padding: 4px 10px;
+        border-radius: 999px;
+        cursor: pointer;
+      }
+      .lang-btn.active {
+        background: var(--bg-surface);
+        color: var(--accent-primary);
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+      }
       .menu-toggle {
         display: none;
       }
@@ -232,12 +280,23 @@ import { AuthService } from '../../core/services/auth.service';
     `,
   ],
 })
-export class AdminShellComponent {
+export class AdminShellComponent implements OnInit {
   private readonly authService = inject(AuthService);
+  private readonly api = inject(CmsApiService);
   private readonly router = inject(Router);
+  readonly i18n = inject(I18nService);
 
   readonly user = this.authService.user;
   readonly mobileNavOpen = signal(false);
+
+  ngOnInit(): void {
+    if (typeof this.api.getPublishedCmsLocalizationBundle === 'function') {
+      this.api.getPublishedCmsLocalizationBundle().subscribe({
+        next: (bundles) => this.i18n.applyRemoteCmsBundles(bundles),
+        error: () => {},
+      });
+    }
+  }
 
   signOut(): void {
     this.authService.logout().subscribe(() => {

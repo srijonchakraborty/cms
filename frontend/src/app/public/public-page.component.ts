@@ -1,4 +1,5 @@
-import { DOCUMENT, NgComponentOutlet } from '@angular/common';
+import { DOCUMENT } from '@angular/common';
+import { NgComponentOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -8,10 +9,17 @@ import {
   signal,
 } from '@angular/core';
 import { Meta, Title } from '@angular/platform-browser';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { combineLatest, of } from 'rxjs';
 import { getBlockComponent } from '../blocks/block-registry';
 import { safeHref, safeImageUrl } from '../blocks/safe-url';
-import type { MenuItem, PageBlock, PublicPagePayload } from '../core/models/cms.models';
+import { I18nService } from '../core/i18n/i18n.service';
+import type {
+  MenuItem,
+  PageBlock,
+  PublicPagePayload,
+  SiteLocaleDefinition,
+} from '../core/models/cms.models';
 import { CmsApiService } from '../core/services/cms-api.service';
 import { resolveSiteThemeTokens } from '../core/themes/theme-presets';
 import { StatusBannerComponent } from '../shared/components/status-banner.component';
@@ -24,6 +32,7 @@ import { StatusBannerComponent } from '../shared/components/status-banner.compon
   template: `
     <div
       class="public-site"
+      [attr.dir]="activeDir()"
       [style.--site-primary]="primaryColor()"
       [style.--site-secondary]="secondaryColor()"
       [style.--site-surface]="surfaceColor()"
@@ -37,7 +46,7 @@ import { StatusBannerComponent } from '../shared/components/status-banner.compon
     >
       @if (payload()?.isPreview) {
         <div class="preview-banner" role="status">
-          Draft Preview — Unpublished changes shown here are not visible to the public.
+          {{ resolvePublicText('public.draftPreview') }}
         </div>
       }
 
@@ -51,13 +60,13 @@ import { StatusBannerComponent } from '../shared/components/status-banner.compon
         @if (data.site.settings.contactPhone || data.site.settings.contactEmail) {
           <div class="promo-strip">
             <div class="promo-inner">
-              <span>Freshly baked daily • Click &amp; Collect or Local Delivery</span>
+              <span>{{ resolvePublicText('public.promo') }}</span>
               <span class="promo-contacts">
                 @if (data.site.settings.contactPhone) {
-                  <span>Call: {{ data.site.settings.contactPhone }}</span>
+                  <span>{{ resolvePublicText('public.call') }}: {{ data.site.settings.contactPhone }}</span>
                 }
                 @if (data.site.settings.contactEmail) {
-                  <span>Email: {{ data.site.settings.contactEmail }}</span>
+                  <span>{{ resolvePublicText('public.email') }}: {{ data.site.settings.contactEmail }}</span>
                 }
               </span>
             </div>
@@ -66,7 +75,11 @@ import { StatusBannerComponent } from '../shared/components/status-banner.compon
 
         <header class="site-header">
           <div class="site-header-inner">
-            <a class="site-brand" [routerLink]="['/sites', data.site.slug, 'home']">
+            <a
+              class="site-brand"
+              [routerLink]="['/sites', data.site.slug, 'home']"
+              [queryParams]="langQueryParams()"
+            >
               @if (logoUrl(); as logo) {
                 <img class="site-logo" [src]="logo" [alt]="data.site.title" />
               } @else {
@@ -75,29 +88,48 @@ import { StatusBannerComponent } from '../shared/components/status-banner.compon
               <span>{{ data.site.title }}</span>
             </a>
 
-            @if (navItems().length > 0) {
-              <nav class="site-nav" aria-label="Site navigation">
-                @for (item of navItems(); track item.id) {
-                  @if (item.pageSlug) {
-                    <a
-                      class="nav-link"
-                      [routerLink]="['/sites', data.site.slug, item.pageSlug]"
-                    >
-                      {{ item.label }}
-                    </a>
-                  } @else if (item.url) {
-                    <a
-                      class="nav-link"
-                      [href]="safeLink(item.url)"
-                      [attr.target]="item.openInNewTab ? '_blank' : null"
-                      [attr.rel]="item.openInNewTab ? 'noopener noreferrer' : null"
-                    >
-                      {{ item.label }}
-                    </a>
+            <div class="header-right">
+              @if (navItems().length > 0) {
+                <nav class="site-nav" aria-label="Site navigation">
+                  @for (item of navItems(); track item.id) {
+                    @if (item.pageSlug) {
+                      <a
+                        class="nav-link"
+                        [routerLink]="['/sites', data.site.slug, item.pageSlug]"
+                        [queryParams]="langQueryParams()"
+                      >
+                        {{ item.label }}
+                      </a>
+                    } @else if (item.url) {
+                      <a
+                        class="nav-link"
+                        [href]="safeLink(item.url)"
+                        [attr.target]="item.openInNewTab ? '_blank' : null"
+                        [attr.rel]="item.openInNewTab ? 'noopener noreferrer' : null"
+                      >
+                        {{ item.label }}
+                      </a>
+                    }
                   }
-                }
-              </nav>
-            }
+                </nav>
+              }
+
+              @if (showLanguageSwitcher()) {
+                <div class="public-lang-switch" role="group" aria-label="Site language">
+                  @for (loc of supportedLocales(); track loc.code) {
+                    <button
+                      type="button"
+                      class="pub-lang-btn"
+                      [class.active]="activeLocale() === loc.code"
+                      [attr.aria-pressed]="activeLocale() === loc.code"
+                      (click)="switchLanguage(loc.code)"
+                    >
+                      {{ loc.nativeName }}
+                    </button>
+                  }
+                </div>
+              }
+            </div>
           </div>
         </header>
 
@@ -123,7 +155,7 @@ import { StatusBannerComponent } from '../shared/components/status-banner.compon
 
               @if (data.site.settings.contactEmail || data.site.settings.contactPhone) {
                 <div class="footer-col">
-                  <div class="footer-heading">Contact &amp; Orders</div>
+                  <div class="footer-heading">{{ resolvePublicText('public.contactOrders') }}</div>
                   @if (data.site.settings.contactPhone) {
                     <div>{{ data.site.settings.contactPhone }}</div>
                   }
@@ -135,7 +167,7 @@ import { StatusBannerComponent } from '../shared/components/status-banner.compon
 
               @if (socialEntries().length > 0) {
                 <div class="footer-col">
-                  <div class="footer-heading">Follow Us</div>
+                  <div class="footer-heading">{{ resolvePublicText('public.followUs') }}</div>
                   <div class="footer-socials">
                     @for (soc of socialEntries(); track soc.label) {
                       <a [href]="soc.href" target="_blank" rel="noopener noreferrer">{{ soc.label }}</a>
@@ -234,6 +266,35 @@ import { StatusBannerComponent } from '../shared/components/status-banner.compon
         gap: 8px;
         flex-wrap: wrap;
       }
+      .header-right {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      .public-lang-switch {
+        display: inline-flex;
+        gap: 4px;
+        padding: 3px;
+        border-radius: 999px;
+        border: 1px solid var(--site-border, rgba(0, 0, 0, 0.12));
+        background: var(--site-surface, #ffffff);
+      }
+      .pub-lang-btn {
+        border: 0;
+        background: transparent;
+        color: var(--site-ink, var(--ink-primary));
+        font-family: inherit;
+        font-size: 12px;
+        font-weight: 600;
+        padding: 4px 10px;
+        border-radius: 999px;
+        cursor: pointer;
+      }
+      .pub-lang-btn.active {
+        background: var(--site-primary, var(--accent-primary));
+        color: #ffffff;
+      }
       .nav-link {
         color: var(--site-ink, var(--ink-primary));
         font-size: 14px;
@@ -303,7 +364,9 @@ import { StatusBannerComponent } from '../shared/components/status-banner.compon
 })
 export class PublicPageComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly api = inject(CmsApiService);
+  private readonly i18n = inject(I18nService);
   private readonly titleService = inject(Title);
   private readonly metaService = inject(Meta);
   private readonly document = inject(DOCUMENT);
@@ -311,6 +374,34 @@ export class PublicPageComponent implements OnInit {
   readonly payload = signal<PublicPagePayload | null>(null);
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
+  readonly selectedQueryCategory = signal<string | null>(null);
+  readonly requestedLang = signal<string | undefined>(undefined);
+
+  readonly supportedLocales = computed<SiteLocaleDefinition[]>(
+    () => this.payload()?.supportedLocales ?? this.payload()?.site.settings.supportedLocales ?? [],
+  );
+  readonly showLanguageSwitcher = computed<boolean>(
+    () =>
+      this.supportedLocales().length > 1 &&
+      this.payload()?.site.settings.showLanguageSwitcher !== false,
+  );
+  readonly activeLocale = computed<string>(
+    () =>
+      this.payload()?.locale ??
+      this.requestedLang() ??
+      this.payload()?.defaultLocale ??
+      this.payload()?.site.settings.defaultLocale ??
+      'en',
+  );
+  readonly activeDir = computed<'ltr' | 'rtl'>(() => {
+    const loc = this.activeLocale();
+    return this.supportedLocales().find((l) => l.code === loc)?.dir ?? 'ltr';
+  });
+  readonly langQueryParams = computed<Record<string, string>>(() => {
+    const lang = this.requestedLang();
+    const empty: Record<string, string> = {};
+    return lang ? { lang } : empty;
+  });
 
   readonly themeTokens = computed(() => resolveSiteThemeTokens(this.payload()?.site.theme));
   readonly primaryColor = computed(() => this.themeTokens().primaryColor);
@@ -342,23 +433,38 @@ export class PublicPageComponent implements OnInit {
   });
 
   ngOnInit(): void {
-    this.route.paramMap.subscribe((params) => {
-      const token = this.route.snapshot.queryParamMap.get('token');
-      const isPreviewRoute = this.route.snapshot.routeConfig?.path === 'preview';
+    const queryParamMap$ =
+      this.route.queryParamMap ?? of(this.route.snapshot.queryParamMap);
+    combineLatest([this.route.paramMap, queryParamMap$]).subscribe(
+      ([params, queryParams]) => {
+        const token = queryParams.get('token');
+        const lang = queryParams.get('lang')?.trim().toLowerCase() || undefined;
+        this.requestedLang.set(lang);
+        this.selectedQueryCategory.set(queryParams.get('category'));
+        const isPreviewRoute = this.route.snapshot.routeConfig?.path === 'preview';
 
-      if (isPreviewRoute) {
-        if (!token) {
-          this.loading.set(false);
-          this.error.set('Preview token is missing.');
+        if (isPreviewRoute) {
+          if (!token) {
+            this.loading.set(false);
+            this.error.set('Preview token is missing.');
+            return;
+          }
+          this.loadPreview(token, lang);
           return;
         }
-        this.loadPreview(token);
-        return;
-      }
 
-      const siteSlug = params.get('slug') ?? '';
-      const pageSlug = params.get('pageSlug') ?? 'home';
-      this.loadPublishedPage(siteSlug, pageSlug);
+        const siteSlug = params.get('slug') ?? '';
+        const pageSlug = params.get('pageSlug') ?? 'home';
+        this.loadPublishedPage(siteSlug, pageSlug, lang);
+      },
+    );
+  }
+
+  switchLanguage(code: string): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { lang: code },
+      queryParamsHandling: 'merge',
     });
   }
 
@@ -370,17 +476,35 @@ export class PublicPageComponent implements OnInit {
     if (block.type === 'contact_form') {
       return { props: block.props, siteSlug, previewMode: isPreview };
     }
+    if (block.type === 'gallery') {
+      return {
+        props: block.props,
+        initialCategory: this.selectedQueryCategory(),
+        allLabel: this.resolvePublicText('public.allCategories'),
+      };
+    }
     return { props: block.props };
+  }
+
+  resolvePublicText(key: string): string {
+    const locObj = this.payload()?.localization;
+    if (locObj) {
+      const override = new Map(Object.entries(locObj)).get(key);
+      if (typeof override === 'string' && override.trim().length > 0) {
+        return override;
+      }
+    }
+    return this.i18n.t(key, this.activeLocale());
   }
 
   safeLink(url: string): string {
     return safeHref(url);
   }
 
-  private loadPublishedPage(siteSlug: string, pageSlug: string): void {
+  private loadPublishedPage(siteSlug: string, pageSlug: string, lang?: string): void {
     this.loading.set(true);
     this.error.set(null);
-    this.api.getPublicPage(siteSlug, pageSlug).subscribe({
+    this.api.getPublicPage(siteSlug, pageSlug, lang).subscribe({
       next: (data) => {
         this.payload.set(data);
         this.applySeoTags(data);
@@ -394,10 +518,10 @@ export class PublicPageComponent implements OnInit {
     });
   }
 
-  private loadPreview(token: string): void {
+  private loadPreview(token: string, lang?: string): void {
     this.loading.set(true);
     this.error.set(null);
-    this.api.getPreviewByToken(token).subscribe({
+    this.api.getPreviewByToken(token, lang).subscribe({
       next: (data) => {
         const previewData = { ...data, isPreview: true };
         this.payload.set(previewData);
@@ -413,18 +537,39 @@ export class PublicPageComponent implements OnInit {
   }
 
   private applySeoTags(data: PublicPagePayload): void {
-    const seoTitle = data.page.seoTitle?.trim() || `${data.page.title} — ${data.site.title}`;
+    if (this.document?.documentElement) {
+      this.document.documentElement.lang = this.activeLocale();
+      this.document.documentElement.dir = this.activeDir();
+    }
+    const homeDefaultTitle =
+      data.page.slug === 'home' ? data.site.settings.defaultSeoTitle?.trim() : '';
+    const seoTitle =
+      data.page.seoTitle?.trim() || homeDefaultTitle || `${data.page.title} — ${data.site.title}`;
     this.titleService.setTitle(seoTitle);
 
-    if (data.page.seoDescription) {
-      this.metaService.updateTag({ name: 'description', content: data.page.seoDescription });
-      this.metaService.updateTag({ property: 'og:description', content: data.page.seoDescription });
+    const seoDescription =
+      data.page.seoDescription?.trim() || data.site.settings.defaultSeoDescription?.trim() || '';
+    if (seoDescription) {
+      this.metaService.updateTag({ name: 'description', content: seoDescription });
+      this.metaService.updateTag({ property: 'og:description', content: seoDescription });
+      this.metaService.updateTag({ name: 'twitter:description', content: seoDescription });
     }
+
+    this.metaService.updateTag({ property: 'og:type', content: 'website' });
     this.metaService.updateTag({ property: 'og:title', content: seoTitle });
-    if (data.page.seoImageUrl) {
-      this.metaService.updateTag({ property: 'og:image', content: data.page.seoImageUrl });
+    this.metaService.updateTag({ name: 'twitter:title', content: seoTitle });
+
+    const seoImage =
+      safeImageUrl(data.page.seoImageUrl) ?? safeImageUrl(data.site.settings.defaultSeoImageUrl);
+    if (seoImage) {
+      this.metaService.updateTag({ property: 'og:image', content: seoImage });
+      this.metaService.updateTag({ name: 'twitter:image', content: seoImage });
+      this.metaService.updateTag({ name: 'twitter:card', content: 'summary_large_image' });
+    } else {
+      this.metaService.updateTag({ name: 'twitter:card', content: 'summary' });
     }
-    if (data.isPreview) {
+
+    if (data.isPreview || data.site.settings.robotsAllowIndexing === false) {
       this.metaService.updateTag({ name: 'robots', content: 'noindex, nofollow' });
     } else {
       this.metaService.removeTag("name='robots'");

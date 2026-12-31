@@ -54,6 +54,13 @@ export const routes: Routes = [
           import('./admin/governance/team-audit.component').then((m) => m.TeamAuditComponent),
       },
       {
+        path: 'localization',
+        loadComponent: () =>
+          import('./admin/localization/localization-portal.component').then(
+            (m) => m.LocalizationPortalComponent,
+          ),
+      },
+      {
         path: 'security',
         loadComponent: () =>
           import('./admin/auth/account-security.component').then(
@@ -76,6 +83,32 @@ export const routes: Routes = [
             path: 'pages',
             loadComponent: () =>
               import('./admin/pages/site-pages.component').then((m) => m.SitePagesComponent),
+          },
+          {
+            path: 'categories',
+            loadComponent: () =>
+              import('./admin/categories/site-categories.component').then(
+                (m) => m.SiteCategoriesComponent,
+              ),
+          },
+          {
+            path: 'seo',
+            loadComponent: () =>
+              import('./admin/seo/site-seo.component').then((m) => m.SiteSeoComponent),
+          },
+          {
+            path: 'languages',
+            loadComponent: () =>
+              import('./admin/languages/site-languages.component').then(
+                (m) => m.SiteLanguagesComponent,
+              ),
+          },
+          {
+            path: 'localization',
+            loadComponent: () =>
+              import('./admin/localization/localization-portal.component').then(
+                (m) => m.LocalizationPortalComponent,
+              ),
           },
           {
             path: 'media',

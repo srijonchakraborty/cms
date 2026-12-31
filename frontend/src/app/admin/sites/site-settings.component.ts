@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
-import type { ApiErrorBody } from '../../core/models/cms.models';
+import type { ApiErrorBody, Site, SiteLocaleDefinition } from '../../core/models/cms.models';
 import { CmsApiService } from '../../core/services/cms-api.service';
 import { StatusBannerComponent } from '../../shared/components/status-banner.component';
 
@@ -67,10 +67,26 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
           <input id="set-footer" class="studio-input" type="text" formControlName="footerText" />
         </div>
 
-        <label class="checkbox-row">
-          <input type="checkbox" formControlName="isPublished" />
-          <span>Site published publicly</span>
-        </label>
+        <div class="grid-2" style="margin-bottom: 12px;">
+          <div class="field-group">
+            <label class="field-label" for="set-def-locale">Default website language</label>
+            <select id="set-def-locale" class="studio-select" formControlName="defaultLocale">
+              @for (loc of siteLocales(); track loc.code) {
+                <option [value]="loc.code">{{ loc.nativeName }} ({{ loc.code }})</option>
+              }
+            </select>
+          </div>
+          <div class="field-group" style="display: flex; flex-direction: column; justify-content: flex-end; gap: 10px;">
+            <label class="checkbox-row">
+              <input type="checkbox" formControlName="showLanguageSwitcher" />
+              <span>Show language switcher to visitors</span>
+            </label>
+            <label class="checkbox-row">
+              <input type="checkbox" formControlName="isPublished" />
+              <span>Site published publicly</span>
+            </label>
+          </div>
+        </div>
 
         <div style="margin-top: 16px;">
           <button class="studio-btn studio-btn-primary" type="submit" [disabled]="saving()">
@@ -112,6 +128,11 @@ export class SiteSettingsComponent implements OnInit {
   readonly saving = signal(false);
   readonly saved = signal(false);
   readonly error = signal<string | null>(null);
+  readonly currentSite = signal<Site | null>(null);
+  readonly siteLocales = signal<SiteLocaleDefinition[]>([
+    { code: 'en', name: 'English', nativeName: 'English', dir: 'ltr' },
+    { code: 'bn', name: 'Bangla', nativeName: 'বাংলা', dir: 'ltr' },
+  ]);
 
   readonly form = this.fb.nonNullable.group({
     title: ['', [Validators.required]],
@@ -124,6 +145,8 @@ export class SiteSettingsComponent implements OnInit {
     contactEmail: [''],
     contactPhone: [''],
     footerText: [''],
+    defaultLocale: ['en'],
+    showLanguageSwitcher: [true],
     isPublished: [false],
   });
 
@@ -133,6 +156,11 @@ export class SiteSettingsComponent implements OnInit {
 
     this.api.getSite(this.siteId).subscribe({
       next: (site) => {
+        this.currentSite.set(site);
+        const configured = site.settings.supportedLocales;
+        if (configured && configured.length > 0) {
+          this.siteLocales.set(configured);
+        }
         this.form.patchValue({
           title: site.title,
           primaryColor: site.theme.primaryColor ?? '#1d4ed8',
@@ -144,6 +172,8 @@ export class SiteSettingsComponent implements OnInit {
           contactEmail: site.settings.contactEmail ?? '',
           contactPhone: site.settings.contactPhone ?? '',
           footerText: site.settings.footerText ?? '',
+          defaultLocale: site.settings.defaultLocale ?? 'en',
+          showLanguageSwitcher: site.settings.showLanguageSwitcher !== false,
           isPublished: site.isPublished,
         });
         this.loading.set(false);
@@ -175,13 +205,17 @@ export class SiteSettingsComponent implements OnInit {
           ...(v.logoUrl.trim() ? { logoUrl: v.logoUrl.trim() } : {}),
         },
         settings: {
-          ...(v.contactEmail.trim() ? { contactEmail: v.contactEmail.trim() } : {}),
-          ...(v.contactPhone.trim() ? { contactPhone: v.contactPhone.trim() } : {}),
-          ...(v.footerText.trim() ? { footerText: v.footerText.trim() } : {}),
+          ...(this.currentSite()?.settings ?? {}),
+          defaultLocale: v.defaultLocale,
+          showLanguageSwitcher: v.showLanguageSwitcher,
+          ...(v.contactEmail.trim() ? { contactEmail: v.contactEmail.trim() } : { contactEmail: undefined }),
+          ...(v.contactPhone.trim() ? { contactPhone: v.contactPhone.trim() } : { contactPhone: undefined }),
+          ...(v.footerText.trim() ? { footerText: v.footerText.trim() } : { footerText: undefined }),
         },
       })
       .subscribe({
-        next: () => {
+        next: (updated) => {
+          this.currentSite.set(updated);
           this.saving.set(false);
           this.saved.set(true);
         },

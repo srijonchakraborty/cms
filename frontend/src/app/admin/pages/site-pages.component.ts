@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import type { ApiErrorBody, Page } from '../../core/models/cms.models';
+import type { ApiErrorBody, Page, SiteLocaleDefinition } from '../../core/models/cms.models';
 import { CmsApiService } from '../../core/services/cms-api.service';
 import { toUrlSlug } from '../../core/utils/slugify';
 import { StatusBannerComponent } from '../../shared/components/status-banner.component';
@@ -89,6 +89,16 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
                 <td class="tabular-nums">{{ page.blocks.length }}</td>
                 <td class="actions-col">
                   <div class="row-actions">
+                    @for (loc of siteLocales(); track loc.code) {
+                      <a
+                        class="studio-btn"
+                        [routerLink]="['/admin/pages', page.id, 'edit']"
+                        [queryParams]="{ lang: loc.code }"
+                        [title]="'Edit in ' + loc.name"
+                      >
+                        {{ loc.code.toUpperCase() }}
+                      </a>
+                    }
                     <a class="studio-btn studio-btn-primary" [routerLink]="['/admin/pages', page.id, 'edit']">
                       Edit Page
                     </a>
@@ -173,6 +183,9 @@ export class SitePagesComponent implements OnInit {
   private siteId = '';
 
   readonly pages = signal<Page[]>([]);
+  readonly siteLocales = signal<SiteLocaleDefinition[]>([
+    { code: 'en', name: 'English', nativeName: 'English', dir: 'ltr' },
+  ]);
   readonly loading = signal(true);
   readonly creating = signal(false);
   readonly showNew = signal(false);
@@ -187,6 +200,17 @@ export class SitePagesComponent implements OnInit {
   ngOnInit(): void {
     this.siteId = this.route.parent?.snapshot.paramMap.get('siteId') ?? '';
     this.loadPages();
+    if (this.siteId && typeof this.api.getSite === 'function') {
+      this.api.getSite(this.siteId).subscribe({
+        next: (site) => {
+          const configured = site.settings.supportedLocales;
+          if (configured && configured.length > 0) {
+            this.siteLocales.set(configured);
+          }
+        },
+        error: () => {},
+      });
+    }
   }
 
   loadPages(): void {

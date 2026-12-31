@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@ang
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { map } from 'rxjs';
+import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import type { ApiErrorBody, Site, SiteTemplate, TenantInfo } from '../../core/models/cms.models';
 import { AuthService } from '../../core/services/auth.service';
 import { CmsApiService } from '../../core/services/cms-api.service';
@@ -12,18 +13,18 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
 @Component({
   selector: 'app-admin-dashboard',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, StatusBannerComponent],
+  imports: [ReactiveFormsModule, RouterLink, StatusBannerComponent, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page-head">
       <div>
-        <h1 class="page-title">Your Websites</h1>
-        <p class="page-subtitle">Pick a website below to edit pages, change its look, or share it live.</p>
+        <h1 class="page-title">{{ 'dashboard.title' | t }}</h1>
+        <p class="page-subtitle">{{ 'dashboard.subtitle' | t }}</p>
       </div>
       <div class="head-actions">
         @if (canExport()) {
           <button class="studio-btn" type="button" (click)="downloadExport()">
-            Backup Data
+            {{ 'dashboard.backup' | t }}
           </button>
         }
         @if (canCreate()) {
@@ -32,7 +33,7 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
             type="button"
             (click)="showCreatePanel.set(!showCreatePanel())"
           >
-            {{ showCreatePanel() ? 'Close' : '+ Create New Website' }}
+            {{ (showCreatePanel() ? 'dashboard.closeBtn' : 'dashboard.createBtn') | t }}
           </button>
         }
       </div>
@@ -138,22 +139,22 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
 
             <div class="site-actions">
               <a class="studio-btn studio-btn-primary" [routerLink]="['/admin/sites', site.id, 'pages']">
-                Edit Site
+                {{ 'dashboard.editSite' | t }}
               </a>
               <a class="studio-btn" [routerLink]="['/admin/sites', site.id, 'themes']">
-                Themes
+                {{ 'nav.themes' | t }}
               </a>
               @if (site.isPublished) {
                 <a class="studio-btn" [routerLink]="['/sites', site.slug, 'home']" target="_blank">
-                  View Live ↗
+                  {{ 'dashboard.viewLive' | t }}
                 </a>
               }
               @if (canCreate()) {
                 <button class="studio-btn" type="button" (click)="togglePublish(site)">
-                  {{ site.isPublished ? 'Hide Site' : 'Make Live' }}
+                  {{ (site.isPublished ? 'dashboard.hideSite' : 'dashboard.makeLive') | t }}
                 </button>
                 <button class="studio-btn studio-btn-danger" type="button" (click)="deleteSite(site)">
-                  Trash
+                  {{ 'dashboard.trash' | t }}
                 </button>
               }
             </div>
