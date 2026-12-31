@@ -10,6 +10,7 @@ import {
 } from './bootstrap-helpers.js';
 import { buildCakeShopPages } from './cake-shop-preset.js';
 import { createDb, type Database } from './client.js';
+import { buildRealEstatePages } from './real-estate-preset.js';
 import { menus, pages, siteTemplates, sites } from './schema.js';
 import type { PageBlock } from './types.js';
 
@@ -199,6 +200,25 @@ export async function seedDatabase(
       set: {
         description: cakeShopDescription,
         pages: cakeShopPages,
+      },
+    });
+
+  const realEstatePages = buildRealEstatePages('demo-site', 'Premier Property & Commercial Real Estate');
+  const realEstateDescription =
+    'Real estate agency and commercial property portal (Ray White & British Land inspired) with Residential, Commercial, For Sale, For Lease, New Developments, and Investment listings.';
+
+  await db
+    .insert(siteTemplates)
+    .values({
+      name: 'Real Estate Portal',
+      description: realEstateDescription,
+      pages: realEstatePages,
+    })
+    .onConflictDoUpdate({
+      target: siteTemplates.name,
+      set: {
+        description: realEstateDescription,
+        pages: realEstatePages,
       },
     });
 

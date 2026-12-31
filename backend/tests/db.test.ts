@@ -251,6 +251,9 @@ describe('Database seed guard & idempotent seeding', () => {
     expect(adminRecord?.['role']).toBe('platform_admin');
     expect(String(adminRecord?.['passwordHash'])).toMatch(/^\$argon2id\$/);
     expect(adminRecord?.['passwordHash']).not.toBe(SYSTEM_ADMIN_PASSWORD);
+
+    const realEstateTpl = insertedValues.find((v) => v['name'] === 'Real Estate Portal');
+    expect(realEstateTpl).toBeDefined();
   });
 });
 
