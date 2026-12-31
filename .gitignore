@@ -9,6 +9,7 @@ node_modules/
 # Build outputs
 dist/
 backend/dist/
+backend/uploads/
 frontend/dist/
 frontend/.angular/
 

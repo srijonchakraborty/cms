@@ -12,6 +12,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import type {
+  CategoryTranslation,
   MenuItem,
   PageBlock,
   SiteSettings,
@@ -232,6 +233,85 @@ export const menus = pgTable(
   ],
 );
 
+export const categories = pgTable(
+  'categories',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    siteId: uuid('site_id')
+      .notNull()
+      .references(() => sites.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    slug: text('slug').notNull(),
+    description: text('description').notNull().default(''),
+    translations: jsonb('translations').$type<Record<string, CategoryTranslation>>().notNull().default({}),
+    sortOrder: integer('sort_order').notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_categories_tenant_id').on(table.tenantId),
+    index('idx_categories_site_id').on(table.siteId),
+    uniqueIndex('idx_categories_site_id_slug').on(table.siteId, table.slug),
+  ],
+);
+
+export const pageTranslations = pgTable(
+  'page_translations',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    siteId: uuid('site_id')
+      .notNull()
+      .references(() => sites.id, { onDelete: 'cascade' }),
+    pageId: uuid('page_id')
+      .notNull()
+      .references(() => pages.id, { onDelete: 'cascade' }),
+    locale: text('locale').notNull(),
+    title: text('title').notNull(),
+    seoTitle: text('seo_title'),
+    seoDescription: text('seo_description'),
+    blocks: jsonb('blocks').$type<PageBlock[]>().notNull().default([]),
+    publishedBlocks: jsonb('published_blocks').$type<PageBlock[]>().notNull().default([]),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_page_translations_tenant_id').on(table.tenantId),
+    index('idx_page_translations_site_id').on(table.siteId),
+    uniqueIndex('idx_page_translations_page_locale').on(table.pageId, table.locale),
+  ],
+);
+
+export const localizationEntries = pgTable(
+  'localization_entries',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    siteId: uuid('site_id').references(() => sites.id, { onDelete: 'cascade' }),
+    scope: text('scope').notNull().default('site'),
+    key: text('key').notNull(),
+    description: text('description').notNull().default(''),
+    values: jsonb('values').$type<Record<string, string>>().notNull().default({}),
+    publishedValues: jsonb('published_values').$type<Record<string, string>>().notNull().default({}),
+    status: pageStatusEnum('status').notNull().default('draft'),
+    publishedAt: timestamp('published_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_localization_entries_tenant_id').on(table.tenantId),
+    index('idx_localization_entries_site_id').on(table.siteId),
+    index('idx_localization_entries_scope_key').on(table.tenantId, table.scope, table.key),
+  ],
+);
+
 export const formSubmissions = pgTable(
   'form_submissions',
   {
@@ -311,9 +391,12 @@ export const schema = {
   userInvites,
   sites,
   pages,
+  pageTranslations,
+  localizationEntries,
   pageRevisions,
   media,
   menus,
+  categories,
   formSubmissions,
   domains,
   auditLogs,

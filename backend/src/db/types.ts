@@ -7,6 +7,25 @@ export interface PageBlock {
   props: Record<string, unknown>;
 }
 
+export interface SiteLocaleDefinition {
+  code: string;
+  name: string;
+  nativeName: string;
+  dir?: 'ltr' | 'rtl';
+}
+
+export interface LocalizedSiteStrings {
+  title?: string;
+  footerText?: string;
+  defaultSeoTitle?: string;
+  defaultSeoDescription?: string;
+}
+
+export interface CategoryTranslation {
+  name?: string;
+  description?: string;
+}
+
 export interface SiteTheme {
   primaryColor?: string;
   secondaryColor?: string;
@@ -27,11 +46,20 @@ export interface SiteSettings {
     linkedin?: string;
   };
   footerText?: string;
+  defaultSeoTitle?: string;
+  defaultSeoDescription?: string;
+  defaultSeoImageUrl?: string;
+  robotsAllowIndexing?: boolean;
+  defaultLocale?: string;
+  showLanguageSwitcher?: boolean;
+  supportedLocales?: SiteLocaleDefinition[];
+  localizedSettings?: Record<string, LocalizedSiteStrings>;
 }
 
 export interface MenuItem {
   id: string;
   label: string;
+  labelTranslations?: Record<string, string>;
   pageSlug?: string;
   url?: string;
   openInNewTab?: boolean;

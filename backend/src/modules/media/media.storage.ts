@@ -1,4 +1,6 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs/promises';
+import path from 'node:path';
 import type { AllowedMediaMimeType } from '../../utils/file-validation.js';
 
 export interface UploadMediaPayload {
@@ -48,6 +50,54 @@ function parseCloudinaryUrl(rawUrl: string): CloudinaryConfig | null {
     };
   } catch {
     return null;
+  }
+}
+
+export function isCloudinaryConfigured(cloudinaryUrl?: string): boolean {
+  if (!cloudinaryUrl) return false;
+  const parsed = parseCloudinaryUrl(cloudinaryUrl);
+  return Boolean(parsed && !parsed.cloudName.startsWith('fake_'));
+}
+
+export class LocalMediaStorage implements MediaStorageProvider {
+  private readonly rootDir: string;
+  private readonly baseUrl: string;
+
+  constructor(rootDir: string, baseUrl: string) {
+    this.rootDir = path.resolve(rootDir);
+    this.baseUrl = baseUrl.replace(/\/+$/, '');
+  }
+
+  private resolveSafePath(publicId: string): string {
+    const cleaned = publicId.replace(/\\/g, '/').replace(/^\/+/, '');
+    const target = path.resolve(this.rootDir, cleaned);
+    if (!target.startsWith(`${this.rootDir}${path.sep}`)) {
+      throw new Error('INVALID_MEDIA_PATH');
+    }
+    return target;
+  }
+
+  async upload(payload: UploadMediaPayload): Promise<UploadedMediaResult> {
+    const targetPath = this.resolveSafePath(payload.publicId);
+    // eslint-disable-next-line security/detect-non-literal-fs-filename
+    await fs.mkdir(path.dirname(targetPath), { recursive: true });
+    // eslint-disable-next-line security/detect-non-literal-fs-filename
+    await fs.writeFile(targetPath, payload.buffer);
+    const normalizedId = payload.publicId.replace(/\\/g, '/').replace(/^\/+/, '');
+    return {
+      url: `${this.baseUrl}/uploads/${normalizedId}`,
+      publicId: normalizedId,
+    };
+  }
+
+  async delete(publicId: string): Promise<void> {
+    try {
+      const targetPath = this.resolveSafePath(publicId);
+      // eslint-disable-next-line security/detect-non-literal-fs-filename
+      await fs.unlink(targetPath);
+    } catch {
+      // Ignore if file already missing
+    }
   }
 }
 

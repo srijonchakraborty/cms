@@ -15,6 +15,27 @@
       "when": 1798447224675,
       "tag": "0001_enable_tenant_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798690886649,
+      "tag": "0002_legal_stark_industries",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798693291707,
+      "tag": "0003_new_dark_beast",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798694155481,
+      "tag": "0004_strange_klaw",
+      "breakpoints": true
     }
   ]
 }

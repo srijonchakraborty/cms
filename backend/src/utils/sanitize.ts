@@ -87,3 +87,9 @@ export const safeHexColorSchema = z
   .string()
   .trim()
   .regex(/^#[0-9a-fA-F]{6}$/, 'Color must be a 6-digit hex code like #2563eb');
+
+export const localeCodeSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(/^[a-z]{2,3}$|^[a-z]{2,3}-[a-z0-9]{2,4}$/, 'Locale code must look like en, bn, or en-us');

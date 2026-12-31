@@ -10,11 +10,14 @@ import {
 } from '../src/db/client.js';
 import {
   auditLogs,
+  categories,
   domains,
   formSubmissions,
+  localizationEntries,
   media,
   menus,
   pageRevisions,
+  pageTranslations,
   pages,
   sites,
   userInvites,
@@ -42,9 +45,12 @@ describe('Database schema & migrations', () => {
       userInvites,
       sites,
       pages,
+      pageTranslations,
       pageRevisions,
       media,
       menus,
+      categories,
+      localizationEntries,
       formSubmissions,
       domains,
       auditLogs,
@@ -56,17 +62,25 @@ describe('Database schema & migrations', () => {
 
   it('has initial schema and RLS migrations covering all tenant tables', () => {
     const files = fs.readdirSync('./src/db/migrations').filter((f) => f.endsWith('.sql'));
-    expect(files.length).toBeGreaterThanOrEqual(2);
+    expect(files.length).toBeGreaterThanOrEqual(3);
 
-    const rlsSql = fs.readFileSync('./src/db/migrations/0001_enable_tenant_rls.sql', 'utf8');
+    const rlsSql = [
+      fs.readFileSync('./src/db/migrations/0001_enable_tenant_rls.sql', 'utf8'),
+      fs.readFileSync('./src/db/migrations/0002_legal_stark_industries.sql', 'utf8'),
+      fs.readFileSync('./src/db/migrations/0003_new_dark_beast.sql', 'utf8'),
+      fs.readFileSync('./src/db/migrations/0004_strange_klaw.sql', 'utf8'),
+    ].join('\n');
     for (const tableName of [
       'users',
       'user_invites',
       'sites',
       'pages',
+      'page_translations',
       'page_revisions',
       'media',
       'menus',
+      'categories',
+      'localization_entries',
       'form_submissions',
       'domains',
       'audit_logs',
@@ -210,6 +224,7 @@ describe('Database seed guard & idempotent seeding', () => {
           return {
             returning: async () => [{ id, ...vals }],
             onConflictDoNothing: async () => [],
+            onConflictDoUpdate: async () => [],
           };
         },
       }),
