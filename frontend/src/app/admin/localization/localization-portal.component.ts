@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } 
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import type {
   ApiErrorBody,
   LocalizationEntry,
@@ -24,15 +25,14 @@ type PortalFilter = 'all' | 'pending' | 'published' | 'missing';
 @Component({
   selector: 'app-localization-portal',
   standalone: true,
-  imports: [FormsModule, StatusBannerComponent],
+  imports: [FormsModule, StatusBannerComponent, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="section-bar">
       <div>
-        <h1 class="page-title">Localization Portal</h1>
+        <h1 class="page-title">{{ 'loc.title' | t }}</h1>
         <p class="helper-note">
-          Manage one key with multiple language values side-by-side, save drafts, and publish
-          updates live to both the CMS Control Panel and your Websites.
+          {{ 'loc.subtitle' | t }}
         </p>
       </div>
       @if (canEdit()) {
@@ -43,10 +43,10 @@ type PortalFilter = 'all' | 'pending' | 'published' | 'missing';
             [disabled]="saving() || entries().length === 0"
             (click)="exportKeysJson()"
           >
-            Export JSON
+            {{ 'loc.exportJson' | t }}
           </button>
           <label class="studio-btn import-label">
-            Import JSON
+            {{ 'loc.importJson' | t }}
             <input
               type="file"
               accept=".json,application/json"
@@ -68,7 +68,7 @@ type PortalFilter = 'all' | 'pending' | 'published' | 'missing';
             [disabled]="saving() || pendingCount() === 0"
             (click)="publishAll()"
           >
-            Publish All ({{ pendingCount() }})
+            {{ 'loc.publishAll' | t }} ({{ pendingCount() }})
           </button>
         </div>
       }

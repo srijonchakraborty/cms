@@ -1,17 +1,19 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 import type { FcRiskLevel } from '../fc.models';
 
 @Component({
   selector: 'app-fc-risk-badge',
   standalone: true,
+  imports: [TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <span class="risk-pill" [class]="'risk-' + level()">
       @switch (level()) {
-        @case ('green') { Low Risk }
-        @case ('yellow') { Medium Risk }
-        @case ('red') { High Risk }
-        @default { Unknown Risk }
+        @case ('green') { {{ 'fc.riskLow' | t }} }
+        @case ('yellow') { {{ 'fc.riskMedium' | t }} }
+        @case ('red') { {{ 'fc.riskHigh' | t }} }
+        @default { {{ 'fc.riskUnknown' | t }} }
       }
       @if (score() !== null && score() !== undefined) {
         ({{ score() }})

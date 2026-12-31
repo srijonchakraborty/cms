@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import type { ApiErrorBody, Site } from '../../core/models/cms.models';
 import { CmsApiService } from '../../core/services/cms-api.service';
 import {
@@ -22,14 +23,14 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
 @Component({
   selector: 'app-site-themes',
   standalone: true,
-  imports: [FormsModule, RouterLink, StatusBannerComponent],
+  imports: [FormsModule, RouterLink, StatusBannerComponent, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="themes-head">
       <div>
-        <h1 class="themes-title">Themes</h1>
+        <h1 class="themes-title">{{ 'themes.title' | t }}</h1>
         <p class="themes-sub">
-          Choose a generic WordPress-style theme to restyle your site pages, cards, buttons, and typography instantly.
+          {{ 'themes.subtitle' | t }}
         </p>
       </div>
 
@@ -53,11 +54,11 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
         @if (activeSite(); as s) {
           @if (s.isPublished) {
             <a class="studio-btn" [routerLink]="['/sites', s.slug, 'home']" target="_blank">
-              View live site ↗
+              {{ 'themes.viewLive' | t }}
             </a>
           }
           <a class="studio-btn" [routerLink]="['/admin/sites', s.id, 'settings']">
-            Customize details
+            {{ 'themes.customize' | t }}
           </a>
         }
       </div>

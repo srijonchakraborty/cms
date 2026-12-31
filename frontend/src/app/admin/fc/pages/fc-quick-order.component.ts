@@ -131,11 +131,11 @@ import { FcApiService } from '../services/fc-api.service';
         <h2>{{ 'fc.orderPreviewHeading' | t }}</h2>
         <div class="row-2">
           <div class="field">
-            <label for="qo-name">Customer Name</label>
+            <label for="qo-name">{{ 'fc.custName' | t }}</label>
             <input id="qo-name" class="studio-input" formControlName="recipientName" type="text" />
           </div>
           <div class="field">
-            <label for="qo-phone">Phone (01XXXXXXXXX)</label>
+            <label for="qo-phone">{{ 'fc.phoneLabel' | t }}</label>
             <div style="display: flex; gap: 6px;">
               <input id="qo-phone" class="studio-input" formControlName="recipientPhone" type="text" />
               <button
@@ -158,7 +158,7 @@ import { FcApiService } from '../services/fc-api.service';
 
         <div class="row-2">
           <div class="field">
-            <label for="qo-zone">Delivery Zone</label>
+            <label for="qo-zone">{{ 'fc.zoneLabel' | t }}</label>
             <select
               id="qo-zone"
               class="studio-select"
@@ -170,34 +170,34 @@ import { FcApiService } from '../services/fc-api.service';
             </select>
           </div>
           <div class="field">
-            <label for="qo-district">District</label>
+            <label for="qo-district">{{ 'fc.districtLabel' | t }}</label>
             <input id="qo-district" class="studio-input" formControlName="district" type="text" />
           </div>
         </div>
 
         <div class="field">
-          <label for="qo-address">Full Address</label>
+          <label for="qo-address">{{ 'fc.addressLabel' | t }}</label>
           <input id="qo-address" class="studio-input" formControlName="recipientAddress" type="text" />
         </div>
 
         <div class="row-3">
           <div class="field">
-            <label for="qo-item">Item Name</label>
+            <label for="qo-item">{{ 'fc.itemLabel' | t }}</label>
             <input id="qo-item" class="studio-input" formControlName="itemName" type="text" />
           </div>
           <div class="field">
-            <label for="qo-qty">Qty</label>
+            <label for="qo-qty">{{ 'fc.qtyLabel' | t }}</label>
             <input id="qo-qty" class="studio-input" formControlName="qty" type="number" />
           </div>
           <div class="field">
-            <label for="qo-price">Unit Price (BDT)</label>
+            <label for="qo-price">{{ 'fc.unitPriceLabel' | t }}</label>
             <input id="qo-price" class="studio-input" formControlName="unitPriceBdt" type="number" />
           </div>
         </div>
 
         <div class="row-2">
           <div class="field">
-            <label for="qo-delivery">Delivery Fee (BDT)</label>
+            <label for="qo-delivery">{{ 'fc.deliveryFeeLabel' | t }}</label>
             <input
               id="qo-delivery"
               class="studio-input"
@@ -206,7 +206,7 @@ import { FcApiService } from '../services/fc-api.service';
             />
           </div>
           <div class="field">
-            <label for="qo-advance">Advance Paid (BDT)</label>
+            <label for="qo-advance">{{ 'fc.advancePaidLabel' | t }}</label>
             <input
               id="qo-advance"
               class="studio-input"
@@ -217,7 +217,7 @@ import { FcApiService } from '../services/fc-api.service';
         </div>
 
         <div class="cod-summary">
-          <span>COD Total:</span>
+          <span>{{ 'fc.codTotalLabel' | t }}:</span>
           <strong>৳{{ liveCodTotal() }}</strong>
         </div>
 

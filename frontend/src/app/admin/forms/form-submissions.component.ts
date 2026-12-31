@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { safeImageUrl } from '../../blocks/safe-url';
+import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import type { FormSubmission } from '../../core/models/cms.models';
 import { CmsApiService } from '../../core/services/cms-api.service';
 import { StatusBannerComponent } from '../../shared/components/status-banner.component';
@@ -8,10 +9,10 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
 @Component({
   selector: 'app-form-submissions',
   standalone: true,
-  imports: [RouterLink, StatusBannerComponent],
+  imports: [RouterLink, StatusBannerComponent, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <h2 style="margin: 0 0 14px; font-size: 16px;">Form submissions</h2>
+    <h2 style="margin: 0 0 14px; font-size: 16px;">{{ 'forms.title' | t }}</h2>
 
     <app-status-banner
       [loading]="loading()"
@@ -63,7 +64,7 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
                     [routerLink]="['/admin/fc/quick-order']"
                     [queryParams]="{ submissionId: sub.id }"
                   >
-                    Send to Quick Order
+                    {{ 'forms.sendQuickOrder' | t }}
                   </a>
                 </td>
               </tr>

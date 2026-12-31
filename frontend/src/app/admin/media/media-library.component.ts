@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
+import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import type { ApiErrorBody, MediaItem } from '../../core/models/cms.models';
 import { CmsApiService } from '../../core/services/cms-api.service';
 import { StatusBannerComponent } from '../../shared/components/status-banner.component';
@@ -9,34 +10,34 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
 @Component({
   selector: 'app-media-library',
   standalone: true,
-  imports: [FormsModule, StatusBannerComponent],
+  imports: [FormsModule, StatusBannerComponent, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="studio-card upload-card">
-      <h2 class="section-heading">Upload media</h2>
+      <h2 class="section-heading">{{ 'media.title' | t }}</h2>
       <div class="upload-grid">
         <div class="field-group">
-          <label class="field-label" for="media-file">File (JPEG, PNG, GIF, WebP, PDF up to 5 MB)</label>
+          <label class="field-label" for="media-file">{{ 'media.fileLabel' | t }}</label>
           <input id="media-file" class="studio-input" type="file" (change)="onFileSelected($event)" />
         </div>
         <div class="field-group">
-          <label class="field-label" for="media-folder">Folder</label>
+          <label class="field-label" for="media-folder">{{ 'media.folderLabel' | t }}</label>
           <input id="media-folder" class="studio-input" type="text" [(ngModel)]="uploadFolder" placeholder="/hero" />
         </div>
         <div class="field-group">
-          <label class="field-label" for="media-alt">Alt text</label>
+          <label class="field-label" for="media-alt">{{ 'media.altLabel' | t }}</label>
           <input id="media-alt" class="studio-input" type="text" [(ngModel)]="uploadAltText" placeholder="Descriptive text" />
         </div>
       </div>
       <div class="upload-actions">
         <button class="studio-btn studio-btn-primary" type="button" [disabled]="uploading() || !selectedFile" (click)="upload()">
-          {{ uploading() ? 'Uploading…' : 'Upload file' }}
+          {{ uploading() ? 'Uploading…' : ('media.uploadBtn' | t) }}
         </button>
       </div>
     </div>
 
     <div class="filter-bar">
-      <label class="field-label" for="filter-folder">Filter folder</label>
+      <label class="field-label" for="filter-folder">{{ 'media.filterFolder' | t }}</label>
       <input
         id="filter-folder"
         class="studio-input"
@@ -45,7 +46,7 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
         [(ngModel)]="filterFolder"
         placeholder="/ or /hero"
       />
-      <button class="studio-btn" type="button" (click)="loadMedia()">Apply</button>
+      <button class="studio-btn" type="button" (click)="loadMedia()">{{ 'media.applyBtn' | t }}</button>
     </div>
 
     <app-status-banner

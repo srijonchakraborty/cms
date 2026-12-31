@@ -4,6 +4,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import type { ApiErrorBody, MediaItem, Page, Site } from '../../core/models/cms.models';
 import { AuthService } from '../../core/services/auth.service';
 import { CmsApiService } from '../../core/services/cms-api.service';
@@ -31,14 +32,15 @@ type SeoMediaTarget = { kind: 'site_default' } | { kind: 'page_og' };
     StatusBannerComponent,
     SeoPreviewPanelComponent,
     MediaPickerModalComponent,
+    TranslatePipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="section-bar">
       <div>
-        <h2 class="section-heading">SEO Optimization</h2>
+        <h2 class="section-heading">{{ 'seo.title' | t }}</h2>
         <p class="helper-note">
-          Manage search engine defaults, indexing rules, and per-page meta tags from one place.
+          {{ 'seo.subtitle' | t }}
         </p>
       </div>
       @if (site(); as s) {
