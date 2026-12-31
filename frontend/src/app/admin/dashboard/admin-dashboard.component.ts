@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
@@ -14,7 +14,7 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
 @Component({
   selector: 'app-admin-dashboard',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, StatusBannerComponent, TranslatePipe],
+  imports: [FormsModule, ReactiveFormsModule, RouterLink, StatusBannerComponent, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page-head">
@@ -115,6 +115,12 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
       </section>
     }
 
+    @if (feedback()) {
+      <div class="alert-banner alert-success" role="status" style="margin-bottom: 14px;">
+        {{ feedback() }}
+      </div>
+    }
+
     <app-status-banner
       [loading]="loading()"
       [error]="error()"
@@ -134,7 +140,7 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
                 <p class="site-slug">/sites/{{ site.slug }}</p>
                 @if (site.tenantName) {
                   <span class="badge badge-draft" style="margin-top: 6px; display: inline-block;">
-                    {{ site.tenantName }}
+                    Client: {{ site.tenantName }}
                   </span>
                 }
               </div>
@@ -142,6 +148,36 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
                 {{ site.isPublished ? 'Published' : 'Draft' }}
               </span>
             </div>
+
+            @if (isSystemAdmin() && clients().length > 0) {
+              <div class="assign-box">
+                <label class="assign-label" [for]="'assign-client-' + site.id">
+                  Assigned client (1 site → 1 group)
+                </label>
+                <div class="assign-row">
+                  <select
+                    [id]="'assign-client-' + site.id"
+                    class="studio-select"
+                    [ngModel]="pendingClientSelection(site)"
+                    (ngModelChange)="setPendingClient(site.id, $event)"
+                  >
+                    @for (c of clients(); track c.id) {
+                      <option [value]="c.id">
+                        {{ c.name }}{{ c.ownerEmails?.length ? ' (' + c.ownerEmails![0] + ')' : '' }}
+                      </option>
+                    }
+                  </select>
+                  <button
+                    class="studio-btn"
+                    type="button"
+                    [disabled]="assigningSiteId() === site.id || pendingClientSelection(site) === site.tenantId"
+                    (click)="assignSite(site)"
+                  >
+                    {{ assigningSiteId() === site.id ? 'Assigning…' : 'Assign' }}
+                  </button>
+                </div>
+              </div>
+            }
 
             <div class="site-actions">
               <a
@@ -288,6 +324,30 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
         flex-wrap: wrap;
         gap: 8px;
       }
+      .assign-box {
+        padding: 10px;
+        border-radius: var(--radius-md);
+        background: var(--bg-subtle);
+        border: 1px solid var(--border-hairline);
+      }
+      .assign-label {
+        display: block;
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--ink-muted);
+        margin-bottom: 6px;
+      }
+      .assign-row {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+      }
+      .assign-row .studio-select {
+        flex: 1;
+        min-width: 0;
+        font-size: 12px;
+        padding: 6px 8px;
+      }
     `,
   ],
 })
@@ -298,12 +358,16 @@ export class AdminDashboardComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
 
   readonly sites = signal<Site[]>([]);
+  readonly clients = signal<TenantInfo[]>([]);
   readonly templates = signal<SiteTemplate[]>([]);
   readonly tenant = signal<TenantInfo | null>(null);
   readonly loading = signal(true);
   readonly creating = signal(false);
   readonly showCreatePanel = signal(false);
+  readonly assigningSiteId = signal<string | null>(null);
+  readonly feedback = signal<string | null>(null);
   readonly error = signal<string | null>(null);
+  readonly selectedAssignClients = signal<Record<string, string>>({});
   slugTouched = false;
 
   readonly createForm = this.fb.nonNullable.group({
@@ -314,6 +378,10 @@ export class AdminDashboardComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadDashboard();
+  }
+
+  isSystemAdmin(): boolean {
+    return this.auth.user()?.role === 'platform_admin';
   }
 
   canCreate(): boolean {
@@ -334,7 +402,7 @@ export class AdminDashboardComponent implements OnInit {
     this.loading.set(true);
     this.error.set(null);
 
-    const isSystemAdmin = this.auth.user()?.role === 'platform_admin';
+    const isSystemAdmin = this.isSystemAdmin();
     this.api.listSites(1, 50, isSystemAdmin).subscribe({
       next: (res) => {
         this.sites.set(res.items);
@@ -346,6 +414,16 @@ export class AdminDashboardComponent implements OnInit {
       },
     });
 
+    if (isSystemAdmin && typeof this.api.listTenants === 'function') {
+      this.api.listTenants(1, 50).subscribe({
+        next: (res) => {
+          this.clients.set(res.items);
+          this.workspaceContext.setTenants(res.items);
+        },
+        error: () => {},
+      });
+    }
+
     this.api.getMyTenant().subscribe({
       next: (t) => this.tenant.set(t),
       error: () => {},
@@ -354,6 +432,40 @@ export class AdminDashboardComponent implements OnInit {
     this.api.listTemplates().subscribe({
       next: (tpls) => this.templates.set(tpls),
       error: () => {},
+    });
+  }
+
+  pendingClientSelection(site: Site): string {
+    return this.selectedAssignClients()[site.id] ?? site.tenantId;
+  }
+
+  setPendingClient(siteId: string, targetTenantId: string): void {
+    this.selectedAssignClients.update((prev) => ({ ...prev, [siteId]: targetTenantId }));
+  }
+
+  assignSite(site: Site): void {
+    const targetTenantId = this.pendingClientSelection(site);
+    if (!targetTenantId || targetTenantId === site.tenantId) return;
+
+    this.assigningSiteId.set(site.id);
+    this.error.set(null);
+    this.feedback.set(null);
+
+    this.api.assignSiteToTenant(site.id, targetTenantId).subscribe({
+      next: (res) => {
+        this.assigningSiteId.set(null);
+        this.sites.update((list) =>
+          list.map((s) => (s.id === res.site.id ? { ...s, ...res.site } : s)),
+        );
+        const clientName = res.site.tenantName ?? 'selected client';
+        this.feedback.set(
+          `"${res.site.title}" is now assigned exclusively to ${clientName}. Previous client no longer has access.`,
+        );
+      },
+      error: (err: unknown) => {
+        this.assigningSiteId.set(null);
+        this.error.set(this.extractError(err, 'Failed to assign site to client.'));
+      },
     });
   }
 

@@ -179,6 +179,18 @@ export class CmsApiService {
       .pipe(map(() => undefined));
   }
 
+  assignSiteToTenant(
+    siteId: string,
+    targetTenantId: string,
+  ): Observable<{ site: Site; previousTenantId: string; transferred: boolean }> {
+    return this.http
+      .post<ApiResponse<{ site: Site; previousTenantId: string; transferred: boolean }>>(
+        `${this.baseUrl}/sites/${siteId}/assign`,
+        { targetTenantId },
+      )
+      .pipe(map((r) => r.data));
+  }
+
   // Pages & Publishing & Revisions
   listPages(siteId: string): Observable<{ items: Page[]; total: number }> {
     return this.http

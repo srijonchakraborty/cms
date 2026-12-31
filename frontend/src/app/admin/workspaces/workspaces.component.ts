@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
-import type { ApiErrorBody, TenantInfo } from '../../core/models/cms.models';
+import type { ApiErrorBody, Site, TenantInfo } from '../../core/models/cms.models';
 import { CmsApiService } from '../../core/services/cms-api.service';
 import { WorkspaceContextService } from '../../core/services/workspace-context.service';
 import { toUrlSlug } from '../../core/utils/slugify';
@@ -78,6 +78,43 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
       </form>
     </section>
 
+    <section class="studio-card" style="margin-bottom: 18px;">
+      <h2 style="margin: 0 0 8px; font-size: 16px;">Assign Site to Client (1 Site → 1 Client Group)</h2>
+      <p style="margin: 0 0 12px; font-size: 12px; color: var(--ink-secondary);">
+        Each website belongs exclusively to one client workspace (group of users). Reassigning transfers full control to the selected client and removes access from the previous client.
+      </p>
+      <div class="ws-form-grid" style="align-items: end;">
+        <div class="field-group" style="margin-bottom: 0;">
+          <label class="field-label" for="ws-assign-site">Website</label>
+          <select id="ws-assign-site" class="studio-select" [(ngModel)]="assignSiteId">
+            @for (s of allSites(); track s.id) {
+              <option [value]="s.id">{{ s.title }} (Currently: {{ s.tenantName || s.tenantId }})</option>
+            }
+          </select>
+        </div>
+        <div class="field-group" style="margin-bottom: 0;">
+          <label class="field-label" for="ws-assign-client">Target Client Workspace</label>
+          <select id="ws-assign-client" class="studio-select" [(ngModel)]="assignTenantId">
+            @for (t of tenants(); track t.id) {
+              <option [value]="t.id">
+                {{ t.name }}{{ t.ownerEmails?.length ? ' (' + t.ownerEmails![0] + ')' : '' }}
+              </option>
+            }
+          </select>
+        </div>
+        <div>
+          <button
+            class="studio-btn studio-btn-primary"
+            type="button"
+            [disabled]="assigning() || !assignSiteId || !assignTenantId"
+            (click)="assignSiteToClient()"
+          >
+            {{ assigning() ? 'Assigning…' : 'Assign Site Exclusively' }}
+          </button>
+        </div>
+      </div>
+    </section>
+
     <section class="studio-card">
       <h2 style="margin: 0 0 12px; font-size: 16px;">All System Workspaces</h2>
       <app-status-banner [loading]="loading()" loadingText="Loading workspaces…" />
@@ -91,8 +128,16 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
               <span class="badge badge-published" style="margin-left: 8px;">Active</span>
             }
             <div style="font-size: 12px; color: var(--ink-secondary); margin-top: 4px;">
-              Limits: {{ t.maxSites }} sites · {{ t.maxUsers }} users · {{ t.maxPagesPerSite }} pages/site
+              Limits: {{ t.siteCount ?? 0 }} / {{ t.maxSites }} sites · {{ t.memberCount ?? 0 }} / {{ t.maxUsers }} users · {{ t.maxPagesPerSite }} pages/site
+              @if (t.ownerEmails && t.ownerEmails.length > 0) {
+                <span> · Owners: {{ t.ownerEmails.join(', ') }}</span>
+              }
             </div>
+            @if (sitesForTenant(t.id).length > 0) {
+              <div style="font-size: 12px; color: var(--ink-muted); margin-top: 4px;">
+                Assigned Sites: {{ siteLabelsForTenant(t.id) }}
+              </div>
+            }
           </div>
 
           <div class="ws-actions">
@@ -177,8 +222,10 @@ export class WorkspacesComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
 
   readonly tenants = signal<TenantInfo[]>([]);
+  readonly allSites = signal<Site[]>([]);
   readonly loading = signal(true);
   readonly submitting = signal(false);
+  readonly assigning = signal(false);
   readonly feedback = signal<string | null>(null);
   readonly error = signal<string | null>(null);
   readonly inviteLink = signal<string | null>(null);
@@ -188,6 +235,8 @@ export class WorkspacesComponent implements OnInit {
   editName = '';
   editMaxSites = 5;
   editMaxUsers = 10;
+  assignSiteId = '';
+  assignTenantId = '';
 
   readonly createForm = this.fb.nonNullable.group({
     name: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(120)]],
@@ -204,15 +253,68 @@ export class WorkspacesComponent implements OnInit {
 
   loadTenants(): void {
     this.loading.set(true);
+    this.refreshTenantSummaries();
+    this.api.listSites(1, 50, true).subscribe({
+      next: (res) => {
+        this.allSites.set(res.items);
+        if (!this.assignSiteId && res.items[0]) {
+          this.assignSiteId = res.items[0].id;
+        }
+      },
+      error: () => {},
+    });
+  }
+
+  private refreshTenantSummaries(): void {
     this.api.listTenants(1, 50).subscribe({
       next: (res) => {
         this.tenants.set(res.items);
         this.workspaceContext.setTenants(res.items);
+        if (!this.assignTenantId && res.items[0]) {
+          this.assignTenantId = res.items[0].id;
+        }
         this.loading.set(false);
       },
       error: (err: unknown) => {
         this.loading.set(false);
         this.error.set(this.extractError(err, 'Failed to load workspaces.'));
+      },
+    });
+  }
+
+  sitesForTenant(tenantId: string): Site[] {
+    return this.allSites().filter((s) => s.tenantId === tenantId);
+  }
+
+  siteLabelsForTenant(tenantId: string): string {
+    return this.sitesForTenant(tenantId)
+      .map((s) => `${s.title} (/sites/${s.slug})`)
+      .join(', ');
+  }
+
+  assignSiteToClient(): void {
+    if (!this.assignSiteId || !this.assignTenantId) return;
+    this.assigning.set(true);
+    this.error.set(null);
+    this.feedback.set(null);
+
+    this.api.assignSiteToTenant(this.assignSiteId, this.assignTenantId).subscribe({
+      next: (res) => {
+        this.assigning.set(false);
+        this.allSites.update((list) =>
+          list.map((s) => (s.id === res.site.id ? { ...s, ...res.site } : s)),
+        );
+        this.refreshTenantSummaries();
+        const clientName = res.site.tenantName ?? 'selected client';
+        this.feedback.set(
+          res.transferred
+            ? `Site "${res.site.title}" assigned exclusively to "${clientName}".`
+            : `Site "${res.site.title}" is already assigned to "${clientName}".`,
+        );
+      },
+      error: (err: unknown) => {
+        this.assigning.set(false);
+        this.error.set(this.extractError(err, 'Could not assign site to client.'));
       },
     });
   }

@@ -36,6 +36,9 @@ export interface TenantInfo {
   maxPagesPerSite: number;
   maxUsers: number;
   maxStorageBytes: number;
+  memberCount?: number;
+  ownerEmails?: string[];
+  siteCount?: number;
 }
 
 export interface SiteLocaleDefinition {
