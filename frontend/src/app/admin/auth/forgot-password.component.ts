@@ -1,19 +1,20 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { AuthService } from '../../core/services/auth.service';
 
 @Component({
   selector: 'app-forgot-password',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main class="auth-page">
       <section class="auth-panel studio-card" aria-labelledby="forgot-heading">
-        <p class="kicker">Atelier CMS</p>
-        <h1 id="forgot-heading" class="title">Reset your password</h1>
-        <p class="subtitle">Enter your account email to request a one-time reset token.</p>
+        <p class="kicker">{{ 'brand.name' | t }}</p>
+        <h1 id="forgot-heading" class="title">{{ 'auth.forgotHeading' | t }}</h1>
+        <p class="subtitle">{{ 'auth.forgotSubtitle' | t }}</p>
 
         @if (statusMessage()) {
           <div class="alert-banner alert-success" role="status" style="margin: 14px 0;">
@@ -23,7 +24,7 @@ import { AuthService } from '../../core/services/auth.service';
 
         <form [formGroup]="form" (ngSubmit)="submit()" novalidate style="margin-top: 16px;">
           <div class="field-group">
-            <label class="field-label" for="forgot-email">Work email</label>
+            <label class="field-label" for="forgot-email">{{ 'auth.workEmail' | t }}</label>
             <input id="forgot-email" class="studio-input" type="email" formControlName="email" />
           </div>
 
@@ -33,13 +34,13 @@ import { AuthService } from '../../core/services/auth.service';
             type="submit"
             [disabled]="submitting()"
           >
-            {{ submitting() ? 'Requesting…' : 'Send reset link' }}
+            {{ (submitting() ? 'auth.sendingReset' : 'auth.sendResetBtn') | t }}
           </button>
         </form>
 
         <p style="margin: 16px 0 0; font-size: 12px; color: var(--ink-secondary);">
-          Have a reset token? <a routerLink="/reset-password">Enter reset token</a> ·
-          <a routerLink="/login">Back to sign in</a>
+          {{ 'auth.haveResetToken' | t }} <a routerLink="/reset-password">{{ 'auth.enterResetToken' | t }}</a> ·
+          <a routerLink="/login">{{ 'auth.backToSignIn' | t }}</a>
         </p>
       </section>
     </main>

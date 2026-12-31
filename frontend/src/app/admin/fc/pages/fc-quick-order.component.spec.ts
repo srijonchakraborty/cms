@@ -116,6 +116,9 @@ describe('FcQuickOrderComponent', () => {
     fixture.detectChanges();
     const component = fixture.componentInstance;
 
+    component.insertSampleChat();
+    expect(component.rawChatText()).toContain('01711223344');
+
     component.rawChatText.set('Sadia 01711223344 Sylhet Cake 1000tk');
     component.parseChat();
 

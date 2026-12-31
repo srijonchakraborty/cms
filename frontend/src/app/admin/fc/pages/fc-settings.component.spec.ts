@@ -104,5 +104,10 @@ describe('FcSettingsComponent', () => {
     component.rotateWebhook();
     expect(generateWebhookToken).toHaveBeenCalled();
     expect(component.generatedWebhook()?.bearerToken).toBe('fcwh_secret_token_once');
+    expect(component.buildFullWebhookUrl('/api/v1/fc/webhooks/steadfast/shop-1')).toContain(
+      '/api/v1/fc/webhooks/steadfast/shop-1',
+    );
+    component.copyText('fcwh_secret_token_once');
+    expect(component.notice()).toBe('Copied to clipboard.');
   });
 });

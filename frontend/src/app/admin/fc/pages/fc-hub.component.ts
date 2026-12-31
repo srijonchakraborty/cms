@@ -1,5 +1,7 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 import { AuthService } from '../../../core/services/auth.service';
 import type { FcShopOverview } from '../fc.models';
@@ -56,13 +58,89 @@ import { FcApiService } from '../services/fc-api.service';
         </div>
       </div>
 
-      @if (isOwner()) {
+      <div class="studio-card quick-nav-card">
+        <div class="kpi-label">{{ 'fc.quickNavTitle' | t }}</div>
         <div class="action-row">
-          <a class="studio-btn studio-btn-primary" routerLink="/admin/fc/settings">
-            {{ 'fc.nav.settings' | t }}
+          <a class="studio-btn studio-btn-primary" routerLink="/admin/fc/quick-order">
+            + {{ 'fc.nav.quickOrder' | t }}
           </a>
+          <a class="studio-btn" routerLink="/admin/fc/orders">{{ 'fc.nav.orders' | t }}</a>
+          @if (isOwner()) {
+            <a class="studio-btn" routerLink="/admin/fc/finance">{{ 'fc.nav.finance' | t }}</a>
+            <a class="studio-btn" routerLink="/admin/fc/team-stats">{{ 'fc.nav.teamStats' | t }}</a>
+            <a class="studio-btn" routerLink="/admin/fc/billing">{{ 'fc.nav.billing' | t }}</a>
+            <a class="studio-btn" routerLink="/admin/fc/settings">{{ 'fc.nav.settings' | t }}</a>
+          }
+          <a class="studio-btn" routerLink="/fc/calculator">{{ 'fc.calcTitle' | t }}</a>
+          <a class="studio-btn" routerLink="/fc/track">{{ 'fc.trackTitle' | t }}</a>
         </div>
-      }
+      </div>
+    }
+
+    @if (!loading() && !error()) {
+      <section class="studio-card guide-card" aria-labelledby="fc-guide-title">
+        <div class="guide-head">
+          <div>
+            <h2 id="fc-guide-title">{{ 'fc.guideTitle' | t }}</h2>
+            <p class="muted small">{{ 'fc.guideSubtitle' | t }}</p>
+          </div>
+          <span class="progress-pill">{{ completedCount() }}/4</span>
+        </div>
+
+        <ol class="step-list">
+          <li class="step-item" [class.done]="step1Done()">
+            <div>
+              <strong>{{ 'fc.step1Title' | t }}</strong>
+              <p class="muted small">{{ 'fc.step1Desc' | t }}</p>
+            </div>
+            <div class="step-right">
+              <span class="badge">{{ (step1Done() ? 'fc.stepDone' : 'fc.stepPending') | t }}</span>
+              @if (isOwner() && !step1Done()) {
+                <a class="studio-btn" routerLink="/admin/fc/onboarding">{{ 'fc.stepActionSetup' | t }}</a>
+              }
+            </div>
+          </li>
+
+          <li class="step-item" [class.done]="step2Done()">
+            <div>
+              <strong>{{ 'fc.step2Title' | t }}</strong>
+              <p class="muted small">{{ 'fc.step2Desc' | t }}</p>
+            </div>
+            <div class="step-right">
+              <span class="badge">{{ (step2Done() ? 'fc.stepDone' : 'fc.stepPending') | t }}</span>
+              @if (isOwner() && step1Done()) {
+                <a class="studio-btn" routerLink="/admin/fc/settings">{{ 'fc.stepActionSettings' | t }}</a>
+              }
+            </div>
+          </li>
+
+          <li class="step-item" [class.done]="step3Done()">
+            <div>
+              <strong>{{ 'fc.step3Title' | t }}</strong>
+              <p class="muted small">{{ 'fc.step3Desc' | t }}</p>
+            </div>
+            <div class="step-right">
+              <span class="badge">{{ (step3Done() ? 'fc.stepDone' : 'fc.stepPending') | t }}</span>
+              @if (isOwner() && step1Done()) {
+                <a class="studio-btn" routerLink="/admin/fc/settings">{{ 'fc.stepActionSettings' | t }}</a>
+              }
+            </div>
+          </li>
+
+          <li class="step-item" [class.done]="step4Done()">
+            <div>
+              <strong>{{ 'fc.step4Title' | t }}</strong>
+              <p class="muted small">{{ 'fc.step4Desc' | t }}</p>
+            </div>
+            <div class="step-right">
+              <span class="badge">{{ (step4Done() ? 'fc.stepDone' : 'fc.stepPending') | t }}</span>
+              @if (step1Done()) {
+                <a class="studio-btn" routerLink="/admin/fc/quick-order">{{ 'fc.stepActionOrders' | t }}</a>
+              }
+            </div>
+          </li>
+        </ol>
+      </section>
     }
   `,
   styles: [
@@ -82,6 +160,7 @@ import { FcApiService } from '../services/fc-api.service';
         flex-direction: column;
         gap: 12px;
         align-items: flex-start;
+        margin-bottom: 16px;
       }
       .kpi-grid {
         display: grid;
@@ -100,9 +179,66 @@ import { FcApiService } from '../services/fc-api.service';
         font-weight: 700;
         margin-top: 6px;
       }
+      .quick-nav-card {
+        margin-bottom: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
       .action-row {
         display: flex;
+        flex-wrap: wrap;
         gap: 10px;
+      }
+      .guide-card {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+      .guide-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 12px;
+      }
+      .progress-pill {
+        padding: 4px 10px;
+        border-radius: 999px;
+        border: 1px solid var(--border-hairline);
+        font-size: 12px;
+        font-weight: 700;
+      }
+      .step-list {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .step-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        padding: 12px;
+        border: 1px solid var(--border-hairline);
+        border-radius: var(--radius-md);
+      }
+      .step-item.done {
+        border-color: #bbf7d0;
+      }
+      .step-right {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-shrink: 0;
+      }
+      .badge {
+        font-size: 11px;
+        padding: 2px 8px;
+        border-radius: 999px;
+        border: 1px solid var(--border-hairline);
       }
       .error-banner {
         color: #b91c1c;
@@ -119,6 +255,22 @@ export class FcHubComponent implements OnInit {
   readonly notConfigured = signal(false);
   readonly error = signal<string | null>(null);
   readonly overview = signal<FcShopOverview | null>(null);
+  readonly ordersCount = signal(0);
+
+  readonly step1Done = computed(() => this.overview() !== null);
+  readonly step2Done = computed(() => {
+    const c = this.overview()?.courier;
+    return Boolean(c?.isConfigured && c.isValid);
+  });
+  readonly step3Done = computed(() => Boolean(this.overview()?.courier.hasWebhookToken));
+  readonly step4Done = computed(() => this.ordersCount() > 0);
+  readonly completedCount = computed(
+    () =>
+      (this.step1Done() ? 1 : 0) +
+      (this.step2Done() ? 1 : 0) +
+      (this.step3Done() ? 1 : 0) +
+      (this.step4Done() ? 1 : 0),
+  );
 
   isOwner(): boolean {
     const role = this.authService.user()?.role;
@@ -130,6 +282,12 @@ export class FcHubComponent implements OnInit {
       next: (data) => {
         this.overview.set(data);
         this.loading.set(false);
+        if (typeof this.fcApi.listOrders === 'function') {
+          this.fcApi
+            .listOrders()
+            .pipe(catchError(() => of([])))
+            .subscribe((orders) => this.ordersCount.set(orders.length));
+        }
       },
       error: (err: { status?: number; error?: { error?: { message?: string } } }) => {
         this.loading.set(false);

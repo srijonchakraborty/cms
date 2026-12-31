@@ -76,14 +76,20 @@ import { FcApiService } from '../services/fc-api.service';
             (ngModelChange)="rawChatText.set($event)"
             placeholder="Name, 017XXXXXXXX, Full Address, Product & Price"
           ></textarea>
-          <button
-            type="button"
-            class="studio-btn studio-btn-primary"
-            [disabled]="parsing() || rawChatText().trim().length < 3"
-            (click)="parseChat()"
-          >
-            {{ parsing() ? 'Parsing...' : ('fc.parseBtn' | t) }}
-          </button>
+          <div class="small muted">{{ 'fc.quickHelpTip' | t }}</div>
+          <div class="tab-bar">
+            <button
+              type="button"
+              class="studio-btn studio-btn-primary"
+              [disabled]="parsing() || rawChatText().trim().length < 3"
+              (click)="parseChat()"
+            >
+              {{ parsing() ? 'Parsing...' : ('fc.parseBtn' | t) }}
+            </button>
+            <button type="button" class="studio-btn" (click)="insertSampleChat()">
+              {{ 'fc.sampleChatBtn' | t }}
+            </button>
+          </div>
         } @else {
           @if (websiteOrders().length === 0) {
             <p class="muted">{{ 'fc.noWebsiteOrders' | t }}</p>
@@ -337,6 +343,12 @@ export class FcQuickOrderComponent implements OnInit {
   readSubField(data: Record<string, unknown>, key: string): string {
     const match = Object.entries(data).find(([k]) => k === key)?.[1];
     return typeof match === 'string' ? match : '';
+  }
+
+  insertSampleChat(): void {
+    this.rawChatText.set(
+      'Nusrat Jahan\n01711223344\nHouse 12, Road 4, Dhanmondi, Dhaka\nChocolate Truffle Cake 1lb - 1200 taka, Advance 200',
+    );
   }
 
   parseChat(): void {

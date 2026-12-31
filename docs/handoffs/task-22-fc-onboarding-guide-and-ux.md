@@ -1,0 +1,30 @@
+# Task 22: F-Commerce User Setup Guide, Interactive Setup Checklist & Onboarding UX, 2026-12-31
+
+- **Status**: done (`docs/FCOMMERCE_USER_GUIDE.md` published, `README.md` & `docs/USER_GUIDE.md` updated, interactive 4-step setup checklist + quick navigation on `/admin/fc`, 1-click webhook copy & Steadfast portal guide on `/admin/fc/settings`, sample BD chat helper on `/admin/fc/quick-order`, auth recovery EN/BN translations, unit specs, and verification complete)
+- **What was built**:
+  - `docs/FCOMMERCE_USER_GUIDE.md`, `docs/USER_GUIDE.md`, `README.md`, `docs/FCOMMERCE_FUTURE_PLAN_AND_GUIDE_TODOS.md` — Published step-by-step setup & operational guide for Platform Admins, Merchant Owners, Moderators, and Public Customers, and marked Group A documentation/onboarding UX to-dos complete.
+  - `frontend/src/app/admin/fc/pages/fc-hub.component.ts` — Added interactive 4-step Setup & Launch Checklist (`Create F-Commerce Shop` -> `Connect Steadfast API Keys` -> `Generate Webhook Bearer Token` -> `Create First Order & Run Risk Check`) with live progress pill (`0/4`–`4/4`) and quick-navigation buttons including `/fc/calculator` and `/fc/track`.
+  - `frontend/src/app/admin/fc/pages/fc-settings.component.ts` — Added full webhook callback URL builder (`buildFullWebhookUrl`), 1-click **Copy Full URL** / **Copy Token** buttons (`DOCUMENT` clipboard helper), and an expandable Steadfast Merchant Portal webhook walkthrough.
+  - `frontend/src/app/admin/fc/pages/fc-quick-order.component.ts` — Added **Insert Sample BD Chat** helper (`insertSampleChat()`) and inline paste guidance tip inside the Paste Chat tab.
+  - `frontend/src/app/admin/auth/{forgot-password,reset-password,accept-invite}.component.ts` & `frontend/src/app/core/i18n/locales/{en,bn}.ts` — Added matched EN/BN keys (`+45` pairs) covering all new F-Commerce checklist/helper controls and auth recovery screens.
+  - `frontend/src/app/admin/fc/pages/fc-hub.component.spec.ts` (new), `fc-settings.component.spec.ts`, `fc-quick-order.component.spec.ts` — Verified `0/4` vs `4/4` checklist states, full webhook URL copy helper, and sample chat insertion.
+- **Decisions made and why**:
+  - **Derived Step 4 from existing `listOrders` API**: Used `fcApi.listOrders()` with `catchError(() => of([]))` rather than altering the backend `GET /api/v1/fc/shops/me` response contract so zero existing API tests or clients are impacted.
+  - **SSR-safe `DOCUMENT` injection**: Used Angular `DOCUMENT` (`defaultView.navigator.clipboard` + `location.origin`) so Angular SSR builds never touch undefined browser `window` globals.
+- **Environment variables added or changed**:
+  - None.
+- **How to run and test it**:
+  - Hub & Settings specs: `npm --prefix frontend run test -- --include src/app/admin/fc/pages/fc-hub.component.spec.ts --include src/app/admin/fc/pages/fc-settings.component.spec.ts`
+  - Full verification gate: `npm run lint`, `npm run test`, `npm run build`, `npm run audit`
+- **Tests**:
+  - Backend: 29 test files, 80/80 tests passing.
+  - Frontend: 30 test files, 61/61 tests passing.
+  - Lint: 0 errors, 0 warnings across `backend` and `frontend`.
+  - Build: backend `tsc` and frontend Angular browser + SSR builds pass cleanly.
+  - Security audit (`--audit-level=high`): 0 high/critical vulnerabilities (4 pre-existing moderate `esbuild`/`drizzle-kit` dev-dependency advisories).
+- **Security findings**:
+  - Verified webhook tokens are only displayed once on rotation in `fc-settings.component.ts` and copied safely via `DOCUMENT.defaultView.navigator.clipboard` without `window` SSR assumptions or `innerHTML` usage.
+- **Known problems and open questions**:
+  - Group B future roadmap items (`Task 23+`: Bulk CSV/batch labels, Pathao/RedX adapters, per-SKU COGS, customer SMS/WhatsApp hooks, and subscription quota enforcement) remain tracked in `docs/FCOMMERCE_FUTURE_PLAN_AND_GUIDE_TODOS.md`.
+- **Next task and what it needs from this one**:
+  - Ready to proceed to `Task 23+` from Part 2B of `docs/FCOMMERCE_FUTURE_PLAN_AND_GUIDE_TODOS.md` whenever scheduled.

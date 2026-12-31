@@ -87,13 +87,13 @@ This outline defines the complete end-to-end user guide covering **Platform Admi
 
 ## Part 2: Future Plan & Actionable To-Dos
 
-### A. User Guidance & Onboarding UX To-Dos (Documentation & Self-Service)
+### A. User Guidance & Onboarding UX To-Dos (Documentation & Self-Service — Implemented in Task 22)
 
-- [ ] **Publish User Documentation (`docs/FCOMMERCE_USER_GUIDE.md`)**: Turn Part 1 above into a dedicated bilingual-friendly Markdown user guide linked from `docs/USER_GUIDE.md` and `README.md`, with annotated screenshots of `/admin/workspaces`, `/admin/fc/onboarding`, `/admin/fc/settings`, `/admin/fc/quick-order`, `/admin/fc/orders`, and `/admin/fc/finance`.
-- [ ] **Interactive Setup Progress Checklist on `/admin/fc` Hub**: Display a 4-step readiness bar (`1. Create Shop` -> `2. Connect Steadfast Keys` -> `3. Generate Webhook Token` -> `4. Create First Order`) with one-click navigation and status indicators.
-- [ ] **1-Click Copy & Webhook Setup Drawer in `/admin/fc/settings`**: Add explicit copy buttons for full webhook URL (`origin + webhookPath`) and Bearer token plus an expandable "How to paste this in Steadfast Portal" guide panel.
-- [ ] **In-App Quick-Help Tips & Example Chat Snippets**: Add a 1-click "Insert Sample BD Order Text" helper in `/admin/fc/quick-order` so new moderators can test Paste-to-Order before going live.
-- [ ] **Localize Remaining Auth Recovery Pages**: Wire `TranslatePipe` (`| t`) into `forgot-password.component.ts`, `reset-password.component.ts`, and `accept-invite.component.ts` so invited F-Commerce moderators get full Bangla/English onboarding from their very first email link.
+- [x] **Publish User Documentation (`docs/FCOMMERCE_USER_GUIDE.md`)**: Turned Part 1 into a dedicated guide linked from `docs/USER_GUIDE.md` and `README.md`. *(Optional follow-up: capture UI screenshots after deployment.)*
+- [x] **Interactive Setup Progress Checklist on `/admin/fc` Hub**: Displays the 4-step readiness bar (`1. Create Shop` -> `2. Connect Steadfast Keys` -> `3. Generate Webhook Token` -> `4. Create First Order`) with deep links and `Done` / `Pending` indicators.
+- [x] **1-Click Copy & Webhook Setup Drawer in `/admin/fc/settings`**: Added Copy Full URL & Copy Token buttons plus an expandable Steadfast Portal setup guide.
+- [x] **In-App Quick-Help Tips & Example Chat Snippets**: Added 1-click **Insert Sample BD Chat** helper and guidance tip in `/admin/fc/quick-order`.
+- [x] **Localize Remaining Auth Recovery Pages**: Wired `TranslatePipe` (`| t`) into `forgot-password.component.ts`, `reset-password.component.ts`, and `accept-invite.component.ts` with EN/BN dictionary keys.
 
 ### B. Future F-Commerce Feature Roadmap (Candidate Tasks 22+)
 
