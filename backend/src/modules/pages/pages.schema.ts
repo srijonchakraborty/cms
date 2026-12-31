@@ -1,10 +1,15 @@
 import { z } from 'zod';
-import { safeHttpUrlSchema } from '../../utils/sanitize.js';
+import { localeCodeSchema, safeHttpUrlSchema } from '../../utils/sanitize.js';
 import { slugSchema } from '../tenants/tenants.schema.js';
 import { pageBlocksArraySchema } from './blocks.schema.js';
 
 export const pageIdParamSchema = z.object({
   id: z.string().uuid('Invalid page ID'),
+});
+
+export const pageTranslationParamSchema = z.object({
+  id: z.string().uuid('Invalid page ID'),
+  locale: localeCodeSchema,
 });
 
 export const sitePagesParamSchema = z.object({
@@ -48,7 +53,18 @@ export const schedulePageSchema = z
   })
   .strict();
 
+export const upsertPageTranslationSchema = z
+  .object({
+    title: z.string().trim().min(1).max(150),
+    seoTitle: z.string().trim().max(160).nullable().optional(),
+    seoDescription: z.string().trim().max(320).nullable().optional(),
+    blocks: pageBlocksArraySchema,
+    publish: z.boolean().optional(),
+  })
+  .strict();
+
 export type CreatePageInput = z.infer<typeof createPageSchema>;
 export type UpdatePageInput = z.infer<typeof updatePageSchema>;
 export type ListPagesQuery = z.infer<typeof listPagesQuerySchema>;
 export type SchedulePageInput = z.infer<typeof schedulePageSchema>;
+export type UpsertPageTranslationInput = z.infer<typeof upsertPageTranslationSchema>;

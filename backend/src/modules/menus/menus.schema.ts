@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { MenuItem } from '../../db/types.js';
-import { safeHrefSchema } from '../../utils/sanitize.js';
+import { localeCodeSchema, safeHrefSchema } from '../../utils/sanitize.js';
 import { slugSchema } from '../tenants/tenants.schema.js';
 
 const menuItemIdSchema = z
@@ -10,10 +10,13 @@ const menuItemIdSchema = z
   .max(64)
   .regex(/^[a-zA-Z0-9_-]+$/);
 
+const labelTranslationsSchema = z.record(localeCodeSchema, z.string().trim().min(1).max(80)).optional();
+
 const leafMenuItemSchema = z
   .object({
     id: menuItemIdSchema,
     label: z.string().trim().min(1).max(80),
+    labelTranslations: labelTranslationsSchema,
     pageSlug: slugSchema.optional(),
     url: safeHrefSchema.optional(),
     openInNewTab: z.boolean().optional(),
@@ -25,6 +28,7 @@ const secondLevelMenuItemSchema = z
   .object({
     id: menuItemIdSchema,
     label: z.string().trim().min(1).max(80),
+    labelTranslations: labelTranslationsSchema,
     pageSlug: slugSchema.optional(),
     url: safeHrefSchema.optional(),
     openInNewTab: z.boolean().optional(),
@@ -37,6 +41,7 @@ const topLevelMenuItemSchema = z
   .object({
     id: menuItemIdSchema,
     label: z.string().trim().min(1).max(80),
+    labelTranslations: labelTranslationsSchema,
     pageSlug: slugSchema.optional(),
     url: safeHrefSchema.optional(),
     openInNewTab: z.boolean().optional(),

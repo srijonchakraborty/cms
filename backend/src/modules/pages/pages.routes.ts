@@ -72,6 +72,24 @@ export function createPagesRouter(service: PagesService, env: Env): Router {
     requireRole('owner', 'editor', 'viewer', 'platform_admin'),
     controller.previewDraft,
   );
+  router.get(
+    '/:id/translations',
+    requireAuth,
+    requireRole('owner', 'editor', 'viewer', 'platform_admin'),
+    controller.listTranslations,
+  );
+  router.put(
+    '/:id/translations/:locale',
+    requireAuth,
+    requireRole('owner', 'editor', 'platform_admin'),
+    controller.upsertTranslation,
+  );
+  router.delete(
+    '/:id/translations/:locale',
+    requireAuth,
+    requireRole('owner', 'editor', 'platform_admin'),
+    controller.deleteTranslation,
+  );
 
   return router;
 }

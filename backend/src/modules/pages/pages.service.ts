@@ -2,12 +2,13 @@ import type { Env } from '../../config/env.js';
 import { AppError } from '../../middleware/error-handler.js';
 import { signPreviewToken } from '../../utils/tokens.js';
 import type { GovernanceRepository } from '../governance/governance.repository.js';
-import type { PageRecord, PagesRepository } from './pages.repository.js';
+import type { PageRecord, PagesRepository, PageTranslationRecord } from './pages.repository.js';
 import type {
   CreatePageInput,
   ListPagesQuery,
   SchedulePageInput,
   UpdatePageInput,
+  UpsertPageTranslationInput,
 } from './pages.schema.js';
 
 export class PagesService {
@@ -166,5 +167,63 @@ export class PagesService {
 
   async publishDuePages(now: Date = new Date()): Promise<number> {
     return this.repo.publishDuePages(now);
+  }
+
+  async listTranslations(tenantId: string, pageId: string): Promise<PageTranslationRecord[]> {
+    const page = await this.repo.findById(tenantId, pageId);
+    if (!page) {
+      throw new AppError(404, 'PAGE_NOT_FOUND', 'Page not found');
+    }
+    if (!this.repo.listTranslations) {
+      return [];
+    }
+    return this.repo.listTranslations(tenantId, pageId);
+  }
+
+  async upsertTranslation(
+    tenantId: string,
+    pageId: string,
+    locale: string,
+    actorUserId: string,
+    input: UpsertPageTranslationInput,
+  ): Promise<PageTranslationRecord> {
+    const page = await this.repo.findById(tenantId, pageId);
+    if (!page) {
+      throw new AppError(404, 'PAGE_NOT_FOUND', 'Page not found');
+    }
+    if (!this.repo.upsertTranslation) {
+      throw new AppError(500, 'NOT_IMPLEMENTED', 'Page translations not supported');
+    }
+    return this.repo.upsertTranslation({
+      tenantId,
+      siteId: page.siteId,
+      pageId: page.id,
+      actorUserId,
+      locale,
+      title: input.title,
+      seoTitle: input.seoTitle ?? null,
+      seoDescription: input.seoDescription ?? null,
+      blocks: input.blocks,
+      publish: input.publish,
+    });
+  }
+
+  async deleteTranslation(
+    tenantId: string,
+    pageId: string,
+    locale: string,
+    actorUserId: string,
+  ): Promise<void> {
+    const page = await this.repo.findById(tenantId, pageId);
+    if (!page) {
+      throw new AppError(404, 'PAGE_NOT_FOUND', 'Page not found');
+    }
+    if (!this.repo.deleteTranslation) {
+      throw new AppError(500, 'NOT_IMPLEMENTED', 'Page translations not supported');
+    }
+    const deleted = await this.repo.deleteTranslation(tenantId, pageId, locale, actorUserId);
+    if (!deleted) {
+      throw new AppError(404, 'TRANSLATION_NOT_FOUND', 'Page translation not found');
+    }
   }
 }

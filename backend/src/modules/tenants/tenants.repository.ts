@@ -1,6 +1,16 @@
 import { count, desc, eq, isNull } from 'drizzle-orm';
 import { withDbRetry, type Database } from '../../db/client.js';
-import { auditLogs, media, menus, pages, sites, tenants, userInvites } from '../../db/schema.js';
+import {
+  auditLogs,
+  categories,
+  localizationEntries,
+  media,
+  menus,
+  pages,
+  sites,
+  tenants,
+  userInvites,
+} from '../../db/schema.js';
 import { withTenantFilter, withTenantTransaction } from '../../db/tenant-scope.js';
 
 export interface TenantRecord {
@@ -33,6 +43,8 @@ export interface TenantExportPayload {
   sites: Array<Record<string, unknown>>;
   pages: Array<Record<string, unknown>>;
   menus: Array<Record<string, unknown>>;
+  categories?: Array<Record<string, unknown>>;
+  localizationEntries?: Array<Record<string, unknown>>;
   media: Array<Record<string, unknown>>;
 }
 
@@ -103,7 +115,14 @@ export class DrizzleTenantsRepository implements TenantsRepository {
           return null;
         }
 
-        const [tenantSites, tenantPages, tenantMenus, tenantMedia] = await Promise.all([
+        const [
+          tenantSites,
+          tenantPages,
+          tenantMenus,
+          tenantCategories,
+          tenantLocalization,
+          tenantMedia,
+        ] = await Promise.all([
           tx
             .select()
             .from(sites)
@@ -113,6 +132,11 @@ export class DrizzleTenantsRepository implements TenantsRepository {
             .from(pages)
             .where(withTenantFilter(pages, tenantId, isNull(pages.deletedAt))),
           tx.select().from(menus).where(withTenantFilter(menus, tenantId)),
+          tx.select().from(categories).where(withTenantFilter(categories, tenantId)),
+          tx
+            .select()
+            .from(localizationEntries)
+            .where(withTenantFilter(localizationEntries, tenantId)),
           tx.select().from(media).where(withTenantFilter(media, tenantId)),
         ]);
 
@@ -122,6 +146,8 @@ export class DrizzleTenantsRepository implements TenantsRepository {
           sites: tenantSites,
           pages: tenantPages,
           menus: tenantMenus,
+          categories: tenantCategories,
+          localizationEntries: tenantLocalization,
           media: tenantMedia,
         };
       }),

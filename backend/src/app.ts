@@ -1,3 +1,4 @@
+import path from 'node:path';
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express, { type Express } from 'express';
@@ -16,6 +17,15 @@ import { AccountsService } from './modules/accounts/accounts.service.js';
 import { DrizzleAuthRepository, type AuthRepository } from './modules/auth/auth.repository.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
 import { AuthService } from './modules/auth/auth.service.js';
+import {
+  DrizzleCategoriesRepository,
+  type CategoriesRepository,
+} from './modules/categories/categories.repository.js';
+import {
+  createCategoriesRouter,
+  createSiteCategoriesRouter,
+} from './modules/categories/categories.routes.js';
+import { CategoriesService } from './modules/categories/categories.service.js';
 import { DrizzleFormsRepository, type FormsRepository } from './modules/forms/forms.repository.js';
 import {
   createPublicFormsRouter,
@@ -29,12 +39,29 @@ import {
 import { createGovernanceRoutes } from './modules/governance/governance.routes.js';
 import { GovernanceService } from './modules/governance/governance.service.js';
 import {
+  DrizzleLanguagesRepository,
+  type LanguagesRepository,
+} from './modules/languages/languages.repository.js';
+import { createSiteLanguagesRouter } from './modules/languages/languages.routes.js';
+import { LanguagesService } from './modules/languages/languages.service.js';
+import {
+  DrizzleLocalizationRepository,
+  type LocalizationRepository,
+} from './modules/localization/localization.repository.js';
+import { createLocalizationRouter } from './modules/localization/localization.routes.js';
+import { LocalizationService } from './modules/localization/localization.service.js';
+import {
   DrizzleMediaRepository,
   type MediaRepository,
 } from './modules/media/media.repository.js';
 import { createMediaRouter, createSiteMediaRouter } from './modules/media/media.routes.js';
 import { MediaService } from './modules/media/media.service.js';
-import { CloudinaryMediaStorage, type MediaStorageProvider } from './modules/media/media.storage.js';
+import {
+  CloudinaryMediaStorage,
+  isCloudinaryConfigured,
+  LocalMediaStorage,
+  type MediaStorageProvider,
+} from './modules/media/media.storage.js';
 import { DrizzleMenusRepository, type MenusRepository } from './modules/menus/menus.repository.js';
 import { createSiteMenusRouter } from './modules/menus/menus.routes.js';
 import { MenusService } from './modules/menus/menus.service.js';
@@ -73,6 +100,9 @@ export interface AppDependencies {
   sitesRepository?: SitesRepository;
   pagesRepository?: PagesRepository;
   menusRepository?: MenusRepository;
+  categoriesRepository?: CategoriesRepository;
+  localizationRepository?: LocalizationRepository;
+  languagesRepository?: LanguagesRepository;
   governanceRepository?: GovernanceRepository;
   publicRepository?: PublicRepository;
   mediaRepository?: MediaRepository;
@@ -184,9 +214,35 @@ export function createApp(env: Env, deps?: AppDependencies): Express {
   const menusRepository = deps?.menusRepository ?? new DrizzleMenusRepository(getDb());
   const menusService = new MenusService(menusRepository);
 
+  const categoriesRepository =
+    deps?.categoriesRepository ?? new DrizzleCategoriesRepository(getDb());
+  const categoriesService = new CategoriesService(categoriesRepository);
+
+  const localizationRepository =
+    deps?.localizationRepository ?? new DrizzleLocalizationRepository(getDb());
+  const localizationService = new LocalizationService(localizationRepository);
+
+  const languagesRepository =
+    deps?.languagesRepository ?? new DrizzleLanguagesRepository(getDb());
+  const languagesService = new LanguagesService(languagesRepository);
+
   const mediaRepository = deps?.mediaRepository ?? new DrizzleMediaRepository(getDb());
-  const mediaStorage = deps?.mediaStorage ?? new CloudinaryMediaStorage(env.CLOUDINARY_URL);
+  const localUploadsDir = path.resolve(process.cwd(), 'uploads');
+  const useLocalMediaFallback = !isProduction && !isCloudinaryConfigured(env.CLOUDINARY_URL);
+  const mediaStorage =
+    deps?.mediaStorage ??
+    (useLocalMediaFallback
+      ? new LocalMediaStorage(localUploadsDir, `http://localhost:${env.PORT}`)
+      : new CloudinaryMediaStorage(env.CLOUDINARY_URL));
   const mediaService = new MediaService(mediaRepository, mediaStorage);
+
+  if (!isProduction) {
+    app.use('/uploads', (_req, res, next) => {
+      res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+      next();
+    });
+    app.use('/uploads', express.static(localUploadsDir, { fallthrough: true }));
+  }
 
   const formsRepository = deps?.formsRepository ?? new DrizzleFormsRepository(getDb());
   const formsService = new FormsService(formsRepository, env);
@@ -198,6 +254,8 @@ export function createApp(env: Env, deps?: AppDependencies): Express {
   app.post('/api/v1/sites/from-template', ...templatesRoutes.createFromTemplateHandler);
   app.use('/api/v1/sites/:siteId/pages', createSitePagesRouter(pagesService, env));
   app.use('/api/v1/sites/:siteId/menus', createSiteMenusRouter(menusService, env));
+  app.use('/api/v1/sites/:siteId/categories', createSiteCategoriesRouter(categoriesService, env));
+  app.use('/api/v1/sites/:siteId/languages', createSiteLanguagesRouter(languagesService, env));
   app.use('/api/v1/sites/:siteId/media', createSiteMediaRouter(mediaService, env));
   app.use('/api/v1/sites/:siteId/forms/submissions', createSiteSubmissionsRouter(formsService, env));
   app.post('/api/v1/sites/:id/restore', ...governanceRoutes.restoreSiteHandler);
@@ -206,6 +264,8 @@ export function createApp(env: Env, deps?: AppDependencies): Express {
   app.use('/api/v1/pages/:id/revisions', governanceRoutes.pageRevisionsRouter);
   app.post('/api/v1/pages/:id/restore', ...governanceRoutes.restorePageHandler);
   app.use('/api/v1/pages', createPagesRouter(pagesService, env));
+  app.use('/api/v1/categories', createCategoriesRouter(categoriesService, env));
+  app.use('/api/v1/localization', createLocalizationRouter(localizationService, env));
   app.use('/api/v1/media', createMediaRouter(mediaService, env));
   app.use('/api/v1/trash', governanceRoutes.trashRouter);
   app.use('/api/v1/audit-logs', governanceRoutes.auditRouter);

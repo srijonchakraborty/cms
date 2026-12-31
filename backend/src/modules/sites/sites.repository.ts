@@ -119,6 +119,13 @@ export class DrizzleSitesRepository implements SitesRepository {
           throw new Error('TENANT_SITE_LIMIT_REACHED');
         }
 
+        const defaultSettings: SiteSettings = {
+          defaultLocale: 'en',
+          showLanguageSwitcher: true,
+          supportedLocales: [{ code: 'en', name: 'English', nativeName: 'English', dir: 'ltr' }],
+          ...params.settings,
+        };
+
         const inserted = await tx
           .insert(sites)
           .values({
@@ -126,7 +133,7 @@ export class DrizzleSitesRepository implements SitesRepository {
             title: params.title,
             slug: params.slug,
             theme: params.theme,
-            settings: params.settings,
+            settings: defaultSettings,
           })
           .returning();
 

@@ -4,9 +4,11 @@ import {
   createPageSchema,
   listPagesQuerySchema,
   pageIdParamSchema,
+  pageTranslationParamSchema,
   schedulePageSchema,
   sitePagesParamSchema,
   updatePageSchema,
+  upsertPageTranslationSchema,
 } from './pages.schema.js';
 import type { PagesService } from './pages.service.js';
 
@@ -117,6 +119,46 @@ export class PagesController {
       const page = await this.service.getPage(req.auth.tenantId, id);
       res.setHeader('Cache-Control', 'no-store');
       res.status(200).json({ data: { page, isPreview: true } });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  listTranslations = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      if (!req.auth) throw new AppError(401, 'UNAUTHORIZED', 'Authentication required');
+      const { id } = pageIdParamSchema.parse(req.params);
+      const translations = await this.service.listTranslations(req.auth.tenantId, id);
+      res.status(200).json({ data: { translations } });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  upsertTranslation = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      if (!req.auth) throw new AppError(401, 'UNAUTHORIZED', 'Authentication required');
+      const { id, locale } = pageTranslationParamSchema.parse(req.params);
+      const input = upsertPageTranslationSchema.parse(req.body);
+      const translation = await this.service.upsertTranslation(
+        req.auth.tenantId,
+        id,
+        locale,
+        req.auth.userId,
+        input,
+      );
+      res.status(200).json({ data: { translation } });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  deleteTranslation = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      if (!req.auth) throw new AppError(401, 'UNAUTHORIZED', 'Authentication required');
+      const { id, locale } = pageTranslationParamSchema.parse(req.params);
+      await this.service.deleteTranslation(req.auth.tenantId, id, locale, req.auth.userId);
+      res.status(200).json({ data: { success: true } });
     } catch (err) {
       next(err);
     }

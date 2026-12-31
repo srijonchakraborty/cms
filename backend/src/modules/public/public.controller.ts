@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
 import {
   previewQuerySchema,
+  publicLangQuerySchema,
   publicPageParamSchema,
   publicSiteParamSchema,
 } from './public.schema.js';
@@ -14,7 +15,8 @@ export class PublicController {
   getSite = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const { slug } = publicSiteParamSchema.parse(req.params);
-      const site = await this.service.getPublishedSite(slug);
+      const { lang } = publicLangQuerySchema.parse(req.query);
+      const site = await this.service.getPublishedSite(slug, lang);
       res.setHeader('Cache-Control', PUBLIC_CACHE_HEADER);
       res.status(200).json({ data: { site } });
     } catch (err) {
@@ -25,7 +27,8 @@ export class PublicController {
   getPage = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const { slug, pageSlug } = publicPageParamSchema.parse(req.params);
-      const pageData = await this.service.getPublishedPage(slug, pageSlug);
+      const { lang } = publicLangQuerySchema.parse(req.query);
+      const pageData = await this.service.getPublishedPage(slug, pageSlug, lang);
       res.setHeader('Cache-Control', PUBLIC_CACHE_HEADER);
       res.status(200).json({ data: pageData });
     } catch (err) {
@@ -35,8 +38,8 @@ export class PublicController {
 
   getPreview = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const { token } = previewQuerySchema.parse(req.query);
-      const pageData = await this.service.getPreviewByToken(token);
+      const { token, lang } = previewQuerySchema.parse(req.query);
+      const pageData = await this.service.getPreviewByToken(token, lang);
       res.setHeader('Cache-Control', 'no-store');
       res.status(200).json({ data: { ...pageData, isPreview: true } });
     } catch (err) {
@@ -63,6 +66,18 @@ export class PublicController {
       res.setHeader('Content-Type', 'text/plain; charset=utf-8');
       res.setHeader('Cache-Control', PUBLIC_CACHE_HEADER);
       res.status(200).send(txt);
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  getLocalization = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const { slug } = publicSiteParamSchema.parse(req.params);
+      const { lang } = publicLangQuerySchema.parse(req.query);
+      const localization = await this.service.getPublishedSiteLocalization(slug, lang);
+      res.setHeader('Cache-Control', PUBLIC_CACHE_HEADER);
+      res.status(200).json({ data: localization });
     } catch (err) {
       next(err);
     }

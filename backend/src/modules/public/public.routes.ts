@@ -9,6 +9,7 @@ export function createPublicRouter(service: PublicService): Router {
   router.get('/preview', controller.getPreview);
   router.get('/sites/:slug/sitemap.xml', controller.getSitemap);
   router.get('/sites/:slug/robots.txt', controller.getRobots);
+  router.get('/sites/:slug/localization', controller.getLocalization);
   router.get('/sites/:slug', controller.getSite);
   router.get('/sites/:slug/pages/:pageSlug', controller.getPage);
 

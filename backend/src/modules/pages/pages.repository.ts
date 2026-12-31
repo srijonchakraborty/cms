@@ -1,8 +1,23 @@
 import { and, asc, count, eq, isNotNull, isNull, lte } from 'drizzle-orm';
 import { withDbRetry, type Database } from '../../db/client.js';
-import { auditLogs, pages, sites, tenants } from '../../db/schema.js';
+import { auditLogs, pages, pageTranslations, sites, tenants } from '../../db/schema.js';
 import { withTenantFilter, withTenantTransaction } from '../../db/tenant-scope.js';
 import type { PageBlock, PageStatus } from '../../db/types.js';
+
+export interface PageTranslationRecord {
+  id: string;
+  tenantId: string;
+  siteId: string;
+  pageId: string;
+  locale: string;
+  title: string;
+  seoTitle: string | null;
+  seoDescription: string | null;
+  blocks: PageBlock[];
+  publishedBlocks: PageBlock[];
+  createdAt: Date;
+  updatedAt: Date;
+}
 
 export interface PageRecord {
   id: string;
@@ -72,6 +87,25 @@ export interface PagesRepository {
     publishAt: Date | null,
   ): Promise<PageRecord | null>;
   publishDuePages(now: Date): Promise<number>;
+  listTranslations?(tenantId: string, pageId: string): Promise<PageTranslationRecord[]>;
+  upsertTranslation?(params: {
+    tenantId: string;
+    siteId: string;
+    pageId: string;
+    actorUserId: string;
+    locale: string;
+    title: string;
+    seoTitle: string | null;
+    seoDescription: string | null;
+    blocks: PageBlock[];
+    publish?: boolean;
+  }): Promise<PageTranslationRecord>;
+  deleteTranslation?(
+    tenantId: string,
+    pageId: string,
+    locale: string,
+    actorUserId: string,
+  ): Promise<boolean>;
 }
 
 export class DrizzlePagesRepository implements PagesRepository {
@@ -335,6 +369,17 @@ export class DrizzlePagesRepository implements PagesRepository {
           return null;
         }
 
+        const existingTranslations = await tx
+          .select()
+          .from(pageTranslations)
+          .where(withTenantFilter(pageTranslations, tenantId, eq(pageTranslations.pageId, pageId)));
+        for (const tr of existingTranslations) {
+          await tx
+            .update(pageTranslations)
+            .set({ publishedBlocks: tr.blocks, updatedAt: now })
+            .where(withTenantFilter(pageTranslations, tenantId, eq(pageTranslations.id, tr.id)));
+        }
+
         await tx.insert(auditLogs).values({
           tenantId,
           userId: actorUserId,
@@ -417,5 +462,129 @@ export class DrizzlePagesRepository implements PagesRepository {
 
       return countPublished;
     });
+  }
+
+  async listTranslations(tenantId: string, pageId: string): Promise<PageTranslationRecord[]> {
+    return withDbRetry(() =>
+      withTenantTransaction(this.db, tenantId, async (tx) =>
+        tx
+          .select()
+          .from(pageTranslations)
+          .where(withTenantFilter(pageTranslations, tenantId, eq(pageTranslations.pageId, pageId)))
+          .orderBy(asc(pageTranslations.locale)),
+      ),
+    );
+  }
+
+  async upsertTranslation(params: {
+    tenantId: string;
+    siteId: string;
+    pageId: string;
+    actorUserId: string;
+    locale: string;
+    title: string;
+    seoTitle: string | null;
+    seoDescription: string | null;
+    blocks: PageBlock[];
+    publish?: boolean;
+  }): Promise<PageTranslationRecord> {
+    return withDbRetry(() =>
+      withTenantTransaction(this.db, params.tenantId, async (tx) => {
+        const existing = await tx
+          .select()
+          .from(pageTranslations)
+          .where(
+            withTenantFilter(
+              pageTranslations,
+              params.tenantId,
+              and(eq(pageTranslations.pageId, params.pageId), eq(pageTranslations.locale, params.locale)),
+            ),
+          )
+          .limit(1);
+
+        const now = new Date();
+        let record: PageTranslationRecord | undefined;
+        if (existing[0]) {
+          const updated = await tx
+            .update(pageTranslations)
+            .set({
+              title: params.title,
+              seoTitle: params.seoTitle,
+              seoDescription: params.seoDescription,
+              blocks: params.blocks,
+              ...(params.publish ? { publishedBlocks: params.blocks } : {}),
+              updatedAt: now,
+            })
+            .where(withTenantFilter(pageTranslations, params.tenantId, eq(pageTranslations.id, existing[0].id)))
+            .returning();
+          record = updated[0];
+        } else {
+          const inserted = await tx
+            .insert(pageTranslations)
+            .values({
+              tenantId: params.tenantId,
+              siteId: params.siteId,
+              pageId: params.pageId,
+              locale: params.locale,
+              title: params.title,
+              seoTitle: params.seoTitle,
+              seoDescription: params.seoDescription,
+              blocks: params.blocks,
+              publishedBlocks: params.publish ? params.blocks : [],
+            })
+            .returning();
+          record = inserted[0];
+        }
+
+        if (!record) {
+          throw new Error('Failed to save page translation');
+        }
+
+        await tx.insert(auditLogs).values({
+          tenantId: params.tenantId,
+          userId: params.actorUserId,
+          action: 'page.translation_upserted',
+          entity: 'page_translation',
+          entityId: record.id,
+          metadata: { pageId: params.pageId, locale: params.locale, published: Boolean(params.publish) },
+        });
+
+        return record;
+      }),
+    );
+  }
+
+  async deleteTranslation(
+    tenantId: string,
+    pageId: string,
+    locale: string,
+    actorUserId: string,
+  ): Promise<boolean> {
+    return withDbRetry(() =>
+      withTenantTransaction(this.db, tenantId, async (tx) => {
+        const deleted = await tx
+          .delete(pageTranslations)
+          .where(
+            withTenantFilter(
+              pageTranslations,
+              tenantId,
+              and(eq(pageTranslations.pageId, pageId), eq(pageTranslations.locale, locale)),
+            ),
+          )
+          .returning({ id: pageTranslations.id });
+        const removed = deleted[0];
+        if (!removed) return false;
+
+        await tx.insert(auditLogs).values({
+          tenantId,
+          userId: actorUserId,
+          action: 'page.translation_deleted',
+          entity: 'page_translation',
+          entityId: removed.id,
+          metadata: { pageId, locale },
+        });
+        return true;
+      }),
+    );
   }
 }
