@@ -31,6 +31,10 @@ describe('CodCalculatorComponent & F-Commerce i18n parity', () => {
     cmp.i18n.setLocale('bn');
     fixture.detectChanges();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('সিওডি রিটার্ন-লস');
+
+    // Reset shared locale state so sibling test specs stay isolated
+    cmp.i18n.setLocale('en');
+    localStorage.removeItem('cms_locale');
   });
 
   it('maintains 1:1 EN and BN translation key parity across all F-Commerce keys', () => {
