@@ -1,23 +1,24 @@
 import { ChangeDetectionStrategy, Component, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 import type { FcOrder } from '../fc.models';
 
 @Component({
   selector: 'app-fc-advance-payment-modal',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (order(); as target) {
       <div class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Verify Advance or Override">
         <div class="studio-card modal-box">
-          <h3>High Risk / Advance Verification ({{ target.invoiceCode }})</h3>
+          <h3>{{ 'fc.advModalTitle' | t }} ({{ target.invoiceCode }})</h3>
           <p class="small muted">
-            Record bKash/Nagad advance TrxID to unlock courier booking, or provide an Owner risk override note.
+            {{ 'fc.advModalHint' | t }}
           </p>
 
           <div class="field">
-            <label for="adv-bdt">Advance Amount (BDT)</label>
+            <label for="adv-bdt">{{ 'fc.advAmountLabel' | t }}</label>
             <input
               id="adv-bdt"
               class="studio-input"
@@ -28,7 +29,7 @@ import type { FcOrder } from '../fc.models';
           </div>
 
           <div class="field">
-            <label for="adv-trx">bKash / Nagad TrxID</label>
+            <label for="adv-trx">{{ 'fc.advTrxLabel' | t }}</label>
             <input
               id="adv-trx"
               class="studio-input"
@@ -41,7 +42,7 @@ import type { FcOrder } from '../fc.models';
 
           @if (isOwner()) {
             <div class="field">
-              <label for="adv-override">Owner Override Note (min 4 chars)</label>
+              <label for="adv-override">{{ 'fc.advOverrideLabel' | t }}</label>
               <input
                 id="adv-override"
                 class="studio-input"
@@ -60,7 +61,7 @@ import type { FcOrder } from '../fc.models';
               [disabled]="advanceTrxId().trim().length < 3"
               (click)="saveAdvance.emit({ orderId: target.id, advancePaidBdt: advancePaidBdt(), advanceTrxId: advanceTrxId().trim() })"
             >
-              Verify Advance & Unlock
+              {{ 'fc.advVerifyBtn' | t }}
             </button>
             @if (isOwner() && overrideNote().trim().length >= 4) {
               <button
@@ -68,10 +69,10 @@ import type { FcOrder } from '../fc.models';
                 class="studio-btn"
                 (click)="bookWithOverride.emit({ orderId: target.id, note: overrideNote().trim() })"
               >
-                Book With Owner Override
+                {{ 'fc.advOverrideBtn' | t }}
               </button>
             }
-            <button type="button" class="studio-btn" (click)="closed.emit()">Cancel</button>
+            <button type="button" class="studio-btn" (click)="closed.emit()">{{ 'common.cancel' | t }}</button>
           </div>
         </div>
       </div>

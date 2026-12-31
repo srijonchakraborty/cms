@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } 
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { concatMap, from, toArray } from 'rxjs';
+import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import type { ApiErrorBody, SiteCategory } from '../../core/models/cms.models';
 import { AuthService } from '../../core/services/auth.service';
 import { CmsApiService } from '../../core/services/cms-api.service';
@@ -21,15 +22,14 @@ const CAKE_OCCASION_PRESETS: ReadonlyArray<{ name: string; description: string }
 @Component({
   selector: 'app-site-categories',
   standalone: true,
-  imports: [ReactiveFormsModule, FormsModule, StatusBannerComponent],
+  imports: [ReactiveFormsModule, FormsModule, StatusBannerComponent, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="section-bar">
       <div>
-        <h2 class="section-heading">Categories</h2>
+        <h2 class="section-heading">{{ 'cat.title' | t }}</h2>
         <p class="helper-note">
-          Organize cakes and products by occasion (such as Birthday, Office Event, Anniversary,
-          Welcome, Marriage, Halud) so visitors can filter your gallery.
+          {{ 'cat.subtitle' | t }}
         </p>
       </div>
       @if (canEdit() && missingPresets().length > 0) {
@@ -52,10 +52,10 @@ const CAKE_OCCASION_PRESETS: ReadonlyArray<{ name: string; description: string }
 
     @if (canEdit()) {
       <section class="studio-card create-card" aria-labelledby="add-cat-heading">
-        <h3 id="add-cat-heading" class="card-subhead">Add Category</h3>
+        <h3 id="add-cat-heading" class="card-subhead">{{ 'cat.addHeading' | t }}</h3>
 
         <div class="preset-chips" aria-label="Quick add cake occasion categories">
-          <span class="preset-label">Quick add:</span>
+          <span class="preset-label">{{ 'cat.quickAdd' | t }}</span>
           @for (preset of CAKE_OCCASIONS; track preset.name) {
             <button
               type="button"

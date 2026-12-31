@@ -1,0 +1,50 @@
+# Task 21: Full EN/BN i18n Translation Coverage (CMS Admin & F-Commerce UI), 2026-12-31
+
+- **Status**: done (140 matched EN/BN keys added to `en.ts` / `bn.ts`, `TranslatePipe` wired across CMS Control Panel, Governance, Sites/Pages, Forms, and F-Commerce UI components, 1:1 EN/BN parity unit tests updated, and all verification checks green)
+- **What was built**:
+  - `frontend/src/app/core/i18n/locales/en.ts` & `frontend/src/app/core/i18n/locales/bn.ts` — Added 140 matched English and Bangla UI translation keys covering Auth (`login.*`), Account Security (`sec.*`), Workspaces & Give/Hide F-Commerce controls (`ws.*`), Team & Audit (`team.*`), Trash (`trash.*`), Themes (`themes.*`), Categories (`cat.*`), SEO (`seo.*`), Localization Portal (`loc.*`), Pages (`pages.*`), Media Library (`media.*`), Menu Editor (`menus.*`), Site Settings (`settings.*`), Facebook Publisher (`fb.*`), Forms (`forms.*`), and F-Commerce operational components (`fc.*`).
+  - **CMS Admin & Auth components updated with `TranslatePipe` (`| t`)**:
+    - `frontend/src/app/admin/auth/login.component.ts`
+    - `frontend/src/app/admin/account/account-security.component.ts`
+    - `frontend/src/app/admin/workspaces/workspaces.component.ts`
+    - `frontend/src/app/admin/governance/team-audit.component.ts`
+    - `frontend/src/app/admin/pages/trash-page.component.ts`
+    - `frontend/src/app/admin/pages/site-pages.component.ts`
+    - `frontend/src/app/admin/sites/site-themes.component.ts`
+    - `frontend/src/app/admin/sites/site-settings.component.ts`
+    - `frontend/src/app/admin/categories/site-categories.component.ts`
+    - `frontend/src/app/admin/seo/site-seo.component.ts`
+    - `frontend/src/app/admin/localization/localization-portal.component.ts`
+    - `frontend/src/app/admin/media/media-library.component.ts`
+    - `frontend/src/app/admin/menus/menu-editor.component.ts`
+    - `frontend/src/app/admin/social/site-facebook-posts.component.ts`
+    - `frontend/src/app/admin/forms/form-submissions.component.ts`
+  - **F-Commerce UI components & pages updated with `TranslatePipe` (`| t`)**:
+    - `frontend/src/app/admin/fc/components/risk-badge.component.ts`
+    - `frontend/src/app/admin/fc/components/duplicate-alert.component.ts`
+    - `frontend/src/app/admin/fc/components/advance-payment-modal.component.ts`
+    - `frontend/src/app/admin/fc/pages/fc-quick-order.component.ts`
+    - `frontend/src/app/admin/fc/pages/fc-orders-list.component.ts`
+    - `frontend/src/app/admin/fc/pages/fc-billing.component.ts`
+  - `frontend/src/app/core/i18n/i18n.service.spec.ts` — Added `1:1 EN/BN dictionary parity across CMS and F-Commerce UI keys` assertion using `Map` lookups (`security/detect-object-injection`-clean).
+- **Decisions made and why**:
+  - **Preserve English defaults 1:1**: Every `en.ts` value matches the existing UI text so existing component assertions (`login.component.spec.ts`, `workspaces.component.spec.ts`, `site-seo.component.spec.ts`, `fc-orders-list.component.spec.ts`, etc.) remain 100% intact.
+  - **Safe `Map` dictionary assertions in tests**: Used `new Map(Object.entries(...))` instead of bracket property indexing so `eslint-plugin-security` passes with 0 warnings.
+- **Environment variables added or changed**:
+  - None.
+- **How to run and test it**:
+  - i18n unit spec: `npm --prefix frontend run test -- --include src/app/core/i18n/i18n.service.spec.ts`
+  - Full verification gate: `npm run lint`, `npm run test`, `npm run build`, `npm run audit`
+- **Tests**:
+  - Backend: 29 test files, 80/80 tests passing.
+  - Frontend: 29 test files, 59/59 tests passing.
+  - Lint: 0 errors, 0 warnings across `backend` and `frontend`.
+  - Build: backend `tsc` and frontend Angular browser + SSR builds pass cleanly.
+  - Security audit (`--audit-level=high`): 0 high/critical vulnerabilities (4 pre-existing moderate `esbuild`/`drizzle-kit` dev-dependency advisories).
+- **Security findings**:
+  - Fixed 3 `security/detect-object-injection` ESLint warnings in `i18n.service.spec.ts` by replacing indexed property access with `Map.get()`.
+  - Confirmed zero raw `[innerHTML]` or unescaped inputs were introduced alongside translated UI bindings.
+- **Known problems and open questions**:
+  - Secondary auth recovery sub-pages (`forgot-password.component.ts`, `reset-password.component.ts`, `accept-invite.component.ts`) still display static English labels and can be localized in a follow-up if needed without schema or API impact.
+- **Next task and what it needs from this one**:
+  - Branch `feat/fcommerce-order-tracker` contains Tasks 12–21 cleanly verified and handed off; ready for any further feature extensions or release testing.

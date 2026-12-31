@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } 
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FacebookPostBlockComponent } from '../../blocks/facebook-post-block.component';
+import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import type { ApiErrorBody, MediaItem, Page, PageBlock, Site } from '../../core/models/cms.models';
 import { AuthService } from '../../core/services/auth.service';
 import { CmsApiService } from '../../core/services/cms-api.service';
@@ -26,14 +27,15 @@ interface ExistingFbPostItem {
     StatusBannerComponent,
     FacebookPostBlockComponent,
     MediaPickerModalComponent,
+    TranslatePipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="fb-head">
       <div>
-        <h2 style="margin: 0; font-size: 18px;">Publish Facebook Post to Website</h2>
+        <h2 style="margin: 0; font-size: 18px;">{{ 'fb.title' | t }}</h2>
         <p style="margin: 4px 0 0; font-size: 13px; color: var(--ink-secondary);">
-          Share a Facebook post or shop announcement directly onto any page of your website.
+          {{ 'fb.subtitle' | t }}
         </p>
       </div>
     </div>
@@ -59,7 +61,7 @@ interface ExistingFbPostItem {
     @if (!loading()) {
       <div class="fb-layout">
         <section class="studio-card">
-          <h3 style="margin: 0 0 12px; font-size: 15px;">Post details</h3>
+          <h3 style="margin: 0 0 12px; font-size: 15px;">{{ 'fb.detailsHeading' | t }}</h3>
 
           <form [formGroup]="form" (ngSubmit)="publishPost()" novalidate>
             <div class="field-group">

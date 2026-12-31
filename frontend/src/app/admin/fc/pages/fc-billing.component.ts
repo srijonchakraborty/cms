@@ -27,7 +27,7 @@ import { FcApiService } from '../services/fc-api.service';
 
     <div class="grid-2">
       <form class="studio-card stack" [formGroup]="form" (ngSubmit)="submitRequest()">
-        <h2>Submit bKash / Nagad Payment</h2>
+        <h2>{{ 'fc.billingSubmitTitle' | t }}</h2>
         <div class="field">
           <label for="bill-plan">Plan</label>
           <select id="bill-plan" class="studio-select" formControlName="plan">
@@ -60,7 +60,7 @@ import { FcApiService } from '../services/fc-api.service';
       </form>
 
       <div class="studio-card stack">
-        <h2>{{ isPlatformAdmin() ? 'Admin TrxID Approval Queue' : 'My Subscription Requests' }}</h2>
+        <h2>{{ isPlatformAdmin() ? ('fc.billingQueueTitle' | t) : ('fc.myRequestsTitle' | t) }}</h2>
         @if (subscriptions().length === 0) {
           <p class="muted small">No subscription requests submitted yet.</p>
         } @else {

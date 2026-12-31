@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import type { ApiErrorBody, AuditLogItem, AuthUser, UserRole } from '../../core/models/cms.models';
 import { AuthService } from '../../core/services/auth.service';
 import { CmsApiService, type TenantUserItem } from '../../core/services/cms-api.service';
@@ -9,10 +10,10 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
 @Component({
   selector: 'app-team-audit',
   standalone: true,
-  imports: [FormsModule, ReactiveFormsModule, StatusBannerComponent],
+  imports: [FormsModule, ReactiveFormsModule, StatusBannerComponent, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <h1 style="margin: 0 0 18px; font-size: 22px;">Team, Accounts &amp; Audit Log</h1>
+    <h1 style="margin: 0 0 18px; font-size: 22px;">{{ 'team.title' | t }}</h1>
 
     @if (message()) {
       <div class="alert-banner alert-success" role="status" style="margin-bottom: 12px;">
@@ -36,21 +37,21 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
 
     <div class="forms-grid" style="margin-bottom: 18px;">
       <section class="studio-card">
-        <h2 style="margin: 0 0 10px; font-size: 16px;">Create user account directly</h2>
+        <h2 style="margin: 0 0 10px; font-size: 16px;">{{ 'team.createTitle' | t }}</h2>
         <p style="margin: 0 0 12px; font-size: 12px; color: var(--ink-secondary);">
           Create an active customer owner, editor, or viewer login immediately with a password.
         </p>
         <form [formGroup]="createForm" (ngSubmit)="createAccount()" novalidate>
           <div class="field-group">
-            <label class="field-label" for="cu-email">Email</label>
+            <label class="field-label" for="cu-email">{{ 'common.email' | t }}</label>
             <input id="cu-email" class="studio-input" type="email" formControlName="email" placeholder="user@company.com" />
           </div>
           <div class="field-group">
-            <label class="field-label" for="cu-password">Password (12+ chars, A-Z, a-z, 0-9)</label>
+            <label class="field-label" for="cu-password">{{ 'login.passwordLabel' | t }} (12+ chars, A-Z, a-z, 0-9)</label>
             <input id="cu-password" class="studio-input" type="password" formControlName="password" autocomplete="new-password" />
           </div>
           <div class="field-group">
-            <label class="field-label" for="cu-role">Role</label>
+            <label class="field-label" for="cu-role">{{ 'common.role' | t }}</label>
             <select id="cu-role" class="studio-select" formControlName="role">
               <option value="owner">Owner</option>
               <option value="editor">Editor</option>
@@ -61,36 +62,36 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
             </select>
           </div>
           <button class="studio-btn studio-btn-primary" type="submit" [disabled]="creating()">
-            {{ creating() ? 'Creating…' : 'Create account' }}
+            {{ creating() ? 'Creating…' : ('team.createBtn' | t) }}
           </button>
         </form>
       </section>
 
       <section class="studio-card">
-        <h2 style="margin: 0 0 10px; font-size: 16px;">Or generate invite link</h2>
+        <h2 style="margin: 0 0 10px; font-size: 16px;">{{ 'team.inviteTitle' | t }}</h2>
         <p style="margin: 0 0 12px; font-size: 12px; color: var(--ink-secondary);">
           Let a teammate set their own password using a 48-hour activation link.
         </p>
         <form [formGroup]="inviteForm" (ngSubmit)="sendInvite()" novalidate>
           <div class="field-group">
-            <label class="field-label" for="inv-email">Email</label>
+            <label class="field-label" for="inv-email">{{ 'common.email' | t }}</label>
             <input id="inv-email" class="studio-input" type="email" formControlName="email" placeholder="colleague@company.com" />
           </div>
           <div class="field-group">
-            <label class="field-label" for="inv-role">Role</label>
+            <label class="field-label" for="inv-role">{{ 'common.role' | t }}</label>
             <select id="inv-role" class="studio-select" formControlName="role">
               <option value="editor">Editor</option>
               <option value="viewer">Viewer</option>
               <option value="owner">Owner</option>
             </select>
           </div>
-          <button class="studio-btn" type="submit">Generate invite link</button>
+          <button class="studio-btn" type="submit">{{ 'team.inviteBtn' | t }}</button>
         </form>
       </section>
     </div>
 
     <section class="studio-card" style="margin-bottom: 18px;">
-      <h2 style="margin: 0 0 12px; font-size: 16px;">Workspace members</h2>
+      <h2 style="margin: 0 0 12px; font-size: 16px;">{{ 'team.membersTitle' | t }}</h2>
       <app-status-banner [loading]="loading()" loadingText="Loading team…" />
       @for (u of users(); track u.id) {
         <div class="member-row">
@@ -115,10 +116,10 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
               >
                 {{
                   u.fcMenuEnabled === true
-                    ? 'F-Commerce: Allowed'
+                    ? ('team.fcAllowed' | t)
                     : u.fcMenuEnabled === false
-                      ? 'F-Commerce: Hidden'
-                      : 'F-Commerce: Workspace Default'
+                      ? ('team.fcHidden' | t)
+                      : ('team.fcInherit' | t)
                 }}
               </span>
             }
@@ -126,12 +127,12 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
           <div class="member-actions">
             @if (isPlatformAdmin() && !isProtectedAdmin(u)) {
               <button class="studio-btn" type="button" (click)="toggleFcMenuPermission(u)">
-                {{ u.fcMenuEnabled === true ? 'Hide F-Commerce' : 'Give F-Commerce' }}
+                {{ u.fcMenuEnabled === true ? ('team.fcHideBtn' | t) : ('team.fcGiveBtn' | t) }}
               </button>
             }
             @if (!isProtectedAdmin(u) || isPlatformAdmin()) {
               <button class="studio-btn" type="button" (click)="startEdit(u)">
-                Edit
+                {{ 'common.edit' | t }}
               </button>
             }
             @if (!isProtectedAdmin(u) && u.id !== currentUser()?.id) {
@@ -139,7 +140,7 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
                 {{ u.isActive ? 'Deactivate' : 'Activate' }}
               </button>
               <button class="studio-btn studio-btn-danger" type="button" (click)="removeUser(u.id)">
-                Remove
+                {{ 'common.remove' | t }}
               </button>
             }
           </div>

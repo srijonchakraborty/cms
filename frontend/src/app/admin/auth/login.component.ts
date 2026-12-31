@@ -16,13 +16,14 @@ function emailOrAdminValidator(control: AbstractControl<string>): ValidationErro
   return Validators.email(control);
 }
 import { sanitizeReturnUrl } from '../../core/guards/auth.guard';
+import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import type { ApiErrorBody } from '../../core/models/cms.models';
 import { AuthService } from '../../core/services/auth.service';
 
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main class="auth-page">
@@ -30,8 +31,8 @@ import { AuthService } from '../../core/services/auth.service';
         <header class="auth-header">
           <div class="brand-mark" aria-hidden="true">A</div>
           <div>
-            <p class="brand-kicker">Atelier CMS</p>
-            <h1 id="login-heading" class="auth-title">Sign in to your workspace</h1>
+            <p class="brand-kicker">{{ 'brand.name' | t }}</p>
+            <h1 id="login-heading" class="auth-title">{{ 'login.heading' | t }}</h1>
           </div>
         </header>
 
@@ -43,7 +44,7 @@ import { AuthService } from '../../core/services/auth.service';
 
         <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
           <div class="field-group">
-            <label class="field-label" for="login-email">Work email or username (admin)</label>
+            <label class="field-label" for="login-email">{{ 'login.emailLabel' | t }}</label>
             <input
               id="login-email"
               class="studio-input"
@@ -56,8 +57,8 @@ import { AuthService } from '../../core/services/auth.service';
 
           <div class="field-group">
             <div class="label-row">
-              <label class="field-label" for="login-password">Password</label>
-              <a class="aux-link" routerLink="/forgot-password">Forgot password?</a>
+              <label class="field-label" for="login-password">{{ 'login.passwordLabel' | t }}</label>
+              <a class="aux-link" routerLink="/forgot-password">{{ 'login.forgotLink' | t }}</a>
             </div>
             <input
               id="login-password"
@@ -70,7 +71,7 @@ import { AuthService } from '../../core/services/auth.service';
 
           @if (totpRequired()) {
             <div class="field-group">
-              <label class="field-label" for="login-totp">Two-factor authentication code</label>
+              <label class="field-label" for="login-totp">{{ 'login.totpLabel' | t }}</label>
               <input
                 id="login-totp"
                 class="studio-input tabular-nums"
@@ -89,7 +90,7 @@ import { AuthService } from '../../core/services/auth.service';
             type="submit"
             [disabled]="submitting()"
           >
-            {{ submitting() ? 'Signing in…' : 'Sign in' }}
+            {{ submitting() ? ('login.signingIn' | t) : ('login.submit' | t) }}
           </button>
         </form>
 

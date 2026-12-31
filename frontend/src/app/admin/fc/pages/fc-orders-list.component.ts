@@ -54,7 +54,7 @@ import { FcApiService } from '../services/fc-api.service';
             (ngModelChange)="searchText.set($event)"
             placeholder="Invoice, phone, name"
           />
-          <button type="button" class="studio-btn" (click)="loadOrders()">Search</button>
+          <button type="button" class="studio-btn" (click)="loadOrders()">{{ 'fc.searchBtn' | t }}</button>
         </div>
       </div>
 
@@ -112,11 +112,11 @@ import { FcApiService } from '../services/fc-api.service';
                           [disabled]="bookingId() === order.id"
                           (click)="bookParcel(order)"
                         >
-                          {{ bookingId() === order.id ? 'Booking...' : 'Book Steadfast' }}
+                          {{ bookingId() === order.id ? 'Booking...' : ('fc.bookSteadfast' | t) }}
                         </button>
                       }
                       <button type="button" class="studio-btn" (click)="advanceModalOrder.set(order)">
-                        Advance
+                        {{ 'fc.advanceBtn' | t }}
                       </button>
                       <button type="button" class="studio-btn" (click)="openSlip(order)">
                         {{ 'fc.printSlip' | t }}
@@ -179,7 +179,7 @@ import { FcApiService } from '../services/fc-api.service';
             <button type="button" class="studio-btn studio-btn-primary" (click)="triggerPrint()">
               Print Label / Slip
             </button>
-            <button type="button" class="studio-btn" (click)="printOrder.set(null)">Close</button>
+            <button type="button" class="studio-btn" (click)="printOrder.set(null)">{{ 'common.cancel' | t }}</button>
           </div>
         </div>
       </div>
