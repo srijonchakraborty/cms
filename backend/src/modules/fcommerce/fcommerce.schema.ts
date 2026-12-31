@@ -86,6 +86,22 @@ export const bookOrderSchema = z
   })
   .strict();
 
+export const subscriptionRequestSchema = z
+  .object({
+    plan: z.enum(['starter', 'growth']),
+    amountBdt: z.coerce.number().int().min(100).max(100000),
+    method: z.enum(['bkash', 'nagad']),
+    trxId: z.string().trim().min(4).max(60),
+  })
+  .strict();
+
+export const reviewSubscriptionSchema = z
+  .object({
+    status: z.enum(['active', 'rejected']),
+    periodDays: z.coerce.number().int().min(1).max(365).default(30),
+  })
+  .strict();
+
 export type CreateFcShopInput = z.infer<typeof createFcShopSchema>;
 export type UpdateFcShopInput = z.infer<typeof updateFcShopSchema>;
 export type UpdateSteadfastSettingsInput = z.infer<typeof updateSteadfastSettingsSchema>;
@@ -94,3 +110,5 @@ export type ParseOrderInput = z.infer<typeof parseOrderSchema>;
 export type CreateFcOrderInput = z.infer<typeof createFcOrderSchema>;
 export type UpdateOrderAdvanceInput = z.infer<typeof updateOrderAdvanceSchema>;
 export type BookOrderInput = z.infer<typeof bookOrderSchema>;
+export type SubscriptionRequestInput = z.infer<typeof subscriptionRequestSchema>;
+export type ReviewSubscriptionInput = z.infer<typeof reviewSubscriptionSchema>;

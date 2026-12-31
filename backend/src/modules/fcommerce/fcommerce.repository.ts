@@ -6,8 +6,10 @@ import {
   fcCustomers,
   fcFraudScoreCache,
   fcOrders,
+  fcPayouts,
   fcShopMembers,
   fcShops,
+  fcSubscriptions,
   fcWebhookEvents,
   formSubmissions,
   sites,
@@ -21,6 +23,7 @@ import type {
   FcOrderStatus,
   FcRiskLevel,
   FcShopPlan,
+  FcSubscriptionStatus,
 } from '../../db/types.js';
 
 export interface FcShopRecord {
@@ -147,6 +150,35 @@ export interface FcFraudScoreCacheRecord {
   rawResponse: Record<string, unknown> | null;
   checkedAt: Date;
   expiresAt: Date;
+}
+
+export interface FcPayoutRecord {
+  id: string;
+  tenantId: string;
+  shopId: string;
+  provider: string;
+  externalPaymentId: string;
+  payoutDate: string | null;
+  expectedBdt: number;
+  receivedBdt: number;
+  discrepancyBdt: number;
+  status: string;
+  rawPayload: Record<string, unknown> | null;
+  syncedAt: Date;
+}
+
+export interface FcSubscriptionRecord {
+  id: string;
+  tenantId: string;
+  shopId: string;
+  plan: FcShopPlan;
+  amountBdt: number;
+  method: 'bkash' | 'nagad';
+  trxId: string;
+  status: FcSubscriptionStatus;
+  reviewedByUserId: string | null;
+  periodEnd: Date | null;
+  createdAt: Date;
 }
 
 export interface FcommerceRepository {
@@ -325,6 +357,36 @@ export interface FcommerceRepository {
     returnFeeBdt: number | null;
     codFeeBdt: number | null;
   }): Promise<{ duplicate: boolean; updatedOrderId: string | null }>;
+  listPayouts(tenantId: string, shopId: string): Promise<FcPayoutRecord[]>;
+  upsertPayout(params: {
+    tenantId: string;
+    shopId: string;
+    provider: string;
+    externalPaymentId: string;
+    payoutDate: string | null;
+    expectedBdt: number;
+    receivedBdt: number;
+    discrepancyBdt: number;
+    status: string;
+    rawPayload: Record<string, unknown>;
+  }): Promise<FcPayoutRecord>;
+  createSubscriptionRequest(params: {
+    tenantId: string;
+    shopId: string;
+    actorUserId: string;
+    plan: 'starter' | 'growth';
+    amountBdt: number;
+    method: 'bkash' | 'nagad';
+    trxId: string;
+  }): Promise<FcSubscriptionRecord>;
+  listSubscriptionsByShop(tenantId: string, shopId: string): Promise<FcSubscriptionRecord[]>;
+  listAllSubscriptionsForAdmin(): Promise<FcSubscriptionRecord[]>;
+  reviewSubscriptionForAdmin(params: {
+    subscriptionId: string;
+    adminUserId: string;
+    status: 'active' | 'rejected';
+    periodDays: number;
+  }): Promise<FcSubscriptionRecord | null>;
 }
 
 /** Drizzle implementation of F-Commerce shop, courier vault, and team persistence. */
@@ -1370,5 +1432,203 @@ export class DrizzleFcommerceRepository implements FcommerceRepository {
         return { duplicate: false, updatedOrderId: targetOrder?.id ?? null };
       }),
     );
+  }
+
+  async listPayouts(tenantId: string, shopId: string): Promise<FcPayoutRecord[]> {
+    return withDbRetry(() =>
+      withTenantTransaction(this.db, tenantId, async (tx) => {
+        const rows = await tx
+          .select()
+          .from(fcPayouts)
+          .where(withTenantFilter(fcPayouts, tenantId, eq(fcPayouts.shopId, shopId)))
+          .orderBy(desc(fcPayouts.syncedAt));
+        return rows as FcPayoutRecord[];
+      }),
+    );
+  }
+
+  async upsertPayout(params: {
+    tenantId: string;
+    shopId: string;
+    provider: string;
+    externalPaymentId: string;
+    payoutDate: string | null;
+    expectedBdt: number;
+    receivedBdt: number;
+    discrepancyBdt: number;
+    status: string;
+    rawPayload: Record<string, unknown>;
+  }): Promise<FcPayoutRecord> {
+    return withDbRetry(() =>
+      withTenantTransaction(this.db, params.tenantId, async (tx) => {
+        const now = new Date();
+        const [saved] = await tx
+          .insert(fcPayouts)
+          .values({
+            tenantId: params.tenantId,
+            shopId: params.shopId,
+            provider: params.provider,
+            externalPaymentId: params.externalPaymentId,
+            payoutDate: params.payoutDate,
+            expectedBdt: params.expectedBdt,
+            receivedBdt: params.receivedBdt,
+            discrepancyBdt: params.discrepancyBdt,
+            status: params.status,
+            rawPayload: params.rawPayload,
+            syncedAt: now,
+          })
+          .onConflictDoUpdate({
+            target: [fcPayouts.shopId, fcPayouts.provider, fcPayouts.externalPaymentId],
+            set: {
+              payoutDate: params.payoutDate,
+              expectedBdt: params.expectedBdt,
+              receivedBdt: params.receivedBdt,
+              discrepancyBdt: params.discrepancyBdt,
+              status: params.status,
+              rawPayload: params.rawPayload,
+              syncedAt: now,
+            },
+          })
+          .returning();
+        if (!saved) {
+          throw new Error('Failed to upsert fc_payouts record');
+        }
+        return saved as FcPayoutRecord;
+      }),
+    );
+  }
+
+  async createSubscriptionRequest(params: {
+    tenantId: string;
+    shopId: string;
+    actorUserId: string;
+    plan: 'starter' | 'growth';
+    amountBdt: number;
+    method: 'bkash' | 'nagad';
+    trxId: string;
+  }): Promise<FcSubscriptionRecord> {
+    return withDbRetry(() =>
+      withTenantTransaction(this.db, params.tenantId, async (tx) => {
+        const [created] = await tx
+          .insert(fcSubscriptions)
+          .values({
+            tenantId: params.tenantId,
+            shopId: params.shopId,
+            plan: params.plan,
+            amountBdt: params.amountBdt,
+            method: params.method,
+            trxId: params.trxId,
+            status: 'pending',
+          })
+          .returning();
+        if (!created) {
+          throw new Error('Failed to insert fc_subscriptions record');
+        }
+
+        await tx.insert(auditLogs).values({
+          tenantId: params.tenantId,
+          userId: params.actorUserId,
+          action: 'fc_subscription.request',
+          entity: 'fc_subscription',
+          entityId: created.id,
+          metadata: { plan: params.plan, amountBdt: params.amountBdt, method: params.method },
+        });
+
+        return created as FcSubscriptionRecord;
+      }),
+    );
+  }
+
+  async listSubscriptionsByShop(
+    tenantId: string,
+    shopId: string,
+  ): Promise<FcSubscriptionRecord[]> {
+    return withDbRetry(() =>
+      withTenantTransaction(this.db, tenantId, async (tx) => {
+        const rows = await tx
+          .select()
+          .from(fcSubscriptions)
+          .where(withTenantFilter(fcSubscriptions, tenantId, eq(fcSubscriptions.shopId, shopId)))
+          .orderBy(desc(fcSubscriptions.createdAt));
+        return rows as FcSubscriptionRecord[];
+      }),
+    );
+  }
+
+  async listAllSubscriptionsForAdmin(): Promise<FcSubscriptionRecord[]> {
+    return withDbRetry(async () => {
+      const rows = await this.db
+        .select()
+        .from(fcSubscriptions)
+        .orderBy(desc(fcSubscriptions.createdAt))
+        .limit(100);
+      return rows as FcSubscriptionRecord[];
+    });
+  }
+
+  async reviewSubscriptionForAdmin(params: {
+    subscriptionId: string;
+    adminUserId: string;
+    status: 'active' | 'rejected';
+    periodDays: number;
+  }): Promise<FcSubscriptionRecord | null> {
+    return withDbRetry(async () => {
+      const foundRows = await this.db
+        .select()
+        .from(fcSubscriptions)
+        .where(eq(fcSubscriptions.id, params.subscriptionId))
+        .limit(1);
+      const existing = foundRows[0] as FcSubscriptionRecord | undefined;
+      if (!existing) {
+        return null;
+      }
+
+      return withTenantTransaction(this.db, existing.tenantId, async (tx) => {
+        const periodEnd =
+          params.status === 'active'
+            ? new Date(Date.now() + params.periodDays * 24 * 60 * 60 * 1000)
+            : null;
+        const [updated] = await tx
+          .update(fcSubscriptions)
+          .set({
+            status: params.status,
+            reviewedByUserId: params.adminUserId,
+            periodEnd,
+          })
+          .where(
+            withTenantFilter(
+              fcSubscriptions,
+              existing.tenantId,
+              eq(fcSubscriptions.id, existing.id),
+            ),
+          )
+          .returning();
+        if (!updated) {
+          return null;
+        }
+
+        if (params.status === 'active' && periodEnd) {
+          await tx
+            .update(fcShops)
+            .set({
+              plan: existing.plan,
+              subscriptionEnds: periodEnd,
+              updatedAt: new Date(),
+            })
+            .where(withTenantFilter(fcShops, existing.tenantId, eq(fcShops.id, existing.shopId)));
+        }
+
+        await tx.insert(auditLogs).values({
+          tenantId: existing.tenantId,
+          userId: params.adminUserId,
+          action: 'fc_subscription.review',
+          entity: 'fc_subscription',
+          entityId: existing.id,
+          metadata: { status: params.status, plan: existing.plan },
+        });
+
+        return updated as FcSubscriptionRecord;
+      });
+    });
   }
 }

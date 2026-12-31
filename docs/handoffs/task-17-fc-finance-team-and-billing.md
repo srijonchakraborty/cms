@@ -1,0 +1,31 @@
+# Task 17: COD Money Reconciliation Tracker, Moderator Stats & Subscriptions, 2026-12-31
+
+- **Status**: done (Owner-only COD financial reconciliation, Steadfast payout sync & discrepancy tracking, formula-safe CSV ledger export, Moderator KPIs, manual bKash/Nagad subscription submission & platform-admin TrxID approval queue, Angular UI screens, and full verification complete)
+- **What was built**:
+  - `backend/src/modules/fcommerce/finance.service.ts` — Pure financial engine (`summarizeCodFinance`, `buildOrdersCsv`, `escapeCsvCell`, `computeModeratorStats`) calculating Pending COD, 2-Way Return Loss, Estimated Net Profit, Discrepancy counts/sums, spreadsheet formula-safe CSV exports, and per-moderator delivery/return ratios.
+  - `backend/src/modules/fcommerce/fcommerce.schema.ts`, `fcommerce.repository.ts`, `fcommerce.service.ts`, `fcommerce.controller.ts`, `fcommerce.routes.ts`:
+    - Owner-only endpoints (`requireFcRole('owner')`): `GET /api/v1/fc/finance/summary`, `GET /api/v1/fc/finance/payouts`, `POST /api/v1/fc/finance/sync`, `GET /api/v1/fc/finance/export.csv`, `GET /api/v1/fc/team/stats`
+    - Merchant billing (`requireFcRole('owner')`): `POST /api/v1/fc/subscriptions/request`, `GET /api/v1/fc/subscriptions`
+    - Platform Admin approval queue (`requireRole('platform_admin')`): `GET /api/v1/fc/subscriptions/admin/all`, `PATCH /api/v1/fc/subscriptions/:id/review` (activates `fc_shops.plan` & `subscriptionEnds` inside `withTenantTransaction` + `audit_logs`)
+  - `frontend/src/app/admin/fc/`: `pages/fc-money-tracker.component.ts`, `pages/fc-team-stats.component.ts`, `pages/fc-billing.component.ts`, wired under `fcOwnerGuard` in `fc.routes.ts` and Owner-only links in `AdminShellComponent`, plus full EN/BN i18n keys.
+  - `backend/tests/fc-finance.test.ts` & `frontend/src/app/admin/fc/pages/fc-money-tracker.component.spec.ts` — Automated tests for COD calculations, payout mismatch flagging, moderator `403`, CSV formula escaping (`=cmd`), team stats, and admin subscription review.
+- **Decisions made and why**:
+  - **CSV formula injection defense**: Prefixing any CSV cell beginning with `=`, `+`, `-`, `@`, `\t`, or `\r` with `'` prevents malicious Excel/Google Sheets macro execution when exported by merchants.
+  - **Moderator financial privacy**: All `/finance/*` and `/team/stats` routes enforce `requireFcRole('owner')` on the backend and `fcOwnerGuard` on the frontend, returning `403` to moderators.
+- **Environment variables added or changed**:
+  - None.
+- **How to run and test it**:
+  - Finance tests: `npm --prefix backend run test -- tests/fc-finance.test.ts`
+  - Full verification gate: `npm run lint`, `npm run test`, `npm run build`, `npm run audit`
+- **Tests**:
+  - Backend: 26 test files, 76/76 tests passing.
+  - Frontend: 28 test files, 54/54 tests passing.
+  - Lint: 0 errors, 0 warnings across `backend` and `frontend`.
+  - Build: backend `tsc` and frontend Angular browser + SSR builds pass cleanly.
+  - Security audit: 0 high/critical vulnerabilities.
+- **Security findings**:
+  - Verified moderators receive `403` on `/finance/summary` and `/team/stats`, non-admin shop owners receive `403` on `PATCH /subscriptions/:id/review`, and `escapeCsvCell` neutralizes `=cmd` payloads.
+- **Known problems and open questions**:
+  - None.
+- **Next task and what it needs from this one**:
+  - **Task 18 (`task-18-fc-public-tools-and-i18n`)**: Uses `summarizeCodFinance` concepts, existing public router/SSR infrastructure, and `I18nService` dictionaries to deliver the public `/fc/calculator`, privacy-safe parcel lookup (`/api/v1/public/fc/track`), EN/BN translation parity, and `.agents/workflows/fcommerce-workflow.md`.

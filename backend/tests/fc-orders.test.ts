@@ -8,8 +8,10 @@ import type {
   FcCustomerRecord,
   FcFraudScoreCacheRecord,
   FcOrderRecord,
+  FcPayoutRecord,
   FcShopMemberRecord,
   FcShopRecord,
+  FcSubscriptionRecord,
   FcTenantUserSummary,
   FcWebsiteSubmissionItem,
   FcommerceRepository,
@@ -273,6 +275,24 @@ class MemoryOrdersStore implements FcommerceRepository {
   }
   async recordAndApplyWebhookEvent(): Promise<{ duplicate: boolean; updatedOrderId: string | null }> {
     return { duplicate: false, updatedOrderId: null };
+  }
+  async listPayouts(): Promise<FcPayoutRecord[]> {
+    return [];
+  }
+  async upsertPayout(): Promise<FcPayoutRecord> {
+    throw new Error('Unused');
+  }
+  async createSubscriptionRequest(): Promise<FcSubscriptionRecord> {
+    throw new Error('Unused');
+  }
+  async listSubscriptionsByShop(): Promise<FcSubscriptionRecord[]> {
+    return [];
+  }
+  async listAllSubscriptionsForAdmin(): Promise<FcSubscriptionRecord[]> {
+    return [];
+  }
+  async reviewSubscriptionForAdmin(): Promise<FcSubscriptionRecord | null> {
+    return null;
   }
 }
 

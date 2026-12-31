@@ -98,5 +98,71 @@ export function createFcommerceRouter(service: FcommerceService, env: Env): Rout
   // Public server-to-server webhook verified with per-shop Bearer token (CSRF-exempt in csrf.ts)
   router.post('/webhooks/steadfast/:shopId', webhookLimiter, controller.handleSteadfastWebhook);
 
+  // Owner-only finance & team analytics
+  router.get(
+    '/finance/summary',
+    requireAuth,
+    resolveFcShop,
+    requireFcRole('owner'),
+    controller.getFinanceSummary,
+  );
+  router.get(
+    '/finance/payouts',
+    requireAuth,
+    resolveFcShop,
+    requireFcRole('owner'),
+    controller.listPayouts,
+  );
+  router.post(
+    '/finance/sync',
+    heavyLimiter,
+    requireAuth,
+    resolveFcShop,
+    requireFcRole('owner'),
+    controller.syncPayouts,
+  );
+  router.get(
+    '/finance/export.csv',
+    requireAuth,
+    resolveFcShop,
+    requireFcRole('owner'),
+    controller.exportLedgerCsv,
+  );
+  router.get(
+    '/team/stats',
+    requireAuth,
+    resolveFcShop,
+    requireFcRole('owner'),
+    controller.getTeamStats,
+  );
+
+  // Subscriptions & Platform Admin TrxID approval queue
+  router.post(
+    '/subscriptions/request',
+    requireAuth,
+    resolveFcShop,
+    requireFcRole('owner'),
+    controller.requestSubscription,
+  );
+  router.get(
+    '/subscriptions',
+    requireAuth,
+    resolveFcShop,
+    requireFcRole('owner'),
+    controller.listMySubscriptions,
+  );
+  router.get(
+    '/subscriptions/admin/all',
+    requireAuth,
+    requireRole('platform_admin'),
+    controller.listAllSubscriptionsAdmin,
+  );
+  router.patch(
+    '/subscriptions/:id/review',
+    requireAuth,
+    requireRole('platform_admin'),
+    controller.reviewSubscription,
+  );
+
   return router;
 }

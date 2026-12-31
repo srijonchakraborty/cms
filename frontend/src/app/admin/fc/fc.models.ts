@@ -211,3 +211,59 @@ export interface FcBookOrderResponse {
   order: FcOrder;
   risk: FcRiskEvaluation;
 }
+
+export interface FcFinanceSummary {
+  totalOrders: number;
+  deliveredOrders: number;
+  returnedOrders: number;
+  inTransitOrBookedOrders: number;
+  grossDeliveredSalesBdt: number;
+  pendingCodBdt: number;
+  courierFeesBdt: number;
+  twoWayReturnLossBdt: number;
+  cogsTotalBdt: number;
+  estimatedNetProfitBdt: number;
+  totalExpectedPayoutBdt: number;
+  totalReceivedPayoutBdt: number;
+  totalDiscrepancyBdt: number;
+  discrepancyCount: number;
+}
+
+export interface FcPayout {
+  id: string;
+  provider: string;
+  externalPaymentId: string;
+  payoutDate: string | null;
+  expectedBdt: number;
+  receivedBdt: number;
+  discrepancyBdt: number;
+  status: string;
+  syncedAt: string;
+}
+
+export interface FcModeratorStats {
+  userId: string;
+  displayName: string;
+  totalOrders: number;
+  deliveredOrders: number;
+  returnedOrders: number;
+  deliveryRatePct: number;
+  returnRatePct: number;
+  redOverridesCount: number;
+}
+
+export type FcSubscriptionStatus = 'pending' | 'active' | 'rejected';
+
+export interface FcSubscription {
+  id: string;
+  tenantId: string;
+  shopId: string;
+  plan: FcShopPlan;
+  amountBdt: number;
+  method: 'bkash' | 'nagad';
+  trxId: string;
+  status: FcSubscriptionStatus;
+  reviewedByUserId: string | null;
+  periodEnd: string | null;
+  createdAt: string;
+}

@@ -23,8 +23,10 @@ import type { FcEffectiveRole, RequestFcShopContext } from './fc-shop-context.js
 import type {
   FcCourierAccountRecord,
   FcOrderRecord,
+  FcPayoutRecord,
   FcShopMemberRecord,
   FcShopRecord,
+  FcSubscriptionRecord,
   FcWebsiteSubmissionItem,
   FcommerceRepository,
 } from './fcommerce.repository.js';
@@ -32,11 +34,20 @@ import type {
   BookOrderInput,
   CreateFcOrderInput,
   CreateFcShopInput,
+  ReviewSubscriptionInput,
+  SubscriptionRequestInput,
   UpdateFcShopInput,
   UpdateOrderAdvanceInput,
   UpdateSteadfastSettingsInput,
   UpsertTeamMemberInput,
 } from './fcommerce.schema.js';
+import {
+  buildOrdersCsv,
+  computeModeratorStats,
+  summarizeCodFinance,
+  type FcFinanceSummary,
+  type FcModeratorStatsItem,
+} from './finance.service.js';
 import { RiskEngineService, type RiskEvaluationResult } from './risk-engine.service.js';
 import {
   SteadfastClient,
@@ -658,5 +669,119 @@ export class FcommerceService {
     });
 
     return { ok: true, ...result };
+  }
+
+  async getFinanceSummary(tenantId: string, shopId: string): Promise<FcFinanceSummary> {
+    const [orders, payouts] = await Promise.all([
+      this.repository.listOrders(tenantId, shopId, { limit: 1000 }),
+      this.repository.listPayouts(tenantId, shopId),
+    ]);
+    return summarizeCodFinance(orders, payouts);
+  }
+
+  async listPayouts(tenantId: string, shopId: string): Promise<FcPayoutRecord[]> {
+    return this.repository.listPayouts(tenantId, shopId);
+  }
+
+  async syncPayoutsFromSteadfast(tenantId: string, shopId: string): Promise<FcPayoutRecord[]> {
+    const account = await this.repository.findCourierAccount(tenantId, shopId, STEADFAST_PROVIDER);
+    if (!account) {
+      throw new AppError(
+        400,
+        'COURIER_NOT_CONFIGURED',
+        'Configure Steadfast credentials before syncing payouts',
+      );
+    }
+
+    const masterKey = resolveFcVaultKey(this.env);
+    const creds = {
+      apiKey: decryptSecret(account.apiKeyEnc, masterKey),
+      secretKey: decryptSecret(account.secretKeyEnc, masterKey),
+    };
+
+    try {
+      const remotePayments = await this.steadfastClient.listPayments(creds);
+      const saved: FcPayoutRecord[] = [];
+      for (const p of remotePayments) {
+        const expectedBdt = Math.round(
+          Number(p.rawPayload['expected_amount'] ?? p.amountBdt) || p.amountBdt,
+        );
+        const discrepancyBdt = p.amountBdt - expectedBdt;
+        const row = await this.repository.upsertPayout({
+          tenantId,
+          shopId,
+          provider: STEADFAST_PROVIDER,
+          externalPaymentId: p.externalPaymentId,
+          payoutDate: p.payoutDate,
+          expectedBdt,
+          receivedBdt: p.amountBdt,
+          discrepancyBdt,
+          status: discrepancyBdt === 0 ? 'matched' : 'discrepancy',
+          rawPayload: p.rawPayload,
+        });
+        saved.push(row);
+      }
+      return saved;
+    } catch (err) {
+      if (err instanceof SteadfastHttpError && err.statusCode === 401) {
+        await this.repository.recordCourierAuthError(tenantId, account.id, 3);
+      }
+      throw new AppError(502, 'COURIER_SYNC_FAILED', 'Failed to sync payouts from Steadfast');
+    }
+  }
+
+  async exportLedgerCsv(tenantId: string, shopId: string): Promise<string> {
+    const orders = await this.repository.listOrders(tenantId, shopId, { limit: 2000 });
+    return buildOrdersCsv(orders);
+  }
+
+  async getTeamStats(tenantId: string, shopId: string): Promise<FcModeratorStatsItem[]> {
+    const [orders, members] = await Promise.all([
+      this.repository.listOrders(tenantId, shopId, { limit: 2000 }),
+      this.repository.listShopMembers(tenantId, shopId),
+    ]);
+    return computeModeratorStats(orders, members);
+  }
+
+  async requestSubscription(
+    tenantId: string,
+    shopId: string,
+    actorUserId: string,
+    input: SubscriptionRequestInput,
+  ): Promise<FcSubscriptionRecord> {
+    return this.repository.createSubscriptionRequest({
+      tenantId,
+      shopId,
+      actorUserId,
+      plan: input.plan,
+      amountBdt: input.amountBdt,
+      method: input.method,
+      trxId: input.trxId.trim(),
+    });
+  }
+
+  async listShopSubscriptions(tenantId: string, shopId: string): Promise<FcSubscriptionRecord[]> {
+    return this.repository.listSubscriptionsByShop(tenantId, shopId);
+  }
+
+  async listAllSubscriptionsForAdmin(): Promise<FcSubscriptionRecord[]> {
+    return this.repository.listAllSubscriptionsForAdmin();
+  }
+
+  async reviewSubscription(
+    subscriptionId: string,
+    adminUserId: string,
+    input: ReviewSubscriptionInput,
+  ): Promise<FcSubscriptionRecord> {
+    const updated = await this.repository.reviewSubscriptionForAdmin({
+      subscriptionId,
+      adminUserId,
+      status: input.status,
+      periodDays: input.periodDays,
+    });
+    if (!updated) {
+      throw new AppError(404, 'SUBSCRIPTION_NOT_FOUND', 'Subscription request not found');
+    }
+    return updated;
   }
 }
