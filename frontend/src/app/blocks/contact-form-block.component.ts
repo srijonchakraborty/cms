@@ -51,7 +51,7 @@ interface FormFieldConfig {
           </div>
         }
 
-        <form (ngSubmit)="submitForm()" novalidate>
+        <form class="form-layout" (ngSubmit)="submitForm()" novalidate>
           <!-- Honeypot field hidden from human visitors -->
           <div class="sr-only" aria-hidden="true">
             <label for="hp-{{ formKey() }}">Leave empty</label>
@@ -65,71 +65,115 @@ interface FormFieldConfig {
             />
           </div>
 
-          @for (field of fields(); track field.name) {
-            <div class="field-group">
-              <label class="field-label" [for]="'f-' + formKey() + '-' + field.name">
-                {{ field.label }}
-                @if (field.required) {
-                  <span aria-hidden="true">*</span>
+          <div class="form-fields-grid">
+            @for (field of fields(); track field.name) {
+              <div
+                class="field-group"
+                [class.field-full]="field.type === 'textarea' || field.type === 'url'"
+              >
+                <label class="field-label" [for]="'f-' + formKey() + '-' + field.name">
+                  {{ field.label }}
+                  @if (field.required) {
+                    <span aria-hidden="true">*</span>
+                  }
+                </label>
+
+                @if (field.type === 'textarea') {
+                  <textarea
+                    class="studio-textarea"
+                    rows="4"
+                    [id]="'f-' + formKey() + '-' + field.name"
+                    [name]="field.name"
+                    [required]="field.required"
+                    [ngModel]="getValue(field.name)"
+                    (ngModelChange)="setValue(field.name, $event)"
+                  ></textarea>
+                } @else if (field.type === 'url') {
+                  <input
+                    class="studio-input large-url-input"
+                    type="url"
+                    placeholder="https://... Paste design, Facebook post, or product reference link"
+                    [id]="'f-' + formKey() + '-' + field.name"
+                    [name]="field.name"
+                    [required]="field.required"
+                    [ngModel]="getValue(field.name)"
+                    (ngModelChange)="setValue(field.name, $event)"
+                  />
+                } @else {
+                  <input
+                    class="studio-input"
+                    [type]="field.type"
+                    [id]="'f-' + formKey() + '-' + field.name"
+                    [name]="field.name"
+                    [required]="field.required"
+                    [ngModel]="getValue(field.name)"
+                    (ngModelChange)="setValue(field.name, $event)"
+                  />
                 }
-              </label>
+              </div>
+            }
+          </div>
 
-              @if (field.type === 'textarea') {
-                <textarea
-                  class="studio-textarea"
-                  rows="4"
-                  [id]="'f-' + formKey() + '-' + field.name"
-                  [name]="field.name"
-                  [required]="field.required"
-                  [ngModel]="getValue(field.name)"
-                  (ngModelChange)="setValue(field.name, $event)"
-                ></textarea>
-              } @else if (field.type === 'url') {
-                <input
-                  class="studio-input large-url-input"
-                  type="url"
-                  placeholder="https://... Paste design, Facebook post, or product reference link"
-                  [id]="'f-' + formKey() + '-' + field.name"
-                  [name]="field.name"
-                  [required]="field.required"
-                  [ngModel]="getValue(field.name)"
-                  (ngModelChange)="setValue(field.name, $event)"
-                />
-              } @else {
-                <input
-                  class="studio-input"
-                  [type]="field.type"
-                  [id]="'f-' + formKey() + '-' + field.name"
-                  [name]="field.name"
-                  [required]="field.required"
-                  [ngModel]="getValue(field.name)"
-                  (ngModelChange)="setValue(field.name, $event)"
-                />
-              }
-            </div>
-          }
-
-          <button
-            class="studio-btn studio-btn-primary"
-            type="submit"
-            [disabled]="submitting() || previewMode()"
-          >
-            {{ submitting() ? 'Sending…' : submitLabel() }}
-          </button>
+          <div class="form-actions">
+            <button
+              class="studio-btn studio-btn-primary"
+              type="submit"
+              [disabled]="submitting() || previewMode()"
+            >
+              {{ submitting() ? 'Sending…' : submitLabel() }}
+            </button>
+          </div>
         </form>
       }
     </section>
   `,
   styles: [
     `
+      :host {
+        display: block;
+        width: 100%;
+      }
       .form-block {
-        max-width: 760px;
+        width: 100%;
+        max-width: 100%;
+        box-sizing: border-box;
         border-radius: 14px;
-        padding: 26px 28px;
+        padding: 28px 32px;
         background: var(--site-surface, #ffffff);
         border-color: var(--site-border, var(--border-hairline));
         color: var(--site-ink, var(--ink-primary));
         box-shadow: 0 6px 20px rgba(24, 24, 27, 0.05);
+      }
+      .form-layout {
+        display: grid;
+        gap: 18px;
+      }
+      .form-fields-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px 20px;
+      }
+      .field-group {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        margin: 0;
+      }
+      .field-full {
+        grid-column: 1 / -1;
+      }
+      .form-actions {
+        display: flex;
+        justify-content: flex-start;
+        padding-top: 4px;
+      }
+      @media (max-width: 680px) {
+        .form-block {
+          padding: 20px 18px;
+        }
+        .form-fields-grid {
+          grid-template-columns: 1fr;
+        }
       }
       .ref-link-banner {
         display: flex;

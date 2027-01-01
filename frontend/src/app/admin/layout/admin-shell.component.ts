@@ -85,6 +85,107 @@ import { WorkspaceContextService } from '../../core/services/workspace-context.s
           >
             {{ 'nav.security' | t }}
           </a>
+
+          @if (user()?.role === 'platform_admin' || user()?.fcMenuEnabled) {
+            <div class="nav-group">
+            <button
+              type="button"
+              class="nav-item nav-group-toggle"
+              [attr.aria-expanded]="fcNavOpen()"
+              (click)="fcNavOpen.set(!fcNavOpen())"
+            >
+              <span>{{ 'nav.fcommerce' | t }}</span>
+              <span>{{ fcNavOpen() ? '−' : '+' }}</span>
+            </button>
+            @if (fcNavOpen()) {
+              <div class="nav-sublist">
+                <a
+                  class="nav-item nav-subitem"
+                  routerLink="/admin/fc"
+                  routerLinkActive="active"
+                  [routerLinkActiveOptions]="{ exact: true }"
+                  (click)="mobileNavOpen.set(false)"
+                >
+                  {{ 'fc.nav.overview' | t }}
+                </a>
+                <a
+                  class="nav-item nav-subitem"
+                  routerLink="/admin/fc/inbox"
+                  routerLinkActive="active"
+                  (click)="mobileNavOpen.set(false)"
+                >
+                  {{ 'fc.nav.inbox' | t }}
+                </a>
+                <a
+                  class="nav-item nav-subitem"
+                  routerLink="/admin/fc/quick-order"
+                  routerLinkActive="active"
+                  (click)="mobileNavOpen.set(false)"
+                >
+                  {{ 'fc.nav.quickOrder' | t }}
+                </a>
+                <a
+                  class="nav-item nav-subitem"
+                  routerLink="/admin/fc/orders"
+                  routerLinkActive="active"
+                  (click)="mobileNavOpen.set(false)"
+                >
+                  {{ 'fc.nav.orders' | t }}
+                </a>
+                @if (user()?.role === 'owner' || user()?.role === 'platform_admin') {
+                  <a
+                    class="nav-item nav-subitem"
+                    routerLink="/admin/fc/onboarding"
+                    routerLinkActive="active"
+                    (click)="mobileNavOpen.set(false)"
+                  >
+                    {{ 'fc.nav.onboarding' | t }}
+                  </a>
+                  <a
+                    class="nav-item nav-subitem"
+                    routerLink="/admin/fc/finance"
+                    routerLinkActive="active"
+                    (click)="mobileNavOpen.set(false)"
+                  >
+                    {{ 'fc.nav.finance' | t }}
+                  </a>
+                  <a
+                    class="nav-item nav-subitem"
+                    routerLink="/admin/fc/team-stats"
+                    routerLinkActive="active"
+                    (click)="mobileNavOpen.set(false)"
+                  >
+                    {{ 'fc.nav.teamStats' | t }}
+                  </a>
+                  <a
+                    class="nav-item nav-subitem"
+                    routerLink="/admin/fc/billing"
+                    routerLinkActive="active"
+                    (click)="mobileNavOpen.set(false)"
+                  >
+                    {{ 'fc.nav.billing' | t }}
+                  </a>
+                  <a
+                    class="nav-item nav-subitem"
+                    routerLink="/admin/fc/channels"
+                    routerLinkActive="active"
+                    (click)="mobileNavOpen.set(false)"
+                  >
+                    {{ 'fc.nav.channels' | t }}
+                  </a>
+                  <a
+                    class="nav-item nav-subitem"
+                    routerLink="/admin/fc/settings"
+                    routerLinkActive="active"
+                    (click)="mobileNavOpen.set(false)"
+                  >
+                    {{ 'fc.nav.settings' | t }}
+                  </a>
+                }
+              </div>
+            }
+            </div>
+          }
         </nav>
 
         @if (user()?.role === 'platform_admin' && workspaces().length > 0) {
@@ -214,6 +315,30 @@ import { WorkspaceContextService } from '../../core/services/workspace-context.s
         color: var(--accent-primary);
         font-weight: 600;
       }
+      .nav-group {
+        margin-top: 6px;
+        border-top: 1px solid var(--border-hairline);
+        padding-top: 6px;
+      }
+      .nav-group-toggle {
+        width: 100%;
+        background: transparent;
+        border: 0;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        cursor: pointer;
+        text-align: left;
+      }
+      .nav-sublist {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        padding-left: 10px;
+      }
+      .nav-subitem {
+        font-size: 12px;
+      }
       .sidebar-footer {
         border-top: 1px solid var(--border-hairline);
         padding-top: 14px;
@@ -332,6 +457,7 @@ export class AdminShellComponent implements OnInit {
 
   readonly user = this.authService.user;
   readonly mobileNavOpen = signal(false);
+  readonly fcNavOpen = signal(true);
   readonly workspaces = this.workspaceContext.tenants;
 
   activeTenantId(): string {

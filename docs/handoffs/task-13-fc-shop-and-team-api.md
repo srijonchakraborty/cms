@@ -1,0 +1,38 @@
+# Task 13: F-Commerce Shop Context, Courier Settings & Team API, 2026-12-31
+
+- **Status**: done (shop context middleware, courier credential vault endpoints, webhook token generator, team API, RBAC/tenant isolation Supertest suite, and full lint/test/build/audit verification complete)
+- **What was built**:
+  - `backend/src/modules/fcommerce/fcommerce.schema.ts` — Strict Zod schemas (`createFcShopSchema`, `updateFcShopSchema`, `updateSteadfastSettingsSchema`, `upsertTeamMemberSchema`) with `.strict()` to block mass assignment.
+  - `backend/src/modules/fcommerce/fcommerce.repository.ts` — `FcommerceRepository` interface & `DrizzleFcommerceRepository` using `withTenantTransaction`, `withTenantFilter`, `withDbRetry`, and `audit_logs` tracking.
+  - `backend/src/modules/fcommerce/fc-shop-context.ts` — Middleware (`createResolveFcShop`, `requireFcRole`) resolving active tenant's shop and mapping CMS roles + `fc_shop_members` roles (`owner`, `moderator`, `viewer`).
+  - `backend/src/modules/fcommerce/fcommerce.service.ts`, `fcommerce.controller.ts`, `fcommerce.routes.ts` — Implemented `/api/v1/fc` routes:
+    - `POST /api/v1/fc/shops` (Owner/Admin creates tenant shop & optional site binding)
+    - `GET /api/v1/fc/shops/me` (returns shop profile, effective F-Commerce role, and sanitized courier configuration status)
+    - `PATCH /api/v1/fc/shops/me` (Owner-only shop settings update)
+    - `PUT /api/v1/fc/settings/steadfast` (Owner-only AES-256-GCM encryption + storage; resets `authErrorCount` / `isValid`)
+    - `POST /api/v1/fc/settings/webhook-token` (Owner-only cryptographic token generation returning raw Bearer token once + storing SHA-256 hash)
+    - `GET /api/v1/fc/team/members` & `POST /api/v1/fc/team/members` (Owner-only moderator management)
+  - `backend/src/app.ts` — Mounted `/api/v1/fc` and added optional `AppDependencies.fcommerceRepository` for isolated testing.
+  - `backend/tests/fc-shop-settings.test.ts` — Integration/security tests for onboarding, AES-256-GCM encryption verification, secret redaction, webhook token hashing, moderator `403` guards, and cross-tenant `404` isolation.
+- **Decisions made and why**:
+  - **Strict secret non-disclosure**: `toCourierStatusView` never serializes `apiKeyEnc`, `secretKeyEnc`, plaintext credentials, or `webhookTokenHash`. `webhook-token` rotation returns the raw `fcwh_...` token exactly once at creation time.
+  - **Protected primary owner**: `upsertTeamMember` refuses to demote or deactivate `shop.ownerCmsUserId` so a workspace cannot lock itself out of F-Commerce administration.
+- **Environment variables added or changed**:
+  - None (reuses `FC_KEYS_ENCRYPTION_KEY` from Task 12).
+- **How to run and test it**:
+  - Run Task 13 test suite: `npm --prefix backend run test -- tests/fc-shop-settings.test.ts`
+  - Run full verification gate: `npm run lint`, `npm run test`, `npm run build`, `npm run audit`
+- **Tests**:
+  - Backend: 21 test files, 68/68 tests passing (including `tests/fc-shop-settings.test.ts` 2/2).
+  - Frontend: 22 test files, 47/47 tests passing (zero regressions).
+  - Lint: 0 errors, 0 warnings across `backend` and `frontend`.
+  - Build: backend `tsc` and frontend Angular browser + SSR builds pass cleanly.
+  - Security audit: 0 high/critical vulnerabilities.
+- **Security findings**:
+  - Verified `PUT /api/v1/fc/settings/steadfast` stores encrypted AES-256-GCM ciphertexts only and echoes zero raw secrets in HTTP responses.
+  - Verified `editor` / moderator tokens receive `403` on shop creation, Steadfast credentials, and team management, and cross-tenant requests receive `404`.
+  - Fixed `noUncheckedIndexedAccess` and `AccessTokenPayload.userId` type checks before merge.
+- **Known problems and open questions**:
+  - None.
+- **Next task and what it needs from this one**:
+  - **Task 14 (`task-14-fc-admin-shell-and-settings`)**: Consumes `POST /api/v1/fc/shops`, `GET/PATCH /api/v1/fc/shops/me`, `PUT /api/v1/fc/settings/steadfast`, `POST /api/v1/fc/settings/webhook-token`, and `/api/v1/fc/team/members` to build the lazy-loaded `/admin/fc/*` Angular screens.

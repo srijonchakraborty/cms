@@ -22,6 +22,7 @@ export const createTenantSchema = z
     slug: slugSchema,
     ownerEmail: z.string().trim().email().max(255).toLowerCase(),
     ownerPassword: passwordPolicySchema.optional(),
+    fcMenuEnabled: z.boolean().optional(),
     maxSites: z.number().int().min(1).max(100).optional(),
     maxPagesPerSite: z.number().int().min(1).max(500).optional(),
     maxUsers: z.number().int().min(1).max(100).optional(),
@@ -32,6 +33,7 @@ export const createTenantSchema = z
 export const updateTenantSchema = z
   .object({
     name: z.string().trim().min(2).max(120).optional(),
+    fcMenuEnabled: z.boolean().optional(),
     maxSites: z.number().int().min(1).max(100).optional(),
     maxPagesPerSite: z.number().int().min(1).max(500).optional(),
     maxUsers: z.number().int().min(1).max(100).optional(),

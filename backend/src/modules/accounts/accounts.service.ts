@@ -38,6 +38,13 @@ export class AccountsService {
     if (actorRole !== 'platform_admin' && input.role === 'platform_admin') {
       throw new AppError(403, 'FORBIDDEN', 'Only system admin can create platform_admin accounts');
     }
+    if (actorRole !== 'platform_admin' && input.fcMenuEnabled !== undefined) {
+      throw new AppError(
+        403,
+        'FORBIDDEN',
+        'Only system admin can grant or hide F-Commerce menu permission',
+      );
+    }
 
     const existing = await this.repo.findAnyUserByEmail(input.email);
     if (existing) {
@@ -52,6 +59,7 @@ export class AccountsService {
         passwordHash,
         role: input.role,
         isActive: input.isActive,
+        fcMenuEnabled: input.fcMenuEnabled,
         actorUserId,
       });
     } catch (err) {
@@ -93,6 +101,13 @@ export class AccountsService {
     if (actorRole !== 'platform_admin' && input.role === 'platform_admin') {
       throw new AppError(403, 'FORBIDDEN', 'Only system admin can assign platform_admin role');
     }
+    if (actorRole !== 'platform_admin' && input.fcMenuEnabled !== undefined) {
+      throw new AppError(
+        403,
+        'FORBIDDEN',
+        'Only system admin can grant or hide F-Commerce menu permission',
+      );
+    }
 
     if (actorUserId === targetUserId && input.isActive === false) {
       throw new AppError(400, 'CANNOT_DEACTIVATE_SELF', 'You cannot deactivate your own account');
@@ -113,6 +128,7 @@ export class AccountsService {
       email: input.email,
       role: input.role,
       isActive: input.isActive,
+      fcMenuEnabled: input.fcMenuEnabled,
       passwordHash,
     });
     if (!updated) {

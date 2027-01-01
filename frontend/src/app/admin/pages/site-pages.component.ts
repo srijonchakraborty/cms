@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import type { ApiErrorBody, Page, SiteLocaleDefinition } from '../../core/models/cms.models';
 import { CmsApiService } from '../../core/services/cms-api.service';
 import { toUrlSlug } from '../../core/utils/slugify';
@@ -10,16 +11,16 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
 @Component({
   selector: 'app-site-pages',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, StatusBannerComponent],
+  imports: [ReactiveFormsModule, RouterLink, StatusBannerComponent, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="section-bar">
       <div>
-        <h2 class="section-heading">Website Pages</h2>
-        <p class="helper-note">Click <strong>Edit Page</strong> to add text, photos, or forms.</p>
+        <h2 class="section-heading">{{ 'pages.title' | t }}</h2>
+        <p class="helper-note">{{ 'pages.subtitle' | t }}</p>
       </div>
       <button class="studio-btn studio-btn-primary" type="button" (click)="showNew.set(!showNew())">
-        {{ showNew() ? 'Cancel' : '+ New Page' }}
+        {{ showNew() ? ('common.cancel' | t) : ('pages.newBtn' | t) }}
       </button>
     </div>
 

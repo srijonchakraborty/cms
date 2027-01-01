@@ -80,3 +80,44 @@ export interface TemplatePageDefinition {
   sortOrder: number;
   blocks: PageBlock[];
 }
+
+export type FcShopPlan = 'trial' | 'starter' | 'growth';
+export type FcOrderMode = 'assisted' | 'auto_green';
+export type FcOrderPlacedVia = 'manual' | 'ai_assisted' | 'ai_auto';
+export type FcMemberRole = 'owner' | 'moderator';
+export type FcRiskLevel = 'green' | 'yellow' | 'red' | 'unknown';
+export type FcDeliveryZone = 'dhaka' | 'outside';
+export type FcChannelPlatform = 'messenger' | 'instagram';
+export type FcChannelTokenStatus = 'active' | 'expired' | 'revoked' | 'error';
+export type FcInboundEventSource = 'meta' | 'steadfast';
+export type FcInboundEventStatus = 'pending' | 'processing' | 'done' | 'failed';
+export type FcConversationStatus = 'open' | 'order_ready' | 'ordered' | 'resolved';
+export type FcMessageDirection = 'inbound' | 'outbound';
+export type FcMessageSenderType = 'customer' | 'agent' | 'ai' | 'system';
+export type FcMessageType = 'text' | 'image' | 'audio' | 'template';
+export type FcBuyerIntent =
+  | 'inquiry'
+  | 'providing_info'
+  | 'confirming_order'
+  | 'cancelling'
+  | 'other';
+export type FcOrderStatus =
+  | 'draft'
+  | 'hold_advance'
+  | 'ready_to_book'
+  | 'booked'
+  | 'in_transit'
+  | 'delivered'
+  | 'partial_delivered'
+  | 'returned'
+  | 'cancelled';
+export type FcSubscriptionStatus = 'pending' | 'active' | 'rejected';
+
+export interface FcOrderItem {
+  productId?: string;
+  name: string;
+  variant?: string;
+  qty: number;
+  unitPriceBdt: number;
+  cogsBdt?: number;
+}

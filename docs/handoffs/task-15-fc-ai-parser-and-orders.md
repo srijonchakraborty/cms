@@ -1,0 +1,38 @@
+# Task 15: BD Normalizer, Paste-to-Order AI, Website Form Bridge & Orders UI, 2026-12-31
+
+- **Status**: done (BD normalizer, AI parser with offline heuristic fallback, website form_submissions bridge, order CRUD/advance API, Quick Order & Orders List + printable packing slip UI, form submissions action link, unit/integration specs, and full verification complete)
+- **What was built**:
+  - `backend/src/modules/fcommerce/bd-normalizer.service.ts` — Bangladesh phone normalization (`০-৯ -> 0-9`, `+880`/`880` stripping, `^01[3-9]\d{8}$` carrier check), 30+ canonical districts/Dhaka metro aliases (`dhaka` vs `outside`), server-side COD math (`calculateCodAmountBdt`), and `{ } ; < > $` sanitizer (`sanitizeCourierField`).
+  - `backend/src/modules/fcommerce/ai-parser.service.ts` — Structured order extraction via `GEMINI_API_KEY` / `OPENAI_API_KEY` with an 8s timeout and deterministic offline Bangla/Banglish regex-free-of-ReDoS heuristic fallback.
+  - `backend/src/modules/fcommerce/fcommerce.schema.ts`, `fcommerce.repository.ts`, `fcommerce.service.ts`, `fcommerce.controller.ts`, `fcommerce.routes.ts`:
+    - `POST /api/v1/fc/orders/parse` (rate-limited via `createHeavyOpRateLimiter`, Owner/Moderator)
+    - `GET /api/v1/fc/website-orders` (lists tenant `form_submissions` with import tracking flag)
+    - `POST /api/v1/fc/orders` (authoritative server-side subtotal/COD calculation, customer upsert, 48h duplicate phone warning, `audit_logs`)
+    - `GET /api/v1/fc/orders` (status filter + search), `GET /api/v1/fc/orders/:id`, `PATCH /api/v1/fc/orders/:id/advance`
+  - `frontend/src/app/admin/fc/fc.models.ts`, `services/fc-api.service.ts`, `fc.routes.ts` — Typed order models, client endpoints, and lazy `/admin/fc/quick-order` & `/admin/fc/orders` routes.
+  - `frontend/src/app/admin/fc/pages/fc-quick-order.component.ts` — Mobile-first split-pane Quick Order screen with Chat Paste, Incoming Website Orders import tab, Site Category Quick-Pick chips, duplicate phone banner, and reactive `liveCodTotal` computed via `toSignal(orderForm.valueChanges)`.
+  - `frontend/src/app/admin/fc/pages/fc-orders-list.component.ts` — Order table with status filters, invoice/phone search, and printable `@media print` A4/4x6 Packing Slip view.
+  - `frontend/src/app/admin/forms/form-submissions.component.ts` — Added `"Send to Quick Order"` link passing `?submissionId=...` to `/admin/fc/quick-order` without altering existing submission fields or behavior.
+  - `frontend/src/app/admin/layout/admin-shell.component.ts` & `core/i18n/locales/{en,bn}.ts` — Added Quick Order & Orders links under the F-Commerce nav group + EN/BN translations.
+  - `backend/tests/fc-bd-normalizer.test.ts`, `backend/tests/fc-orders.test.ts`, `frontend/src/app/admin/fc/pages/fc-quick-order.component.spec.ts` — Automated tests for BD normalization, offline chat parse, website form import, duplicate detection, advance COD math, viewer `403`, cross-tenant `404`, and UI reactivity.
+- **Decisions made and why**:
+  - **Offline deterministic fallback**: External Gemini/OpenAI keys are optional; heuristic BD extraction runs cleanly offline in dev, tests, and rate-limited fallbacks.
+  - **Reactive COD preview**: Wired `liveCodTotal` through `toSignal(this.orderForm.valueChanges)` so programmatic `patchValue` from AI parse or website-order import updates the live COD summary under `OnPush`.
+- **Environment variables added or changed**:
+  - None (optionally reads `GEMINI_API_KEY` / `OPENAI_API_KEY` added in Task 12).
+- **How to run and test it**:
+  - Normalizer & order tests: `npm --prefix backend run test -- tests/fc-bd-normalizer.test.ts tests/fc-orders.test.ts`
+  - Full verification gate: `npm run lint`, `npm run test`, `npm run build`, `npm run audit`
+- **Tests**:
+  - Backend: 23 test files, 72/72 tests passing.
+  - Frontend: 26 test files, 52/52 tests passing.
+  - Lint: 0 errors, 0 warnings across `backend` and `frontend`.
+  - Build: backend `tsc` and frontend Angular browser + SSR builds pass cleanly.
+  - Security audit: 0 high/critical vulnerabilities.
+- **Security findings**:
+  - Fixed ESLint `security/detect-unsafe-regex` and `security/detect-object-injection` findings in `ai-parser.service.ts`, `bd-normalizer.service.ts` (`Map` lookup), and `fc-quick-order.component.ts` (`Object.entries` lookup).
+  - Verified viewer role blocked (`403`) on order creation/parse/advance and cross-tenant order reads return `404`.
+- **Known problems and open questions**:
+  - None.
+- **Next task and what it needs from this one**:
+  - **Task 16 (`task-16-fc-steadfast-fraud-and-webhooks`)**: Uses `sanitizeCourierField`, normalized BD phones, and `fc_orders` persistence to implement the Steadfast API client, 14-day fraud risk engine, Risk UI gate + Advance modal, and CSRF-exempt Bearer webhooks.

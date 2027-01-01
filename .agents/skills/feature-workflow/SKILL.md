@@ -46,3 +46,4 @@ See the detailed step-by-step workflow file for each CMS feature under `.agents/
 - [SEO Optimization Workflow](../../workflows/seo-workflow.md)
 - [Multi-Language (i18n) Workflow](../../workflows/i18n-workflow.md)
 - [Auth & Governance Workflow](../../workflows/auth-governance-workflow.md)
+- [F-Commerce & COD Tracker Workflow](../../workflows/fcommerce-workflow.md)

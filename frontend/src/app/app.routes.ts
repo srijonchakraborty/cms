@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { fcMenuAccessGuard } from './admin/fc/fc-owner.guard';
 import { authGuard, guestGuard, roleGuard } from './core/guards/auth.guard';
 import { unsavedChangesGuard } from './core/guards/unsaved-changes.guard';
 
@@ -72,6 +73,11 @@ export const routes: Routes = [
           import('./admin/auth/account-security.component').then(
             (m) => m.AccountSecurityComponent,
           ),
+      },
+      {
+        path: 'fc',
+        canActivate: [fcMenuAccessGuard],
+        loadChildren: () => import('./admin/fc/fc.routes').then((m) => m.FC_ROUTES),
       },
       {
         path: 'pages/:pageId/edit',
@@ -157,6 +163,16 @@ export const routes: Routes = [
         ],
       },
     ],
+  },
+  {
+    path: 'fc/calculator',
+    loadComponent: () =>
+      import('./public/fc/cod-calculator.component').then((m) => m.CodCalculatorComponent),
+  },
+  {
+    path: 'fc/track',
+    loadComponent: () =>
+      import('./public/fc/parcel-lookup.component').then((m) => m.ParcelLookupComponent),
   },
   {
     path: 'sites/:slug',

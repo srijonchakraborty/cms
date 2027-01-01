@@ -1,0 +1,34 @@
+# Task 12: F-Commerce Database Schema, RLS & Crypto Vault, 2026-12-31
+
+- **Status**: done (schema, Drizzle migration `0005_odd_lionheart.sql` with RLS policies applied to dev Neon DB, AES-256-GCM vault service + unit tests, and full lint/test/build/audit verification complete)
+- **What was built**:
+  - `backend/src/config/env.ts` & `backend/.env.example` — Added optional validated `FC_KEYS_ENCRYPTION_KEY` (64-hex / 32-byte key format check), `GEMINI_API_KEY`, and `OPENAI_API_KEY` environment configuration without breaking existing CMS env configs.
+  - `backend/src/db/types.ts` — Added F-Commerce domain types (`FcShopPlan`, `FcMemberRole`, `FcRiskLevel`, `FcDeliveryZone`, `FcOrderStatus`, `FcSubscriptionStatus`, `FcOrderItem`).
+  - `backend/src/db/schema.ts` — Added all 9 tenant-isolated F-Commerce tables with `tenant_id` FK (`tenants.id`, cascade delete) and btree/unique indexes:
+    - `fc_shops`, `fc_shop_members`, `fc_courier_accounts`, `fc_customers`, `fc_fraud_score_cache`, `fc_orders` (with optional `source_submission_id` FK to `form_submissions.id`), `fc_payouts`, `fc_webhook_events`, `fc_subscriptions`.
+  - `backend/src/db/migrations/0005_odd_lionheart.sql` — Drizzle migration creating all 9 `fc_*` tables plus `ENABLE` + `FORCE ROW LEVEL SECURITY` and `tenant_isolation_*` policies scoped to `app.current_tenant_id`.
+  - `backend/src/modules/fcommerce/crypto.service.ts` — AES-256-GCM authenticated encryption/decryption (`encryptSecret`, `decryptSecret`), key resolver (`resolveFcVaultKey`: requires `FC_KEYS_ENCRYPTION_KEY` in production, derives SHA-256 dev key from `JWT_SECRET` in non-production), and SHA-256 + `crypto.timingSafeEqual` webhook Bearer token helpers (`hashWebhookToken`, `verifyWebhookToken`).
+  - `backend/tests/db.test.ts` & `backend/tests/fc-crypto.test.ts` — Added schema/RLS coverage for all 9 `fc_*` tables and unit tests for env validation, production key guard, AES-256-GCM round-trip/tamper rejection, and constant-time webhook token verification.
+- **Decisions made and why**:
+  - **CMS UUID alignment**: Converted `owner_cms_user_id`, `cms_user_id`, `created_by_user_id`, `approved_by_user_id`, and `reviewed_by_user_id` from `TEXT` to `UUID` foreign keys referencing `users.id`, and included `tenant_id UUID NOT NULL` + RLS on every `fc_*` table so existing `withTenantFilter` and `withTenantTransaction` workspace isolation works identically to all CMS tables.
+  - **Production vs dev key guard**: Made `FC_KEYS_ENCRYPTION_KEY` optional at env boot so existing CMS deployments and tests remain backwards-compatible until merchant credentials are stored, while `resolveFcVaultKey` strictly rejects missing `FC_KEYS_ENCRYPTION_KEY` when `NODE_ENV === 'production'`.
+- **Environment variables added or changed**:
+  - `FC_KEYS_ENCRYPTION_KEY` (optional in `development`/`test`, required 64-char hex key in `production` for AES-256-GCM encryption)
+  - `GEMINI_API_KEY` (optional LLM key for chat order extraction)
+  - `OPENAI_API_KEY` (optional LLM key for chat order extraction)
+- **How to run and test it**:
+  - Apply migrations: `npm --prefix backend run db:migrate`
+  - Run full verification gate: `npm run lint`, `npm run test`, `npm run build`, `npm run audit`
+- **Tests**:
+  - Backend: 20 test files, 66/66 tests passing (including `tests/db.test.ts` 15 tests and `tests/fc-crypto.test.ts` 4 tests).
+  - Frontend: 22 test files, 47/47 tests passing (zero regressions).
+  - Lint: 0 errors, 0 warnings across `backend` and `frontend`.
+  - Build: backend `tsc` and frontend Angular browser + SSR builds pass cleanly.
+  - Security audit: `npm run audit` (`--audit-level=high`) passed with 0 high/critical findings.
+- **Security findings**:
+  - AES-256-GCM uses fresh 12-byte random IVs per encryption call (`v1:<iv>:<tag>:<ciphertext>`) and verifies authentication tags before returning decrypted values.
+  - `verifyWebhookToken` compares decoded SHA-256 digests with `crypto.timingSafeEqual` to prevent timing attacks.
+- **Known problems and open questions**:
+  - Production operators must set `FC_KEYS_ENCRYPTION_KEY` (32-byte hex string) before storing Steadfast merchant credentials in `production`.
+- **Next task and what it needs from this one**:
+  - **Task 13 (`task-13-fc-shop-and-team-api`)**: Uses the 9 `fc_*` Drizzle tables, `resolveFcVaultKey`, `encryptSecret`, and `hashWebhookToken` to implement the `/api/v1/fc` shop context middleware, courier credential vault endpoints, webhook token generator, and team roster routes.

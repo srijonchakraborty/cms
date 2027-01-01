@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
+import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import type { ApiErrorBody } from '../../core/models/cms.models';
 import { AuthService } from '../../core/services/auth.service';
 import { CmsApiService } from '../../core/services/cms-api.service';
@@ -9,10 +10,10 @@ import { CmsApiService } from '../../core/services/cms-api.service';
 @Component({
   selector: 'app-account-security',
   standalone: true,
-  imports: [FormsModule, ReactiveFormsModule],
+  imports: [FormsModule, ReactiveFormsModule, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <h1 style="margin: 0 0 18px; font-size: 22px;">My Account &amp; Security</h1>
+    <h1 style="margin: 0 0 18px; font-size: 22px;">{{ 'sec.title' | t }}</h1>
 
     @if (feedback()) {
       <div class="alert-banner alert-success" role="status" style="margin-bottom: 14px;">
@@ -27,40 +28,40 @@ import { CmsApiService } from '../../core/services/cms-api.service';
 
     <div class="sec-grid">
       <section class="studio-card">
-        <h2 style="margin: 0 0 12px; font-size: 16px;">Account details</h2>
+        <h2 style="margin: 0 0 12px; font-size: 16px;">{{ 'sec.accountDetails' | t }}</h2>
         @if (user(); as currentUser) {
           <p style="font-size: 12px; color: var(--ink-secondary); margin: 0 0 12px;">
-            Role: <span class="badge badge-draft">{{ currentUser.role }}</span>
+            {{ 'common.role' | t }}: <span class="badge badge-draft">{{ currentUser.role }}</span>
           </p>
         }
         <form [formGroup]="profileForm" (ngSubmit)="updateAccount()" novalidate>
           <div class="field-group">
-            <label class="field-label" for="sec-email">Account email</label>
+            <label class="field-label" for="sec-email">{{ 'sec.accountEmail' | t }}</label>
             <input id="sec-email" class="studio-input" type="email" formControlName="email" />
           </div>
-          <button class="studio-btn studio-btn-primary" type="submit">Save account</button>
+          <button class="studio-btn studio-btn-primary" type="submit">{{ 'sec.saveAccount' | t }}</button>
         </form>
       </section>
 
       <section class="studio-card">
-        <h2 style="margin: 0 0 12px; font-size: 16px;">Change password</h2>
+        <h2 style="margin: 0 0 12px; font-size: 16px;">{{ 'sec.changePassword' | t }}</h2>
         <form [formGroup]="pwForm" (ngSubmit)="changePassword()" novalidate>
           <div class="field-group">
-            <label class="field-label" for="sec-cur">Current password</label>
+            <label class="field-label" for="sec-cur">{{ 'sec.currentPassword' | t }}</label>
             <input id="sec-cur" class="studio-input" type="password" formControlName="currentPassword" />
           </div>
           <div class="field-group">
-            <label class="field-label" for="sec-new">New password (12+ chars)</label>
+            <label class="field-label" for="sec-new">{{ 'sec.newPassword' | t }}</label>
             <input id="sec-new" class="studio-input" type="password" formControlName="newPassword" />
           </div>
-          <button class="studio-btn studio-btn-primary" type="submit">Update password</button>
+          <button class="studio-btn studio-btn-primary" type="submit">{{ 'sec.updatePassword' | t }}</button>
         </form>
       </section>
 
       <section class="studio-card">
-        <h2 style="margin: 0 0 12px; font-size: 16px;">Two-factor authentication (TOTP)</h2>
+        <h2 style="margin: 0 0 12px; font-size: 16px;">{{ 'sec.twoFactorTitle' | t }}</h2>
         @if (user()?.totpEnabled) {
-          <p style="font-size: 13px; color: var(--status-success);">Two-factor authentication is enabled.</p>
+          <p style="font-size: 13px; color: var(--status-success);">{{ 'sec.twoFactorEnabled' | t }}</p>
           <div class="field-group">
             <label class="field-label" for="dis-pw">Confirm password</label>
             <input id="dis-pw" class="studio-input" type="password" [(ngModel)]="disablePassword" />
@@ -70,7 +71,7 @@ import { CmsApiService } from '../../core/services/cms-api.service';
             <input id="dis-code" class="studio-input" type="text" [(ngModel)]="totpCode" />
           </div>
           <button class="studio-btn studio-btn-danger" type="button" (click)="disableTotp()">
-            Disable 2FA
+            {{ 'sec.disable2fa' | t }}
           </button>
         } @else {
           @if (!setupSecret()) {
@@ -78,7 +79,7 @@ import { CmsApiService } from '../../core/services/cms-api.service';
               Protect your account with an authenticator app.
             </p>
             <button class="studio-btn studio-btn-primary" type="button" (click)="startSetup()">
-              Set up 2FA
+              {{ 'sec.setup2fa' | t }}
             </button>
           } @else {
             <p style="font-size: 12px; color: var(--ink-secondary);">
@@ -89,7 +90,7 @@ import { CmsApiService } from '../../core/services/cms-api.service';
               <input id="en-code" class="studio-input" type="text" [(ngModel)]="totpCode" />
             </div>
             <button class="studio-btn studio-btn-primary" type="button" (click)="enableTotp()">
-              Verify &amp; enable
+              {{ 'sec.verifyEnable' | t }}
             </button>
           }
         }

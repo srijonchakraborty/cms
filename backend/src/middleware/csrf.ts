@@ -31,11 +31,30 @@ function extractOrigin(headerValue: string): string | null {
   }
 }
 
-export function createCsrfMiddleware(env: Pick<Env, 'FRONTEND_URL'>) {
-  const allowedOrigin = new URL(env.FRONTEND_URL).origin;
+export function createCsrfMiddleware(env: Pick<Env, 'FRONTEND_URL' | 'CORS_ALLOWED_ORIGINS'>) {
+  const allowedOrigins = new Set<string>([new URL(env.FRONTEND_URL).origin]);
+  if (env.CORS_ALLOWED_ORIGINS) {
+    for (const rawOrigin of env.CORS_ALLOWED_ORIGINS.split(',')) {
+      const trimmed = rawOrigin.trim();
+      if (trimmed) {
+        allowedOrigins.add(new URL(trimmed).origin);
+      }
+    }
+  }
 
   return (req: Request, _res: Response, next: NextFunction): void => {
     if (!STATE_CHANGING_METHODS.has(req.method.toUpperCase())) {
+      next();
+      return;
+    }
+
+    const fullPath = `${req.baseUrl}${req.path}`.replace(/\/+$/, '');
+    const isFcWebhook =
+      (fullPath.startsWith('/api/v1/fc/webhooks/steadfast/') ||
+        fullPath === '/api/v1/fc/webhooks/meta' ||
+        fullPath === '/api/v1/fc/webhooks/meta/data-deletion') &&
+      req.method.toUpperCase() === 'POST';
+    if (isFcWebhook) {
       next();
       return;
     }
@@ -44,19 +63,18 @@ export function createCsrfMiddleware(env: Pick<Env, 'FRONTEND_URL'>) {
     const refererHeader = req.get('referer');
 
     if (originHeader) {
-      if (originHeader !== allowedOrigin) {
+      if (!allowedOrigins.has(originHeader)) {
         next(new AppError(403, 'CSRF_ORIGIN_MISMATCH', 'Origin header not allowed'));
         return;
       }
     } else if (refererHeader) {
       const refOrigin = extractOrigin(refererHeader);
-      if (refOrigin !== allowedOrigin) {
+      if (!refOrigin || !allowedOrigins.has(refOrigin)) {
         next(new AppError(403, 'CSRF_ORIGIN_MISMATCH', 'Referer origin not allowed'));
         return;
       }
     }
 
-    const fullPath = `${req.baseUrl}${req.path}`.replace(/\/+$/, '');
     const isPublicFormSubmit =
       fullPath.startsWith('/api/v1/public/sites/') && fullPath.endsWith('/submit');
     if (PRE_SESSION_PATHS.has(fullPath) || isPublicFormSubmit) {

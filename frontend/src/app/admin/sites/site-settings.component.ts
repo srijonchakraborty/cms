@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
+import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import type { ApiErrorBody, Site, SiteLocaleDefinition } from '../../core/models/cms.models';
 import { CmsApiService } from '../../core/services/cms-api.service';
 import { StatusBannerComponent } from '../../shared/components/status-banner.component';
@@ -9,7 +10,7 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
 @Component({
   selector: 'app-site-settings',
   standalone: true,
-  imports: [ReactiveFormsModule, StatusBannerComponent],
+  imports: [ReactiveFormsModule, StatusBannerComponent, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-status-banner [loading]="loading()" [error]="error()" loadingText="Loading settings…" />
@@ -22,54 +23,54 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
 
     @if (!loading()) {
       <form class="studio-card" [formGroup]="form" (ngSubmit)="save()" novalidate>
-        <h2 class="section-heading">General &amp; Branding</h2>
+        <h2 class="section-heading">{{ 'settings.heading' | t }}</h2>
         <div class="grid-2">
           <div class="field-group">
-            <label class="field-label" for="set-title">Site title</label>
+            <label class="field-label" for="set-title">{{ 'settings.siteTitle' | t }}</label>
             <input id="set-title" class="studio-input" type="text" formControlName="title" />
           </div>
           <div class="field-group">
-            <label class="field-label" for="set-primary">Primary color (#RRGGBB)</label>
+            <label class="field-label" for="set-primary">{{ 'settings.primaryColor' | t }}</label>
             <input id="set-primary" class="studio-input" type="text" formControlName="primaryColor" placeholder="#1d4ed8" />
           </div>
           <div class="field-group">
-            <label class="field-label" for="set-secondary">Secondary color (#RRGGBB)</label>
+            <label class="field-label" for="set-secondary">{{ 'settings.secondaryColor' | t }}</label>
             <input id="set-secondary" class="studio-input" type="text" formControlName="secondaryColor" placeholder="#0f172a" />
           </div>
           <div class="field-group">
-            <label class="field-label" for="set-bg">Background color (#RRGGBB)</label>
+            <label class="field-label" for="set-bg">{{ 'settings.bgColor' | t }}</label>
             <input id="set-bg" class="studio-input" type="text" formControlName="backgroundColor" placeholder="#ffffff" />
           </div>
           <div class="field-group">
-            <label class="field-label" for="set-text">Text color (#RRGGBB)</label>
+            <label class="field-label" for="set-text">{{ 'settings.textColor' | t }}</label>
             <input id="set-text" class="studio-input" type="text" formControlName="textColor" placeholder="#18181b" />
           </div>
           <div class="field-group">
-            <label class="field-label" for="set-font">Font family</label>
+            <label class="field-label" for="set-font">{{ 'settings.fontFamily' | t }}</label>
             <input id="set-font" class="studio-input" type="text" formControlName="fontFamily" placeholder="Inter, sans-serif" />
           </div>
           <div class="field-group">
-            <label class="field-label" for="set-logo">Logo URL (https://)</label>
+            <label class="field-label" for="set-logo">{{ 'settings.logoUrl' | t }}</label>
             <input id="set-logo" class="studio-input" type="url" formControlName="logoUrl" />
           </div>
           <div class="field-group">
-            <label class="field-label" for="set-email">Contact email</label>
+            <label class="field-label" for="set-email">{{ 'settings.contactEmail' | t }}</label>
             <input id="set-email" class="studio-input" type="email" formControlName="contactEmail" />
           </div>
           <div class="field-group">
-            <label class="field-label" for="set-phone">Contact phone</label>
+            <label class="field-label" for="set-phone">{{ 'settings.contactPhone' | t }}</label>
             <input id="set-phone" class="studio-input" type="text" formControlName="contactPhone" />
           </div>
         </div>
 
         <div class="field-group">
-          <label class="field-label" for="set-footer">Footer text</label>
+          <label class="field-label" for="set-footer">{{ 'settings.footerText' | t }}</label>
           <input id="set-footer" class="studio-input" type="text" formControlName="footerText" />
         </div>
 
         <div class="grid-2" style="margin-bottom: 12px;">
           <div class="field-group">
-            <label class="field-label" for="set-def-locale">Default website language</label>
+            <label class="field-label" for="set-def-locale">{{ 'settings.defLocale' | t }}</label>
             <select id="set-def-locale" class="studio-select" formControlName="defaultLocale">
               @for (loc of siteLocales(); track loc.code) {
                 <option [value]="loc.code">{{ loc.nativeName }} ({{ loc.code }})</option>
@@ -79,7 +80,7 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
           <div class="field-group" style="display: flex; flex-direction: column; justify-content: flex-end; gap: 10px;">
             <label class="checkbox-row">
               <input type="checkbox" formControlName="showLanguageSwitcher" />
-              <span>Show language switcher to visitors</span>
+              <span>{{ 'settings.showSwitcher' | t }}</span>
             </label>
             <label class="checkbox-row">
               <input type="checkbox" formControlName="isPublished" />

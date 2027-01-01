@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
+import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import type { ApiErrorBody, MenuItem, Page } from '../../core/models/cms.models';
 import { CmsApiService } from '../../core/services/cms-api.service';
 import { StatusBannerComponent } from '../../shared/components/status-banner.component';
@@ -9,18 +10,18 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
 @Component({
   selector: 'app-menu-editor',
   standalone: true,
-  imports: [FormsModule, StatusBannerComponent],
+  imports: [FormsModule, StatusBannerComponent, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="section-bar">
       <div>
-        <h2 class="section-heading">Top Navigation Menu</h2>
-        <p class="helper-note">Choose the buttons visitors see at the top of your website.</p>
+        <h2 class="section-heading">{{ 'menus.title' | t }}</h2>
+        <p class="helper-note">{{ 'menus.subtitle' | t }}</p>
       </div>
       <div class="actions">
-        <button class="studio-btn" type="button" (click)="addItem()">+ Add Button</button>
+        <button class="studio-btn" type="button" (click)="addItem()">{{ 'menus.addBtn' | t }}</button>
         <button class="studio-btn studio-btn-primary" type="button" [disabled]="saving()" (click)="save()">
-          {{ saving() ? 'Saving…' : 'Save Menu' }}
+          {{ saving() ? ('fc.saving' | t) : ('menus.saveBtn' | t) }}
         </button>
       </div>
     </div>

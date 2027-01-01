@@ -158,6 +158,7 @@ Once `backend/.env` has valid `DATABASE_URL` and `DATABASE_URL_DIRECT` values:
 
 ---
 
-## 9. Deployment & Credential Setup
+## 9. Deployment, F-Commerce & Credential Setup
 
-Follow [docs/DEPLOYMENT_AND_CREDENTIAL_SETUP_GUIDE.md](./DEPLOYMENT_AND_CREDENTIAL_SETUP_GUIDE.md) step by step when provisioning Neon, Render, Vercel, Cloudinary, and GitHub Secrets.
+- Follow [docs/FCOMMERCE_USER_GUIDE.md](./FCOMMERCE_USER_GUIDE.md) to enable F-Commerce workspace permissions, connect Steadfast keys/webhooks, parse chat orders, manage fraud risk, and reconcile COD payouts.
+- Follow [docs/DEPLOYMENT_AND_CREDENTIAL_SETUP_GUIDE.md](./DEPLOYMENT_AND_CREDENTIAL_SETUP_GUIDE.md) step by step when provisioning Neon, Render, Vercel, Cloudinary, and GitHub Secrets.

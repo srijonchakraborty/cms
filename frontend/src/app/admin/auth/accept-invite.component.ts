@@ -2,21 +2,22 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import type { ApiErrorBody } from '../../core/models/cms.models';
 import { AuthService } from '../../core/services/auth.service';
 
 @Component({
   selector: 'app-accept-invite',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main class="auth-page">
       <section class="auth-panel studio-card" aria-labelledby="invite-heading">
         <header style="margin-bottom: 18px;">
-          <p class="kicker">Atelier CMS</p>
-          <h1 id="invite-heading" class="title">Accept workspace invite</h1>
-          <p class="subtitle">Choose a password of at least 12 characters with mixed case and a digit.</p>
+          <p class="kicker">{{ 'brand.name' | t }}</p>
+          <h1 id="invite-heading" class="title">{{ 'auth.inviteHeading' | t }}</h1>
+          <p class="subtitle">{{ 'auth.inviteSubtitle' | t }}</p>
         </header>
 
         @if (errorMessage()) {
@@ -27,12 +28,12 @@ import { AuthService } from '../../core/services/auth.service';
 
         <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
           <div class="field-group">
-            <label class="field-label" for="invite-token">Invite token</label>
+            <label class="field-label" for="invite-token">{{ 'auth.inviteTokenLabel' | t }}</label>
             <input id="invite-token" class="studio-input" type="text" formControlName="token" />
           </div>
 
           <div class="field-group">
-            <label class="field-label" for="invite-password">Create password</label>
+            <label class="field-label" for="invite-password">{{ 'auth.createPasswordLabel' | t }}</label>
             <input
               id="invite-password"
               class="studio-input"
@@ -48,12 +49,12 @@ import { AuthService } from '../../core/services/auth.service';
             type="submit"
             [disabled]="submitting()"
           >
-            {{ submitting() ? 'Activating…' : 'Activate account' }}
+            {{ (submitting() ? 'auth.activatingBtn' : 'auth.activateAccountBtn') | t }}
           </button>
         </form>
 
         <p style="margin: 16px 0 0; font-size: 12px; color: var(--ink-secondary);">
-          Already activated? <a routerLink="/login">Back to sign in</a>
+          {{ 'auth.alreadyActivated' | t }} <a routerLink="/login">{{ 'auth.backToSignIn' | t }}</a>
         </p>
       </section>
     </main>

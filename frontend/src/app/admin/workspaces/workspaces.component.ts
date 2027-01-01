@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
+import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import type { ApiErrorBody, Site, TenantInfo } from '../../core/models/cms.models';
 import { CmsApiService } from '../../core/services/cms-api.service';
 import { WorkspaceContextService } from '../../core/services/workspace-context.service';
@@ -11,14 +12,14 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
 @Component({
   selector: 'app-workspaces',
   standalone: true,
-  imports: [FormsModule, ReactiveFormsModule, StatusBannerComponent],
+  imports: [FormsModule, ReactiveFormsModule, StatusBannerComponent, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="ws-head">
       <div>
-        <h1 style="margin: 0; font-size: 22px;">Customer Workspaces &amp; Owner Accounts</h1>
+        <h1 style="margin: 0; font-size: 22px;">{{ 'ws.title' | t }}</h1>
         <p style="margin: 4px 0 0; font-size: 13px; color: var(--ink-secondary);">
-          Create customer workspaces with an owner login, update limits, or switch into any workspace to manage its sites and team.
+          {{ 'ws.subtitle' | t }}
         </p>
       </div>
     </div>
@@ -44,42 +45,46 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
     }
 
     <section class="studio-card" style="margin-bottom: 18px;">
-      <h2 style="margin: 0 0 12px; font-size: 16px;">Create Customer Workspace &amp; Owner Account</h2>
+      <h2 style="margin: 0 0 12px; font-size: 16px;">{{ 'ws.createTitle' | t }}</h2>
       <form [formGroup]="createForm" (ngSubmit)="createWorkspace()" novalidate>
         <div class="ws-form-grid">
           <div class="field-group">
-            <label class="field-label" for="ws-name">Workspace / Business Name</label>
+            <label class="field-label" for="ws-name">{{ 'ws.nameLabel' | t }}</label>
             <input id="ws-name" class="studio-input" type="text" formControlName="name" placeholder="e.g. Maria Cake Shop" (input)="onNameInput()" />
           </div>
           <div class="field-group">
-            <label class="field-label" for="ws-slug">Workspace Slug</label>
+            <label class="field-label" for="ws-slug">{{ 'ws.slugLabel' | t }}</label>
             <input id="ws-slug" class="studio-input" type="text" formControlName="slug" placeholder="maria-cake-shop" (input)="slugTouched = true" />
           </div>
           <div class="field-group">
-            <label class="field-label" for="ws-owner-email">Customer Owner Email</label>
+            <label class="field-label" for="ws-owner-email">{{ 'ws.ownerEmailLabel' | t }}</label>
             <input id="ws-owner-email" class="studio-input" type="email" formControlName="ownerEmail" placeholder="owner@customer.com" />
           </div>
           <div class="field-group">
-            <label class="field-label" for="ws-owner-pw">Owner Password (optional; 12+ chars, Aa1)</label>
+            <label class="field-label" for="ws-owner-pw">{{ 'ws.ownerPwLabel' | t }}</label>
             <input id="ws-owner-pw" class="studio-input" type="password" formControlName="ownerPassword" placeholder="Leave empty for invite link" />
           </div>
           <div class="field-group">
-            <label class="field-label" for="ws-max-sites">Max Sites</label>
+            <label class="field-label" for="ws-max-sites">{{ 'ws.maxSites' | t }}</label>
             <input id="ws-max-sites" class="studio-input" type="number" formControlName="maxSites" min="1" max="100" />
           </div>
           <div class="field-group">
-            <label class="field-label" for="ws-max-users">Max Users</label>
+            <label class="field-label" for="ws-max-users">{{ 'ws.maxUsers' | t }}</label>
             <input id="ws-max-users" class="studio-input" type="number" formControlName="maxUsers" min="1" max="100" />
+          </div>
+          <div class="field-group" style="display: flex; align-items: center; gap: 8px; padding-top: 22px;">
+            <input id="ws-fc-menu" type="checkbox" formControlName="fcMenuEnabled" />
+            <label for="ws-fc-menu" style="font-size: 13px; font-weight: 500;">{{ 'ws.giveFcMenu' | t }}</label>
           </div>
         </div>
         <button class="studio-btn studio-btn-primary" type="submit" [disabled]="submitting()">
-          {{ submitting() ? 'Creating…' : 'Create Workspace' }}
+          {{ submitting() ? 'Creating…' : ('ws.createBtn' | t) }}
         </button>
       </form>
     </section>
 
     <section class="studio-card" style="margin-bottom: 18px;">
-      <h2 style="margin: 0 0 8px; font-size: 16px;">Assign Site to Client (1 Site → 1 Client Group)</h2>
+      <h2 style="margin: 0 0 8px; font-size: 16px;">{{ 'ws.assignTitle' | t }}</h2>
       <p style="margin: 0 0 12px; font-size: 12px; color: var(--ink-secondary);">
         Each website belongs exclusively to one client workspace (group of users). Reassigning transfers full control to the selected client and removes access from the previous client.
       </p>
@@ -109,14 +114,14 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
             [disabled]="assigning() || !assignSiteId || !assignTenantId"
             (click)="assignSiteToClient()"
           >
-            {{ assigning() ? 'Assigning…' : 'Assign Site Exclusively' }}
+            {{ assigning() ? 'Assigning…' : ('ws.assignBtn' | t) }}
           </button>
         </div>
       </div>
     </section>
 
     <section class="studio-card">
-      <h2 style="margin: 0 0 12px; font-size: 16px;">All System Workspaces</h2>
+      <h2 style="margin: 0 0 12px; font-size: 16px;">{{ 'ws.allTitle' | t }}</h2>
       <app-status-banner [loading]="loading()" loadingText="Loading workspaces…" />
 
       @for (t of tenants(); track t.id) {
@@ -127,6 +132,14 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
             @if (isActiveWorkspace(t.id)) {
               <span class="badge badge-published" style="margin-left: 8px;">Active</span>
             }
+            <span
+              class="badge"
+              [class.badge-published]="t.fcMenuEnabled"
+              [class.badge-draft]="!t.fcMenuEnabled"
+              style="margin-left: 8px;"
+            >
+              {{ t.fcMenuEnabled ? ('ws.fcAllowedBadge' | t) : ('ws.fcHiddenBadge' | t) }}
+            </span>
             <div style="font-size: 12px; color: var(--ink-secondary); margin-top: 4px;">
               Limits: {{ t.siteCount ?? 0 }} / {{ t.maxSites }} sites · {{ t.memberCount ?? 0 }} / {{ t.maxUsers }} users · {{ t.maxPagesPerSite }} pages/site
               @if (t.ownerEmails && t.ownerEmails.length > 0) {
@@ -141,14 +154,21 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
           </div>
 
           <div class="ws-actions">
+            <button
+              class="studio-btn"
+              type="button"
+              (click)="toggleFcMenuPermission(t)"
+            >
+              {{ t.fcMenuEnabled ? ('ws.hideFcMenu' | t) : ('ws.giveFcMenu' | t) }}
+            </button>
             <button class="studio-btn studio-btn-primary" type="button" (click)="switchToWorkspace(t)">
-              Open Workspace
+              {{ 'ws.openWorkspace' | t }}
             </button>
             <button class="studio-btn" type="button" (click)="manageWorkspaceUsers(t)">
-              Manage Users
+              {{ 'ws.manageUsers' | t }}
             </button>
             <button class="studio-btn" type="button" (click)="startEdit(t)">
-              Edit Limits
+              {{ 'ws.editLimits' | t }}
             </button>
           </div>
         </div>
@@ -245,6 +265,7 @@ export class WorkspacesComponent implements OnInit {
     ownerPassword: [''],
     maxSites: [5, [Validators.required, Validators.min(1), Validators.max(100)]],
     maxUsers: [10, [Validators.required, Validators.min(1), Validators.max(100)]],
+    fcMenuEnabled: [false],
   });
 
   ngOnInit(): void {
@@ -342,6 +363,7 @@ export class WorkspacesComponent implements OnInit {
         slug: raw.slug.trim(),
         ownerEmail: raw.ownerEmail.trim(),
         ...(raw.ownerPassword.trim() ? { ownerPassword: raw.ownerPassword } : {}),
+        fcMenuEnabled: Boolean(raw.fcMenuEnabled),
         maxSites: Number(raw.maxSites),
         maxUsers: Number(raw.maxUsers),
       })
@@ -354,6 +376,7 @@ export class WorkspacesComponent implements OnInit {
             slug: '',
             ownerEmail: '',
             ownerPassword: '',
+            fcMenuEnabled: false,
             maxSites: 5,
             maxUsers: 10,
           });
@@ -428,6 +451,29 @@ export class WorkspacesComponent implements OnInit {
           this.error.set(this.extractError(err, 'Failed to update workspace.'));
         },
       });
+  }
+
+  toggleFcMenuPermission(tenant: TenantInfo): void {
+    const nextValue = !tenant.fcMenuEnabled;
+    this.error.set(null);
+    this.feedback.set(null);
+    this.api.updateTenant(tenant.id, { fcMenuEnabled: nextValue }).subscribe({
+      next: (updated) => {
+        this.tenants.update((list) => {
+          const next = list.map((x) => (x.id === updated.id ? { ...x, ...updated } : x));
+          this.workspaceContext.setTenants(next);
+          return next;
+        });
+        this.feedback.set(
+          nextValue
+            ? `Granted F-Commerce menu permission to "${tenant.name}".`
+            : `Hidden F-Commerce menu from "${tenant.name}".`,
+        );
+      },
+      error: (err: unknown) => {
+        this.error.set(this.extractError(err, 'Could not update F-Commerce menu permission.'));
+      },
+    });
   }
 
   copyInviteLink(): void {

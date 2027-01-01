@@ -1,17 +1,18 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { CmsApiService } from '../../core/services/cms-api.service';
 import { StatusBannerComponent } from '../../shared/components/status-banner.component';
 
 @Component({
   selector: 'app-trash-page',
   standalone: true,
-  imports: [StatusBannerComponent],
+  imports: [StatusBannerComponent, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div style="margin-bottom: 18px;">
-      <h1 style="margin: 0; font-size: 22px;">Trash</h1>
+      <h1 style="margin: 0; font-size: 22px;">{{ 'trash.title' | t }}</h1>
       <p style="margin: 4px 0 0; font-size: 13px; color: var(--ink-secondary);">
-        Soft-deleted sites and pages are retained for 30 days before permanent cleanup.
+        {{ 'trash.subtitle' | t }}
       </p>
     </div>
 
@@ -33,7 +34,7 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
               <strong style="margin-left: 8px;">{{ site.title }}</strong>
               <span class="slug">/{{ site.slug }}</span>
             </div>
-            <button class="studio-btn" type="button" (click)="restoreSite(site.id)">Restore</button>
+            <button class="studio-btn" type="button" (click)="restoreSite(site.id)">{{ 'common.restore' | t }}</button>
           </div>
         }
         @for (page of pages(); track page.id) {
@@ -43,7 +44,7 @@ import { StatusBannerComponent } from '../../shared/components/status-banner.com
               <strong style="margin-left: 8px;">{{ page.title }}</strong>
               <span class="slug">/{{ page.slug }}</span>
             </div>
-            <button class="studio-btn" type="button" (click)="restorePage(page.id)">Restore</button>
+            <button class="studio-btn" type="button" (click)="restorePage(page.id)">{{ 'common.restore' | t }}</button>
           </div>
         }
       </div>
