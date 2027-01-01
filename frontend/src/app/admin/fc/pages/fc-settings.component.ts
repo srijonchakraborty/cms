@@ -6,7 +6,13 @@ import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 import { environment } from '../../../../environments/environment';
 import type { Site } from '../../../core/models/cms.models';
 import { CmsApiService, type TenantUserItem } from '../../../core/services/cms-api.service';
-import type { FcCourierStatus, FcShop, FcShopMember } from '../fc.models';
+import type {
+  FcCourierStatus,
+  FcProduct,
+  FcQuickReply,
+  FcShop,
+  FcShopMember,
+} from '../fc.models';
 import { FcApiService } from '../services/fc-api.service';
 
 @Component({
@@ -244,6 +250,117 @@ import { FcApiService } from '../services/fc-api.service';
             </table>
           }
         </div>
+
+        <div class="studio-card card-stack">
+          <h2>{{ 'fc.catalogHeading' | t }}</h2>
+          <form class="row-3" [formGroup]="productForm" (ngSubmit)="addProduct()">
+            <div class="field">
+              <label for="prod-sku">SKU (optional)</label>
+              <input id="prod-sku" class="studio-input" formControlName="sku" type="text" />
+            </div>
+            <div class="field">
+              <label for="prod-name">Product Name</label>
+              <input id="prod-name" class="studio-input" formControlName="name" type="text" />
+            </div>
+            <div class="field">
+              <label for="prod-price">Unit Price (BDT)</label>
+              <input
+                id="prod-price"
+                class="studio-input"
+                formControlName="unitPriceBdt"
+                type="number"
+              />
+            </div>
+            <div>
+              <button
+                class="studio-btn studio-btn-primary"
+                type="submit"
+                [disabled]="productForm.invalid"
+              >
+                Add Product
+              </button>
+            </div>
+          </form>
+          @if (products().length > 0) {
+            <table class="member-table">
+              <thead>
+                <tr>
+                  <th>SKU</th>
+                  <th>Name</th>
+                  <th>Price</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (p of products(); track p.id) {
+                  <tr>
+                    <td>{{ p.sku || '—' }}</td>
+                    <td>{{ p.name }}</td>
+                    <td>৳{{ p.unitPriceBdt }}</td>
+                    <td>
+                      <button type="button" class="studio-btn" (click)="removeProduct(p.id)">
+                        Delete
+                      </button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          }
+        </div>
+
+        <div class="studio-card card-stack">
+          <h2>{{ 'fc.quickRepliesHeading' | t }}</h2>
+          <form class="row-3" [formGroup]="quickReplyForm" (ngSubmit)="addQuickReply()">
+            <div class="field">
+              <label for="qr-shortcut">Shortcut</label>
+              <input id="qr-shortcut" class="studio-input" formControlName="shortcut" type="text" />
+            </div>
+            <div class="field">
+              <label for="qr-title">Title</label>
+              <input id="qr-title" class="studio-input" formControlName="title" type="text" />
+            </div>
+            <div class="field">
+              <label for="qr-body">Message Body</label>
+              <input id="qr-body" class="studio-input" formControlName="body" type="text" />
+            </div>
+            <div>
+              <button
+                class="studio-btn studio-btn-primary"
+                type="submit"
+                [disabled]="quickReplyForm.invalid"
+              >
+                Save Quick Reply
+              </button>
+            </div>
+          </form>
+          @if (quickReplies().length > 0) {
+            <table class="member-table">
+              <thead>
+                <tr>
+                  <th>Shortcut</th>
+                  <th>Title</th>
+                  <th>Body</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (q of quickReplies(); track q.id) {
+                  <tr>
+                    <td>/{{ q.shortcut }}</td>
+                    <td>{{ q.title }}</td>
+                    <td>{{ q.body }}</td>
+                    <td>
+                      <button type="button" class="studio-btn" (click)="removeQuickReply(q.id)">
+                        Delete
+                      </button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          }
+        </div>
       </div>
     }
   `,
@@ -345,6 +462,8 @@ export class FcSettingsComponent implements OnInit {
   readonly shop = signal<FcShop | null>(null);
   readonly courier = signal<FcCourierStatus | null>(null);
   readonly members = signal<FcShopMember[]>([]);
+  readonly products = signal<FcProduct[]>([]);
+  readonly quickReplies = signal<FcQuickReply[]>([]);
   readonly sites = signal<Site[]>([]);
   readonly tenantUsers = signal<TenantUserItem[]>([]);
   readonly generatedWebhook = signal<{ webhookPath: string; bearerToken: string } | null>(null);
@@ -372,6 +491,18 @@ export class FcSettingsComponent implements OnInit {
     cmsUserId: ['', [Validators.required]],
     displayName: [''],
     role: ['moderator' as 'owner' | 'moderator', [Validators.required]],
+  });
+
+  readonly productForm = this.fb.nonNullable.group({
+    sku: [''],
+    name: ['', [Validators.required]],
+    unitPriceBdt: [500, [Validators.required, Validators.min(1)]],
+  });
+
+  readonly quickReplyForm = this.fb.nonNullable.group({
+    shortcut: ['', [Validators.required]],
+    title: ['', [Validators.required]],
+    body: ['', [Validators.required]],
   });
 
   ngOnInit(): void {
@@ -412,6 +543,14 @@ export class FcSettingsComponent implements OnInit {
     this.cmsApi.listUsers().subscribe({
       next: (res) => this.tenantUsers.set(res.items),
       error: () => this.tenantUsers.set([]),
+    });
+    this.fcApi.listProducts?.().subscribe({
+      next: (list) => this.products.set(list),
+      error: () => this.products.set([]),
+    });
+    this.fcApi.listQuickReplies?.().subscribe({
+      next: (list) => this.quickReplies.set(list),
+      error: () => this.quickReplies.set([]),
     });
   }
 
@@ -540,5 +679,54 @@ export class FcSettingsComponent implements OnInit {
       void clip.writeText(text);
     }
     this.notice.set('Copied to clipboard.');
+  }
+
+  addProduct(): void {
+    if (this.productForm.invalid) return;
+    const val = this.productForm.getRawValue();
+    this.fcApi
+      .createProduct({
+        sku: val.sku.trim() || null,
+        name: val.name.trim(),
+        unitPriceBdt: Number(val.unitPriceBdt),
+      })
+      .subscribe({
+        next: (created) => {
+          this.products.update((list) => [...list, created]);
+          this.productForm.reset({ sku: '', name: '', unitPriceBdt: 500 });
+        },
+      });
+  }
+
+  removeProduct(id: string): void {
+    this.fcApi.deleteProduct(id).subscribe({
+      next: () => this.products.update((list) => list.filter((p) => p.id !== id)),
+    });
+  }
+
+  addQuickReply(): void {
+    if (this.quickReplyForm.invalid) return;
+    const val = this.quickReplyForm.getRawValue();
+    this.fcApi
+      .upsertQuickReply({
+        shortcut: val.shortcut.trim(),
+        title: val.title.trim(),
+        body: val.body.trim(),
+      })
+      .subscribe({
+        next: (saved) => {
+          this.quickReplies.update((list) => [
+            ...list.filter((q) => q.id !== saved.id),
+            saved,
+          ]);
+          this.quickReplyForm.reset({ shortcut: '', title: '', body: '' });
+        },
+      });
+  }
+
+  removeQuickReply(id: string): void {
+    this.fcApi.deleteQuickReply(id).subscribe({
+      next: () => this.quickReplies.update((list) => list.filter((q) => q.id !== id)),
+    });
   }
 }

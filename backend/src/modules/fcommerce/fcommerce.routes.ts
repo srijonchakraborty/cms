@@ -87,12 +87,35 @@ export function createFcommerceRouter(service: FcommerceService, env: Env): Rout
   );
   router.get('/risk/:phone', heavyLimiter, requireAuth, resolveFcShop, controller.evaluateRisk);
   router.post(
+    '/orders/risk-check',
+    heavyLimiter,
+    requireAuth,
+    resolveFcShop,
+    controller.evaluateRiskPost,
+  );
+  router.post(
     '/orders/:id/book',
     heavyLimiter,
     requireAuth,
     resolveFcShop,
     requireFcRole('owner', 'moderator'),
     controller.bookOrder,
+  );
+  router.post(
+    '/orders/:id/book-steadfast',
+    heavyLimiter,
+    requireAuth,
+    resolveFcShop,
+    requireFcRole('owner', 'moderator'),
+    controller.bookOrder,
+  );
+  router.post(
+    '/orders/:id/sync-status',
+    heavyLimiter,
+    requireAuth,
+    resolveFcShop,
+    requireFcRole('owner', 'moderator'),
+    controller.syncOrderStatus,
   );
 
   // Public server-to-server webhook verified with per-shop Bearer token (CSRF-exempt in csrf.ts)

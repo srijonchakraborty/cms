@@ -101,6 +101,24 @@ const OUTSIDE_DISTRICT_ALIASES: Array<[string, string[]]> = [
 ];
 
 const BD_PHONE_REGEX = /^01[3-9]\d{8}$/;
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+/** Extracts and normalizes a valid email address from raw text, or returns null. */
+export function normalizeEmail(raw: string | null | undefined): string | null {
+  if (!raw) {
+    return null;
+  }
+  const trimmed = raw.trim().toLowerCase();
+  if (EMAIL_REGEX.test(trimmed)) {
+    return trimmed.slice(0, 180);
+  }
+  const match = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i.exec(raw);
+  if (match?.[0]) {
+    const candidate = match[0].toLowerCase();
+    return EMAIL_REGEX.test(candidate) ? candidate.slice(0, 180) : null;
+  }
+  return null;
+}
 
 /** Converts Bangla numerals (`০-৯`) to ASCII digits (`0-9`). */
 export function banglaToAsciiDigits(input: string): string {

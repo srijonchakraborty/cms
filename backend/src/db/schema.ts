@@ -15,7 +15,18 @@ import {
 } from 'drizzle-orm/pg-core';
 import type {
   CategoryTranslation,
+  FcBuyerIntent,
+  FcChannelPlatform,
+  FcChannelTokenStatus,
+  FcConversationStatus,
+  FcInboundEventSource,
+  FcInboundEventStatus,
+  FcMessageDirection,
+  FcMessageSenderType,
+  FcMessageType,
   FcOrderItem,
+  FcOrderMode,
+  FcOrderPlacedVia,
   MenuItem,
   PageBlock,
   SiteSettings,
@@ -401,6 +412,8 @@ export const fcShops = pgTable(
     dhakaFeeBdt: integer('dhaka_fee_bdt').notNull().default(70),
     outsideFeeBdt: integer('outside_fee_bdt').notNull().default(130),
     dupWindowHours: integer('dup_window_hours').notNull().default(48),
+    orderMode: text('order_mode').$type<FcOrderMode>().notNull().default('assisted'),
+    autoFraudCheck: boolean('auto_fraud_check').notNull().default(true),
     plan: text('plan').notNull().default('trial'),
     trialEndsAt: timestamp('trial_ends_at', { withTimezone: true }).notNull(),
     subscriptionEnds: timestamp('subscription_ends', { withTimezone: true }),
@@ -474,6 +487,7 @@ export const fcCustomers = pgTable(
       .references(() => fcShops.id, { onDelete: 'cascade' }),
     phoneNormalized: text('phone_normalized').notNull(),
     name: text('name'),
+    email: text('email'),
     defaultDistrict: text('default_district'),
     defaultAddress: text('default_address'),
     ownTotalOrders: integer('own_total_orders').notNull().default(0),
@@ -516,6 +530,209 @@ export const fcFraudScoreCache = pgTable(
   ],
 );
 
+export const fcChannelConnections = pgTable(
+  'fc_channel_connections',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    shopId: uuid('shop_id')
+      .notNull()
+      .references(() => fcShops.id, { onDelete: 'cascade' }),
+    platform: text('platform').$type<FcChannelPlatform>().notNull().default('messenger'),
+    pageId: text('page_id').notNull(),
+    pageName: text('page_name').notNull(),
+    igAccountId: text('ig_account_id'),
+    igUsername: text('ig_username'),
+    pageTokenEnc: text('page_token_enc').notNull(),
+    webhookSubscribed: boolean('webhook_subscribed').notNull().default(false),
+    tokenStatus: text('token_status').$type<FcChannelTokenStatus>().notNull().default('active'),
+    lastWebhookAt: timestamp('last_webhook_at', { withTimezone: true }),
+    lastError: text('last_error'),
+    connectedAt: timestamp('connected_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_fc_channel_connections_tenant_id').on(table.tenantId),
+    index('idx_fc_channel_connections_page_id').on(table.pageId),
+    uniqueIndex('idx_fc_channel_connections_shop_platform_page').on(
+      table.shopId,
+      table.platform,
+      table.pageId,
+    ),
+  ],
+);
+
+export const fcInboundEvents = pgTable(
+  'fc_inbound_events',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    shopId: uuid('shop_id').references(() => fcShops.id, { onDelete: 'cascade' }),
+    source: text('source').$type<FcInboundEventSource>().notNull(),
+    dedupeKey: text('dedupe_key').notNull(),
+    payload: jsonb('payload').$type<Record<string, unknown>>().notNull(),
+    status: text('status').$type<FcInboundEventStatus>().notNull().default('pending'),
+    retryCount: integer('retry_count').notNull().default(0),
+    nextRetryAt: timestamp('next_retry_at', { withTimezone: true }).notNull().defaultNow(),
+    errorMsg: text('error_msg'),
+    receivedAt: timestamp('received_at', { withTimezone: true }).notNull().defaultNow(),
+    processedAt: timestamp('processed_at', { withTimezone: true }),
+  },
+  (table) => [
+    index('idx_fc_inbound_events_tenant_id').on(table.tenantId),
+    uniqueIndex('idx_fc_inbound_events_dedupe').on(table.dedupeKey),
+    index('idx_fc_inbound_events_poll').on(table.status, table.nextRetryAt),
+  ],
+);
+
+export const fcConversations = pgTable(
+  'fc_conversations',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    shopId: uuid('shop_id')
+      .notNull()
+      .references(() => fcShops.id, { onDelete: 'cascade' }),
+    channelId: uuid('channel_id')
+      .notNull()
+      .references(() => fcChannelConnections.id, { onDelete: 'cascade' }),
+    platform: text('platform').$type<FcChannelPlatform>().notNull(),
+    senderPsid: text('sender_psid').notNull(),
+    customerName: text('customer_name'),
+    referralSourceJson: jsonb('referral_source_json').$type<Record<string, unknown>>(),
+    lastMessagePreview: text('last_message_preview'),
+    lastMessageAt: timestamp('last_message_at', { withTimezone: true }).notNull().defaultNow(),
+    lastCustomerMsgAt: timestamp('last_customer_msg_at', { withTimezone: true }),
+    windowExpiresAt: timestamp('window_expires_at', { withTimezone: true }),
+    unreadCount: integer('unread_count').notNull().default(0),
+    assignedUserId: uuid('assigned_user_id').references(() => users.id, { onDelete: 'set null' }),
+    latestExtractionId: uuid('latest_extraction_id'),
+    status: text('status').$type<FcConversationStatus>().notNull().default('open'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_fc_conversations_tenant_id').on(table.tenantId),
+    uniqueIndex('idx_fc_conversations_channel_sender').on(table.channelId, table.senderPsid),
+    index('idx_fc_conversations_shop_last_msg').on(table.shopId, table.lastMessageAt),
+  ],
+);
+
+export const fcMessages = pgTable(
+  'fc_messages',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    shopId: uuid('shop_id')
+      .notNull()
+      .references(() => fcShops.id, { onDelete: 'cascade' }),
+    conversationId: uuid('conversation_id')
+      .notNull()
+      .references(() => fcConversations.id, { onDelete: 'cascade' }),
+    metaMid: text('meta_mid').notNull(),
+    direction: text('direction').$type<FcMessageDirection>().notNull(),
+    senderType: text('sender_type').$type<FcMessageSenderType>().notNull(),
+    sentByUserId: uuid('sent_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+    messageType: text('message_type').$type<FcMessageType>().notNull().default('text'),
+    body: text('body'),
+    attachmentsJson: jsonb('attachments_json').$type<Array<Record<string, unknown>>>(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_fc_messages_tenant_id').on(table.tenantId),
+    uniqueIndex('idx_fc_messages_meta_mid').on(table.metaMid),
+    index('idx_fc_messages_convo_created').on(table.conversationId, table.createdAt),
+  ],
+);
+
+export const fcAiExtractions = pgTable(
+  'fc_ai_extractions',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    shopId: uuid('shop_id')
+      .notNull()
+      .references(() => fcShops.id, { onDelete: 'cascade' }),
+    conversationId: uuid('conversation_id').references(() => fcConversations.id, {
+      onDelete: 'cascade',
+    }),
+    sourceText: text('source_text').notNull(),
+    extractedName: text('extracted_name'),
+    extractedPhone: text('extracted_phone'),
+    extractedEmail: text('extracted_email'),
+    extractedDistrict: text('extracted_district'),
+    extractedAddress: text('extracted_address'),
+    extractedItems: jsonb('extracted_items').$type<FcOrderItem[]>(),
+    extractedNote: text('extracted_note'),
+    buyerIntent: text('buyer_intent').$type<FcBuyerIntent>(),
+    missingFields: jsonb('missing_fields').$type<string[]>(),
+    aiConfidence: doublePrecision('ai_confidence'),
+    modelUsed: text('model_used'),
+    rawLlmJson: jsonb('raw_llm_json').$type<Record<string, unknown>>(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_fc_ai_extractions_tenant_id').on(table.tenantId),
+    index('idx_fc_ai_extractions_convo_created').on(table.conversationId, table.createdAt),
+  ],
+);
+
+export const fcQuickReplies = pgTable(
+  'fc_quick_replies',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    shopId: uuid('shop_id')
+      .notNull()
+      .references(() => fcShops.id, { onDelete: 'cascade' }),
+    shortcut: text('shortcut').notNull(),
+    title: text('title').notNull(),
+    body: text('body').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_fc_quick_replies_tenant_id').on(table.tenantId),
+    uniqueIndex('idx_fc_quick_replies_shop_shortcut').on(table.shopId, table.shortcut),
+  ],
+);
+
+export const fcProducts = pgTable(
+  'fc_products',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    shopId: uuid('shop_id')
+      .notNull()
+      .references(() => fcShops.id, { onDelete: 'cascade' }),
+    sku: text('sku'),
+    name: text('name').notNull(),
+    variant: text('variant'),
+    unitPriceBdt: integer('unit_price_bdt').notNull(),
+    cogsBdt: integer('cogs_bdt').notNull().default(0),
+    isActive: boolean('is_active').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_fc_products_tenant_id').on(table.tenantId),
+    index('idx_fc_products_shop_active').on(table.shopId, table.isActive),
+  ],
+);
+
 export const fcOrders = pgTable(
   'fc_orders',
   {
@@ -529,10 +746,17 @@ export const fcOrders = pgTable(
     sourceSubmissionId: uuid('source_submission_id').references(() => formSubmissions.id, {
       onDelete: 'set null',
     }),
+    conversationId: uuid('conversation_id').references(() => fcConversations.id, {
+      onDelete: 'set null',
+    }),
+    aiExtractionId: uuid('ai_extraction_id').references(() => fcAiExtractions.id, {
+      onDelete: 'set null',
+    }),
     invoiceCode: text('invoice_code').notNull(),
     customerId: uuid('customer_id')
       .notNull()
       .references(() => fcCustomers.id, { onDelete: 'restrict' }),
+    placedVia: text('placed_via').$type<FcOrderPlacedVia>().notNull().default('manual'),
     createdByUserId: uuid('created_by_user_id').references(() => users.id, {
       onDelete: 'set null',
     }),
@@ -542,6 +766,7 @@ export const fcOrders = pgTable(
     rawMessage: text('raw_message'),
     recipientName: text('recipient_name').notNull(),
     recipientPhone: text('recipient_phone').notNull(),
+    recipientEmail: text('recipient_email'),
     district: text('district'),
     recipientAddress: text('recipient_address').notNull(),
     deliveryZone: text('delivery_zone').notNull().default('outside'),
@@ -553,7 +778,10 @@ export const fcOrders = pgTable(
     advanceVerified: boolean('advance_verified').notNull().default(false),
     codAmountBdt: integer('cod_amount_bdt').notNull(),
     cogsBdt: integer('cogs_bdt').notNull().default(0),
+    aiConfidence: doublePrecision('ai_confidence'),
+    fraudScoreSnapshot: doublePrecision('fraud_score_snapshot'),
     riskLevelSnapshot: text('risk_level_snapshot'),
+    riskReasonsJson: jsonb('risk_reasons_json').$type<string[]>(),
     riskOverrideNote: text('risk_override_note'),
     status: text('status').notNull().default('draft'),
     consignmentId: text('consignment_id'),
@@ -564,6 +792,7 @@ export const fcOrders = pgTable(
     codFeeBdt: integer('cod_fee_bdt').notNull().default(0),
     bookedAt: timestamp('booked_at', { withTimezone: true }),
     deliveredAt: timestamp('delivered_at', { withTimezone: true }),
+    returnedAt: timestamp('returned_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -575,6 +804,7 @@ export const fcOrders = pgTable(
       table.recipientPhone,
       table.createdAt,
     ),
+    index('idx_fc_orders_consignment_id').on(table.consignmentId),
     uniqueIndex('idx_fc_orders_shop_invoice').on(table.shopId, table.invoiceCode),
   ],
 );
@@ -679,6 +909,13 @@ export const schema = {
   fcCourierAccounts,
   fcCustomers,
   fcFraudScoreCache,
+  fcChannelConnections,
+  fcInboundEvents,
+  fcConversations,
+  fcMessages,
+  fcAiExtractions,
+  fcQuickReplies,
+  fcProducts,
   fcOrders,
   fcPayouts,
   fcWebhookEvents,

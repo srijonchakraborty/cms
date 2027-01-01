@@ -41,6 +41,14 @@ import {
 } from './modules/fcommerce/fcommerce.repository.js';
 import { createFcommerceRouter, createPublicFcommerceRouter } from './modules/fcommerce/fcommerce.routes.js';
 import { FcommerceService } from './modules/fcommerce/fcommerce.service.js';
+import {
+  DrizzleFcOmnichannelRepository,
+  type FcOmnichannelRepository,
+} from './modules/fcommerce/fc-omnichannel.repository.js';
+import { createFcOmnichannelRouter } from './modules/fcommerce/fc-omnichannel.routes.js';
+import { FcOmnichannelService } from './modules/fcommerce/fc-omnichannel.service.js';
+import { FcInboundWorker } from './modules/fcommerce/inbound-worker.service.js';
+import type { MetaFetchLike } from './modules/fcommerce/meta.client.js';
 import type { CourierFetchLike } from './modules/fcommerce/steadfast.client.js';
 import {
   createPublicFormsRouter,
@@ -126,9 +134,11 @@ export interface AppDependencies {
   mediaStorage?: MediaStorageProvider;
   formsRepository?: FormsRepository;
   fcommerceRepository?: FcommerceRepository;
+  fcOmnichannelRepository?: FcOmnichannelRepository;
   templatesRepository?: TemplatesRepository;
   socialFetch?: FetchLike;
   steadfastFetch?: CourierFetchLike;
+  metaFetch?: MetaFetchLike;
   rateLimitOverrides?: {
     burstMax?: number;
     globalMax?: number;
@@ -172,12 +182,20 @@ export function createApp(env: Env, deps?: AppDependencies): Express {
     }),
   );
 
-  // Strict CORS: exact FRONTEND_URL origin only, never wildcard with credentials
-  const allowedOrigin = new URL(env.FRONTEND_URL).origin;
+  // Strict CORS: exact FRONTEND_URL (plus optional explicit CORS_ALLOWED_ORIGINS), never wildcard with credentials
+  const allowedOrigins = new Set<string>([new URL(env.FRONTEND_URL).origin]);
+  if (env.CORS_ALLOWED_ORIGINS) {
+    for (const rawOrigin of env.CORS_ALLOWED_ORIGINS.split(',')) {
+      const trimmed = rawOrigin.trim();
+      if (trimmed) {
+        allowedOrigins.add(new URL(trimmed).origin);
+      }
+    }
+  }
   app.use(
     cors({
       origin: (origin, callback) => {
-        if (!origin || origin === allowedOrigin) {
+        if (!origin || allowedOrigins.has(origin)) {
           callback(null, true);
           return;
         }
@@ -191,8 +209,15 @@ export function createApp(env: Env, deps?: AppDependencies): Express {
   app.use(createBurstRateLimiter(deps?.rateLimitOverrides?.burstMax ?? (isTest ? 1000 : 80)));
   app.use(createGlobalRateLimiter(deps?.rateLimitOverrides?.globalMax ?? (isTest ? 3000 : 300)));
 
-  // Request size limits, query parameter guard & cookie parsing
-  app.use(express.json({ limit: '1mb' }));
+  // Request size limits, rawBody capture for Meta HMAC, query parameter guard & cookie parsing
+  app.use(
+    express.json({
+      limit: '1mb',
+      verify: (req, _res, buf) => {
+        (req as express.Request & { rawBody?: Buffer }).rawBody = buf;
+      },
+    }),
+  );
   app.use(express.urlencoded({ extended: false, limit: '100kb', parameterLimit: 50 }));
   app.use(cookieParser());
   app.use('/api/v1', createQueryAbuseGuard());
@@ -324,6 +349,24 @@ export function createApp(env: Env, deps?: AppDependencies): Express {
     deps?.steadfastFetch,
   );
   app.use('/api/v1/fc', createFcommerceRouter(fcommerceService, env));
+
+  const fcOmnichannelRepository =
+    deps?.fcOmnichannelRepository ?? new DrizzleFcOmnichannelRepository(getDb());
+  const fcOmnichannelService = new FcOmnichannelService(
+    fcOmnichannelRepository,
+    fcommerceRepository,
+    fcommerceService,
+    env,
+    deps?.metaFetch,
+    undefined,
+    deps?.steadfastFetch,
+  );
+  app.use(
+    '/api/v1/fc',
+    createFcOmnichannelRouter(fcOmnichannelService, fcommerceService, env),
+  );
+  app.locals['fcInboundWorker'] = new FcInboundWorker(fcOmnichannelService);
+  app.locals['fcOmnichannelService'] = fcOmnichannelService;
 
   // Public published-only routes
   const publicRepository = deps?.publicRepository ?? new DrizzlePublicRepository(getDb());

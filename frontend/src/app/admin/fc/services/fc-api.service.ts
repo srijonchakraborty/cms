@@ -4,15 +4,28 @@ import { Observable, map } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import type { ApiResponse } from '../../../core/models/cms.models';
 import type {
+  ConnectManualChannelPayload,
   CreateFcOrderPayload,
+  CreateFcProductPayload,
   CreateFcShopPayload,
+  FcAiExtraction,
+  FcAiExtractionResponse,
   FcBookOrderResponse,
+  FcChannelConnection,
+  FcChannelPlatform,
+  FcConversation,
+  FcConversationDetail,
+  FcConversationStatus,
   FcCourierStatus,
   FcCreateOrderResponse,
   FcFinanceSummary,
+  FcMessage,
+  FcMetaWebhookInfo,
   FcModeratorStats,
   FcOrder,
   FcPayout,
+  FcProduct,
+  FcQuickReply,
   FcRiskEvaluation,
   FcShop,
   FcShopMember,
@@ -135,6 +148,193 @@ export class FcApiService {
         `${this.fcBaseUrl}/orders/${orderId}/book`,
         riskOverrideNote ? { riskOverrideNote } : {},
       )
+      .pipe(map((r) => r.data));
+  }
+
+  syncOrderStatus(orderId: string): Observable<FcOrder> {
+    return this.http
+      .post<ApiResponse<FcOrder>>(`${this.fcBaseUrl}/orders/${orderId}/sync-status`, {})
+      .pipe(map((r) => r.data));
+  }
+
+  // --- Stage 1: Meta Channels ---
+
+  getMetaWebhookInfo(): Observable<FcMetaWebhookInfo> {
+    return this.http
+      .get<ApiResponse<FcMetaWebhookInfo>>(`${this.fcBaseUrl}/channels/webhook-info`)
+      .pipe(map((r) => r.data));
+  }
+
+  listChannels(): Observable<FcChannelConnection[]> {
+    return this.http
+      .get<ApiResponse<FcChannelConnection[]>>(`${this.fcBaseUrl}/channels`)
+      .pipe(map((r) => r.data));
+  }
+
+  getMetaOauthUrl(): Observable<{ url: string; state: string }> {
+    return this.http
+      .get<ApiResponse<{ url: string; state: string }>>(`${this.fcBaseUrl}/channels/meta/oauth-url`)
+      .pipe(map((r) => r.data));
+  }
+
+  completeMetaOauth(payload: {
+    code: string;
+    pageId?: string;
+    subscribeWebhook?: boolean;
+  }): Observable<FcChannelConnection[]> {
+    return this.http
+      .post<ApiResponse<FcChannelConnection[]>>(`${this.fcBaseUrl}/channels/meta/callback`, payload)
+      .pipe(map((r) => r.data));
+  }
+
+  connectManualChannel(payload: ConnectManualChannelPayload): Observable<FcChannelConnection> {
+    return this.http
+      .post<ApiResponse<FcChannelConnection>>(`${this.fcBaseUrl}/channels/manual`, payload)
+      .pipe(map((r) => r.data));
+  }
+
+  checkChannelHealth(channelId: string): Observable<FcChannelConnection> {
+    return this.http
+      .post<ApiResponse<FcChannelConnection>>(`${this.fcBaseUrl}/channels/${channelId}/health`, {})
+      .pipe(map((r) => r.data));
+  }
+
+  syncChannelMessages(channelId: string): Observable<{
+    fetchedConversations: number;
+    importedMessages: number;
+    plannedOrders: number;
+  }> {
+    return this.http
+      .post<
+        ApiResponse<{
+          fetchedConversations: number;
+          importedMessages: number;
+          plannedOrders: number;
+        }>
+      >(`${this.fcBaseUrl}/channels/${channelId}/sync`, {})
+      .pipe(map((r) => r.data));
+  }
+
+  syncInboxAllChannels(): Observable<{
+    channelsSynced: number;
+    fetchedConversations: number;
+    importedMessages: number;
+    plannedOrders: number;
+  }> {
+    return this.http
+      .post<
+        ApiResponse<{
+          channelsSynced: number;
+          fetchedConversations: number;
+          importedMessages: number;
+          plannedOrders: number;
+        }>
+      >(`${this.fcBaseUrl}/inbox/sync`, {})
+      .pipe(map((r) => r.data));
+  }
+
+  // --- Stage 2 & 3: Unified Inbox & AI Extractions ---
+
+  listConversations(filter?: {
+    status?: FcConversationStatus;
+    platform?: FcChannelPlatform;
+    q?: string;
+  }): Observable<FcConversation[]> {
+    let params = new HttpParams();
+    if (filter?.status) params = params.set('status', filter.status);
+    if (filter?.platform) params = params.set('platform', filter.platform);
+    if (filter?.q?.trim()) params = params.set('q', filter.q.trim());
+    return this.http
+      .get<ApiResponse<FcConversation[]>>(`${this.fcBaseUrl}/inbox/conversations`, { params })
+      .pipe(map((r) => r.data));
+  }
+
+  getConversationDetail(conversationId: string): Observable<FcConversationDetail> {
+    return this.http
+      .get<ApiResponse<FcConversationDetail>>(
+        `${this.fcBaseUrl}/inbox/conversations/${conversationId}`,
+      )
+      .pipe(map((r) => r.data));
+  }
+
+  replyConversation(
+    conversationId: string,
+    payload: { text: string; useHumanAgentTag?: boolean },
+  ): Observable<FcMessage> {
+    return this.http
+      .post<ApiResponse<FcMessage>>(
+        `${this.fcBaseUrl}/inbox/conversations/${conversationId}/reply`,
+        payload,
+      )
+      .pipe(map((r) => r.data));
+  }
+
+  updateConversationStatus(
+    conversationId: string,
+    payload: { status: FcConversationStatus; assignedUserId?: string | null },
+  ): Observable<FcConversation> {
+    return this.http
+      .patch<ApiResponse<FcConversation>>(
+        `${this.fcBaseUrl}/inbox/conversations/${conversationId}/status`,
+        payload,
+      )
+      .pipe(map((r) => r.data));
+  }
+
+  runAiExtract(payload: {
+    conversationId?: string;
+    rawText?: string;
+  }): Observable<FcAiExtractionResponse> {
+    return this.http
+      .post<ApiResponse<FcAiExtractionResponse>>(`${this.fcBaseUrl}/ai/extract`, payload)
+      .pipe(map((r) => r.data));
+  }
+
+  listExtractions(conversationId: string): Observable<FcAiExtraction[]> {
+    return this.http
+      .get<ApiResponse<FcAiExtraction[]>>(`${this.fcBaseUrl}/ai/extractions/${conversationId}`)
+      .pipe(map((r) => r.data));
+  }
+
+  // --- Quick Replies & Catalog Products ---
+
+  listQuickReplies(): Observable<FcQuickReply[]> {
+    return this.http
+      .get<ApiResponse<FcQuickReply[]>>(`${this.fcBaseUrl}/quick-replies`)
+      .pipe(map((r) => r.data));
+  }
+
+  upsertQuickReply(payload: {
+    shortcut: string;
+    title: string;
+    body: string;
+  }): Observable<FcQuickReply> {
+    return this.http
+      .post<ApiResponse<FcQuickReply>>(`${this.fcBaseUrl}/quick-replies`, payload)
+      .pipe(map((r) => r.data));
+  }
+
+  deleteQuickReply(id: string): Observable<{ deleted: boolean }> {
+    return this.http
+      .delete<ApiResponse<{ deleted: boolean }>>(`${this.fcBaseUrl}/quick-replies/${id}`)
+      .pipe(map((r) => r.data));
+  }
+
+  listProducts(): Observable<FcProduct[]> {
+    return this.http
+      .get<ApiResponse<FcProduct[]>>(`${this.fcBaseUrl}/products`)
+      .pipe(map((r) => r.data));
+  }
+
+  createProduct(payload: CreateFcProductPayload): Observable<FcProduct> {
+    return this.http
+      .post<ApiResponse<FcProduct>>(`${this.fcBaseUrl}/products`, payload)
+      .pipe(map((r) => r.data));
+  }
+
+  deleteProduct(id: string): Observable<{ deleted: boolean }> {
+    return this.http
+      .delete<ApiResponse<{ deleted: boolean }>>(`${this.fcBaseUrl}/products/${id}`)
       .pipe(map((r) => r.data));
   }
 

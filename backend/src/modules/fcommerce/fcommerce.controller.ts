@@ -14,6 +14,7 @@ import {
   updateSteadfastSettingsSchema,
   upsertTeamMemberSchema,
 } from './fcommerce.schema.js';
+import { riskCheckPostSchema } from './fc-omnichannel.schema.js';
 
 const uuidParamSchema = z.string().trim().uuid('Invalid order identifier');
 const shopUuidParamSchema = z.string().trim().uuid('Invalid shop identifier');
@@ -267,6 +268,24 @@ export class FcommerceController {
     }
   };
 
+  evaluateRiskPost = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      if (!req.auth || !req.fcShop) {
+        next(new AppError(404, 'FC_SHOP_NOT_FOUND', 'F-Commerce shop not found'));
+        return;
+      }
+      const input = riskCheckPostSchema.parse(req.body);
+      const result = await this.service.evaluatePhoneRisk(
+        req.auth.tenantId,
+        req.fcShop.shop.id,
+        input.phone,
+      );
+      res.status(200).json({ data: result });
+    } catch (err) {
+      next(err);
+    }
+  };
+
   bookOrder = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       if (!req.auth || !req.fcShop) {
@@ -283,6 +302,24 @@ export class FcommerceController {
         input,
       );
       res.status(200).json({ data: result });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  syncOrderStatus = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      if (!req.auth || !req.fcShop) {
+        next(new AppError(404, 'FC_SHOP_NOT_FOUND', 'F-Commerce shop not found'));
+        return;
+      }
+      const orderId = uuidParamSchema.parse(req.params['id']);
+      const order = await this.service.syncOrderStatusFromSteadfast(
+        req.auth.tenantId,
+        req.fcShop.shop.id,
+        orderId,
+      );
+      res.status(200).json({ data: order });
     } catch (err) {
       next(err);
     }

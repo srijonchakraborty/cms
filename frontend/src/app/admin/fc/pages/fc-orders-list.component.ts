@@ -98,8 +98,14 @@ import { FcApiService } from '../services/fc-api.service';
                   <td>
                     <div style="display: flex; flex-wrap: wrap; gap: 4px; align-items: center;">
                       <span class="badge">{{ order.status }}</span>
+                      @if (order.placedVia && order.placedVia !== 'manual') {
+                        <span class="badge">{{ order.placedVia }}</span>
+                      }
                       @if (order.riskLevelSnapshot) {
                         <app-fc-risk-badge [level]="order.riskLevelSnapshot" />
+                      }
+                      @if (order.fraudScoreSnapshot !== null && order.fraudScoreSnapshot !== undefined) {
+                        <span class="small muted">Score: {{ order.fraudScoreSnapshot }}</span>
                       }
                     </div>
                   </td>
@@ -113,6 +119,15 @@ import { FcApiService } from '../services/fc-api.service';
                           (click)="bookParcel(order)"
                         >
                           {{ bookingId() === order.id ? 'Booking...' : ('fc.bookSteadfast' | t) }}
+                        </button>
+                      } @else {
+                        <button
+                          type="button"
+                          class="studio-btn"
+                          [disabled]="syncingId() === order.id"
+                          (click)="syncStatus(order)"
+                        >
+                          {{ syncingId() === order.id ? 'Syncing...' : ('fc.syncStatusBtn' | t) }}
                         </button>
                       }
                       <button type="button" class="studio-btn" (click)="advanceModalOrder.set(order)">
@@ -217,6 +232,7 @@ export class FcOrdersListComponent implements OnInit {
   readonly error = signal<string | null>(null);
   readonly notice = signal<string | null>(null);
   readonly bookingId = signal<string | null>(null);
+  readonly syncingId = signal<string | null>(null);
   readonly shop = signal<FcShop | null>(null);
   readonly orders = signal<FcOrder[]>([]);
   readonly printOrder = signal<FcOrder | null>(null);
@@ -311,6 +327,24 @@ export class FcOrdersListComponent implements OnInit {
     if (target) {
       this.bookParcel(target, event.note);
     }
+  }
+
+  syncStatus(order: FcOrder): void {
+    if (this.syncingId()) return;
+    this.syncingId.set(order.id);
+    this.error.set(null);
+    this.notice.set(null);
+    this.fcApi.syncOrderStatus(order.id).subscribe({
+      next: (updated) => {
+        this.syncingId.set(null);
+        this.orders.update((list) => list.map((o) => (o.id === updated.id ? updated : o)));
+        this.notice.set(`Synced ${updated.invoiceCode}: ${updated.status}`);
+      },
+      error: (err: { error?: { error?: { message?: string } } }) => {
+        this.syncingId.set(null);
+        this.error.set(err.error?.error?.message ?? 'Failed to sync order status');
+      },
+    });
   }
 
   triggerPrint(): void {

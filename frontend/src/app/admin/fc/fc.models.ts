@@ -1,6 +1,16 @@
 export type FcShopPlan = 'trial' | 'starter' | 'growth';
+export type FcOrderMode = 'assisted' | 'auto_green';
+export type FcOrderPlacedVia = 'manual' | 'ai_assisted' | 'ai_auto';
 export type FcEffectiveRole = 'owner' | 'moderator' | 'viewer';
 export type FcMemberRole = 'owner' | 'moderator';
+export type FcChannelPlatform = 'messenger' | 'instagram';
+export type FcConversationStatus = 'open' | 'order_ready' | 'ordered' | 'resolved';
+export type FcBuyerIntent =
+  | 'inquiry'
+  | 'providing_info'
+  | 'confirming_order'
+  | 'cancelling'
+  | 'other';
 
 export interface FcShop {
   id: string;
@@ -11,6 +21,8 @@ export interface FcShop {
   dhakaFeeBdt: number;
   outsideFeeBdt: number;
   dupWindowHours: number;
+  orderMode?: FcOrderMode;
+  autoFraudCheck?: boolean;
   plan: FcShopPlan;
   trialEndsAt: string;
   subscriptionEnds: string | null;
@@ -51,6 +63,8 @@ export interface CreateFcShopPayload {
   dhakaFeeBdt: number;
   outsideFeeBdt: number;
   dupWindowHours?: number;
+  orderMode?: FcOrderMode;
+  autoFraudCheck?: boolean;
 }
 
 export interface UpdateFcShopPayload {
@@ -59,6 +73,8 @@ export interface UpdateFcShopPayload {
   dhakaFeeBdt?: number;
   outsideFeeBdt?: number;
   dupWindowHours?: number;
+  orderMode?: FcOrderMode;
+  autoFraudCheck?: boolean;
 }
 
 export interface UpdateSteadfastPayload {
@@ -93,7 +109,9 @@ export type FcOrderStatus =
   | 'cancelled';
 
 export interface FcOrderItem {
+  productId?: string;
   name: string;
+  variant?: string;
   qty: number;
   unitPriceBdt: number;
   cogsBdt?: number;
@@ -103,6 +121,7 @@ export interface ParsedOrderSuggestion {
   recipientName: string;
   recipientPhone: string;
   phoneValid: boolean;
+  recipientEmail?: string | null;
   district: string | null;
   recipientAddress: string;
   deliveryZone: FcDeliveryZone;
@@ -111,8 +130,14 @@ export interface ParsedOrderSuggestion {
   subtotalBdt: number;
   advancePaidBdt: number;
   codAmountBdt: number;
+  note?: string | null;
+  buyerIntent?: FcBuyerIntent;
+  isOrderData?: boolean;
+  confidence?: number;
   missingFields: string[];
   parserSource: 'gemini' | 'openai' | 'heuristic';
+  modelUsed?: string;
+  matchedFromCatalog?: boolean;
 }
 
 export interface FcWebsiteOrder {
@@ -129,10 +154,14 @@ export interface FcOrder {
   tenantId: string;
   shopId: string;
   sourceSubmissionId: string | null;
+  conversationId?: string | null;
+  aiExtractionId?: string | null;
   invoiceCode: string;
   customerId: string;
+  placedVia?: FcOrderPlacedVia;
   recipientName: string;
   recipientPhone: string;
+  recipientEmail?: string | null;
   district: string | null;
   recipientAddress: string;
   deliveryZone: FcDeliveryZone;
@@ -144,7 +173,10 @@ export interface FcOrder {
   advanceVerified: boolean;
   codAmountBdt: number;
   cogsBdt: number;
+  aiConfidence?: number | null;
+  fraudScoreSnapshot?: number | null;
   riskLevelSnapshot: FcRiskLevel | null;
+  riskReasonsJson?: string[] | null;
   riskOverrideNote: string | null;
   status: FcOrderStatus;
   consignmentId: string | null;
@@ -155,6 +187,7 @@ export interface FcOrder {
   codFeeBdt: number;
   bookedAt: string | null;
   deliveredAt: string | null;
+  returnedAt?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -185,6 +218,14 @@ export interface CreateFcOrderPayload {
   cogsBdt?: number;
   rawMessage?: string | null;
   sourceSubmissionId?: string | null;
+  recipientEmail?: string | null;
+  conversationId?: string | null;
+  aiExtractionId?: string | null;
+  placedVia?: FcOrderPlacedVia;
+  aiConfidence?: number | null;
+  fraudScoreSnapshot?: number | null;
+  riskLevelSnapshot?: FcRiskLevel | null;
+  riskReasonsJson?: string[] | null;
 }
 
 export interface UpdateOrderAdvancePayload {
@@ -204,6 +245,7 @@ export interface FcRiskEvaluation {
   ownReturned: number;
   fromCache: boolean;
   degraded: boolean;
+  reasons?: string[];
   message: string;
 }
 
@@ -266,4 +308,142 @@ export interface FcSubscription {
   reviewedByUserId: string | null;
   periodEnd: string | null;
   createdAt: string;
+}
+
+export interface FcChannelConnection {
+  id: string;
+  tenantId: string;
+  shopId: string;
+  platform: FcChannelPlatform;
+  pageId: string;
+  pageName: string;
+  igAccountId: string | null;
+  igUsername: string | null;
+  webhookSubscribed: boolean;
+  tokenStatus: string;
+  lastWebhookAt: string | null;
+  lastError: string | null;
+  connectedAt: string;
+  updatedAt: string;
+}
+
+export interface FcMetaWebhookInfo {
+  webhookPath: string;
+  dataDeletionPath: string;
+  hasAppId: boolean;
+  hasAppSecret: boolean;
+  hasVerifyToken: boolean;
+  signatureHeader: string;
+  subscribedFields: string[];
+}
+
+export interface ConnectManualChannelPayload {
+  platform: FcChannelPlatform;
+  pageId: string;
+  pageName?: string;
+  pageToken: string;
+  igAccountId?: string | null;
+  igUsername?: string | null;
+  subscribeWebhook?: boolean;
+  verifyWithMeta?: boolean;
+}
+
+export interface FcConversation {
+  id: string;
+  tenantId: string;
+  shopId: string;
+  channelId: string;
+  platform: FcChannelPlatform;
+  senderPsid: string;
+  customerName: string | null;
+  lastMessagePreview: string | null;
+  lastMessageAt: string;
+  lastCustomerMsgAt: string | null;
+  windowExpiresAt: string | null;
+  unreadCount: number;
+  assignedUserId: string | null;
+  latestExtractionId: string | null;
+  status: FcConversationStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface FcMessage {
+  id: string;
+  tenantId: string;
+  shopId: string;
+  conversationId: string;
+  metaMid: string;
+  direction: 'inbound' | 'outbound';
+  senderType: 'customer' | 'agent' | 'ai' | 'system';
+  sentByUserId: string | null;
+  messageType: 'text' | 'image' | 'audio' | 'template';
+  body: string | null;
+  createdAt: string;
+}
+
+export interface FcAiExtraction {
+  id: string;
+  tenantId: string;
+  shopId: string;
+  conversationId: string | null;
+  sourceText: string;
+  extractedName: string | null;
+  extractedPhone: string | null;
+  extractedEmail: string | null;
+  extractedDistrict: string | null;
+  extractedAddress: string | null;
+  extractedItems: FcOrderItem[] | null;
+  extractedNote: string | null;
+  buyerIntent: FcBuyerIntent | null;
+  missingFields: string[] | null;
+  aiConfidence: number | null;
+  modelUsed: string | null;
+  createdAt: string;
+}
+
+export interface FcConversationDetail {
+  conversation: FcConversation;
+  messages: FcMessage[];
+  extractions: FcAiExtraction[];
+}
+
+export interface FcAiExtractionResponse {
+  extraction: FcAiExtraction;
+  suggestion: ParsedOrderSuggestion;
+  risk: FcRiskEvaluation | null;
+  autoOrder: FcOrder | null;
+}
+
+export interface FcQuickReply {
+  id: string;
+  tenantId: string;
+  shopId: string;
+  shortcut: string;
+  title: string;
+  body: string;
+  createdAt: string;
+}
+
+export interface FcProduct {
+  id: string;
+  tenantId: string;
+  shopId: string;
+  sku: string | null;
+  name: string;
+  variant: string | null;
+  unitPriceBdt: number;
+  cogsBdt: number;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateFcProductPayload {
+  sku?: string | null;
+  name: string;
+  variant?: string | null;
+  unitPriceBdt: number;
+  cogsBdt?: number;
+  isActive?: boolean;
 }

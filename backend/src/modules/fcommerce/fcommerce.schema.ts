@@ -7,6 +7,8 @@ export const createFcShopSchema = z
     dhakaFeeBdt: z.coerce.number().int().min(0).max(2000).default(70),
     outsideFeeBdt: z.coerce.number().int().min(0).max(5000).default(130),
     dupWindowHours: z.coerce.number().int().min(1).max(720).default(48),
+    orderMode: z.enum(['assisted', 'auto_green']).default('assisted'),
+    autoFraudCheck: z.boolean().default(true),
   })
   .strict();
 
@@ -17,6 +19,8 @@ export const updateFcShopSchema = z
     dhakaFeeBdt: z.coerce.number().int().min(0).max(2000).optional(),
     outsideFeeBdt: z.coerce.number().int().min(0).max(5000).optional(),
     dupWindowHours: z.coerce.number().int().min(1).max(720).optional(),
+    orderMode: z.enum(['assisted', 'auto_green']).optional(),
+    autoFraudCheck: z.boolean().optional(),
   })
   .strict()
   .refine((data) => Object.keys(data).length > 0, {
@@ -47,7 +51,9 @@ export const parseOrderSchema = z
 
 export const fcOrderItemSchema = z
   .object({
+    productId: z.string().trim().uuid().optional(),
     name: z.string().trim().min(1).max(140),
+    variant: z.string().trim().max(80).optional(),
     qty: z.coerce.number().int().min(1).max(1000).default(1),
     unitPriceBdt: z.coerce.number().int().min(0).max(500000),
     cogsBdt: z.coerce.number().int().min(0).max(500000).optional(),
@@ -58,6 +64,7 @@ export const createFcOrderSchema = z
   .object({
     recipientName: z.string().trim().min(2).max(100),
     recipientPhone: z.string().trim().min(8).max(24),
+    recipientEmail: z.string().trim().email('Invalid email address').max(180).nullable().optional(),
     district: z.string().trim().max(80).nullable().optional(),
     recipientAddress: z.string().trim().min(4).max(490),
     deliveryZone: z.enum(['dhaka', 'outside']),
@@ -69,6 +76,14 @@ export const createFcOrderSchema = z
     cogsBdt: z.coerce.number().int().min(0).max(500000).default(0),
     rawMessage: z.string().trim().max(4000).nullable().optional(),
     sourceSubmissionId: z.string().trim().uuid('Invalid submission ID').nullable().optional(),
+    conversationId: z.string().trim().uuid('Invalid conversation ID').nullable().optional(),
+    aiExtractionId: z.string().trim().uuid('Invalid extraction ID').nullable().optional(),
+    placedVia: z.enum(['manual', 'ai_assisted', 'ai_auto']).default('manual'),
+    aiConfidence: z.coerce.number().min(0).max(1).nullable().optional(),
+    fraudScoreSnapshot: z.coerce.number().min(0).max(100).nullable().optional(),
+    riskLevelSnapshot: z.enum(['green', 'yellow', 'red', 'unknown']).nullable().optional(),
+    riskReasonsJson: z.array(z.string().max(240)).max(20).nullable().optional(),
+    status: z.enum(['draft', 'hold_advance', 'ready_to_book']).optional(),
   })
   .strict();
 

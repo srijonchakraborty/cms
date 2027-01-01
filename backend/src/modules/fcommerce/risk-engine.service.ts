@@ -17,7 +17,41 @@ export interface RiskEvaluationResult {
   ownReturned: number;
   fromCache: boolean;
   degraded: boolean;
+  reasons: string[];
   message: string;
+}
+
+function buildRiskReasons(params: {
+  score: number | null;
+  deliveryRatio: number | null;
+  returnRatio: number | null;
+  ownTotalOrders: number;
+  ownDelivered: number;
+  ownReturned: number;
+  degraded: boolean;
+  note?: string;
+}): string[] {
+  const reasons: string[] = [];
+  if (params.score !== null) {
+    reasons.push(`Steadfast score: ${params.score}`);
+  }
+  if (params.deliveryRatio !== null) {
+    reasons.push(`Delivery ratio: ${params.deliveryRatio}%`);
+  }
+  if (params.returnRatio !== null && params.returnRatio > 0) {
+    reasons.push(`Return ratio: ${params.returnRatio}%`);
+  }
+  if (params.ownTotalOrders > 0) {
+    reasons.push(
+      `Own shop history: ${params.ownDelivered} delivered / ${params.ownReturned} returned (${params.ownTotalOrders} total)`,
+    );
+  } else {
+    reasons.push('No prior orders in this shop');
+  }
+  if (params.degraded && params.note) {
+    reasons.push(params.note);
+  }
+  return reasons;
 }
 
 const CACHE_TTL_MS = 14 * 24 * 60 * 60 * 1000;
@@ -100,6 +134,15 @@ export class RiskEngineService {
         ownReturned,
         fromCache: true,
         degraded: false,
+        reasons: buildRiskReasons({
+          score: cached.score,
+          deliveryRatio: cached.deliveryRatio,
+          returnRatio: cached.returnRatio,
+          ownTotalOrders,
+          ownDelivered,
+          ownReturned,
+          degraded: false,
+        }),
         message: 'Loaded from 14-day fraud score cache',
       };
     }
@@ -113,6 +156,7 @@ export class RiskEngineService {
         ownDelivered,
         ownReturned,
       });
+      const msg = 'Steadfast credentials not configured; evaluated from shop history';
       return {
         phoneNormalized,
         riskLevel,
@@ -124,7 +168,17 @@ export class RiskEngineService {
         ownReturned,
         fromCache: Boolean(cached),
         degraded: true,
-        message: 'Steadfast credentials not configured; evaluated from shop history',
+        reasons: buildRiskReasons({
+          score: cached?.score ?? null,
+          deliveryRatio: cached?.deliveryRatio ?? null,
+          returnRatio: cached?.returnRatio ?? null,
+          ownTotalOrders,
+          ownDelivered,
+          ownReturned,
+          degraded: true,
+          note: msg,
+        }),
+        message: msg,
       };
     }
 
@@ -136,6 +190,7 @@ export class RiskEngineService {
         ownDelivered,
         ownReturned,
       });
+      const msg = 'Steadfast circuit breaker active after repeated auth failures';
       return {
         phoneNormalized,
         riskLevel: fallbackLevel,
@@ -147,7 +202,17 @@ export class RiskEngineService {
         ownReturned,
         fromCache: Boolean(cached),
         degraded: true,
-        message: 'Steadfast circuit breaker active after repeated auth failures',
+        reasons: buildRiskReasons({
+          score: cached?.score ?? null,
+          deliveryRatio: cached?.deliveryRatio ?? null,
+          returnRatio: cached?.returnRatio ?? null,
+          ownTotalOrders,
+          ownDelivered,
+          ownReturned,
+          degraded: true,
+          note: msg,
+        }),
+        message: msg,
       };
     }
 
@@ -198,6 +263,15 @@ export class RiskEngineService {
         ownReturned,
         fromCache: false,
         degraded: false,
+        reasons: buildRiskReasons({
+          score: live.score,
+          deliveryRatio: live.deliveryRatio,
+          returnRatio: live.returnRatio,
+          ownTotalOrders,
+          ownDelivered,
+          ownReturned,
+          degraded: false,
+        }),
         message: 'Live Steadfast fraud check completed',
       };
     } catch (err) {
@@ -214,6 +288,10 @@ export class RiskEngineService {
             ownDelivered,
             ownReturned,
           });
+      const msg =
+        err instanceof SteadfastHttpError && err.statusCode === 429
+          ? 'Steadfast quota reached; using cached fraud telemetry'
+          : 'Courier risk service degraded; using local/cached history';
       return {
         phoneNormalized,
         riskLevel: fallbackLevel,
@@ -225,10 +303,17 @@ export class RiskEngineService {
         ownReturned,
         fromCache: Boolean(cached),
         degraded: true,
-        message:
-          err instanceof SteadfastHttpError && err.statusCode === 429
-            ? 'Steadfast quota reached; using cached fraud telemetry'
-            : 'Courier risk service degraded; using local/cached history',
+        reasons: buildRiskReasons({
+          score: cached?.score ?? null,
+          deliveryRatio: cached?.deliveryRatio ?? null,
+          returnRatio: cached?.returnRatio ?? null,
+          ownTotalOrders,
+          ownDelivered,
+          ownReturned,
+          degraded: true,
+          note: msg,
+        }),
+        message: msg,
       };
     }
   }

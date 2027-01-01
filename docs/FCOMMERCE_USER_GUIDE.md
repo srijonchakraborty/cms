@@ -59,6 +59,42 @@ Once `platform_admin` enables **F-Commerce** for your workspace:
 
 ---
 
+## 3A. Quick Map: Where to Do Everything in the App
+
+| Step | What You Want to Do | Where to Go in Admin UI |
+| :--- | :--- | :--- |
+| **0** | Enable F-Commerce menu for a client workspace | **Workspaces** (`/admin/workspaces` → **Give F-Commerce Menu**) |
+| **1** | Create Shop & set Dhaka / Outside delivery fees | **F-Commerce → Shop Setup** (`/admin/fc/onboarding`) |
+| **2** | Connect Facebook Page & Instagram DM + set Assisted / Auto-Green mode | **F-Commerce → FB & IG Channels** (`/admin/fc/channels`) |
+| **3** | Save Steadfast API keys, webhook token, team, product catalog & quick replies | **F-Commerce → Courier & Team Settings** (`/admin/fc/settings`) |
+| **4** | Fetch FB Messenger chats, run AI Order Check (`isOrderData`) & Steadfast score, reply & book | **F-Commerce → Omnichannel Inbox** (`/admin/fc/inbox`) |
+| **5** | Paste WhatsApp/Messenger text manually or import Website Form leads | **F-Commerce → Quick Order** (`/admin/fc/quick-order`) |
+| **6** | Review planned/booked orders, verify advance TrxID, sync courier status & print slips | **F-Commerce → Orders & Packing Slips** (`/admin/fc/orders`) |
+| **7** | Track Pending COD, 2-way return loss, net profit & sync Steadfast payouts | **F-Commerce → COD Money Tracker** (`/admin/fc/finance`) |
+
+---
+
+## 3B. Connecting Facebook Messenger & Instagram DM (`/admin/fc/channels`)
+
+1. **Get Facebook Page Credentials (Meta Developer Portal)**:
+   - Open [Meta for Developers](https://developers.facebook.com) → select/create your App → add the **Messenger** product.
+   - Under **Messenger → Access Tokens**, pick your Facebook Page and generate a **Page Access Token**. Copy the **Page ID** and **Page Access Token**.
+2. **Connect the Channel in the CMS (`/admin/fc/channels`)**:
+   - Either click **Connect with Facebook OAuth** (when `META_APP_ID` / `META_APP_SECRET` are configured) or paste your **Page ID**, **Page Name**, and **Page Access Token** into the manual form and click **Save Channel Token**.
+   - Tokens are encrypted with `AES-256-GCM` on the server and never shown back.
+3. **Configure Real-Time Facebook Webhook Security (`backend/.env` + Meta Portal)**:
+   - Set `META_APP_ID`, `META_APP_SECRET`, and `META_WEBHOOK_VERIFY_TOKEN` in `backend/.env` and restart the backend.
+   - Copy the **Callback URL** (`https://<your-domain>/api/v1/fc/webhooks/meta`) and **Data Deletion URL** (`https://<your-domain>/api/v1/fc/webhooks/meta/data-deletion`) from the **Facebook Webhook Endpoint & Security** card on `/admin/fc/channels`.
+   - Paste them in **Meta App Dashboard → Messenger → Webhooks**, enter your `META_WEBHOOK_VERIFY_TOKEN`, and subscribe to `messages`, `messaging_postbacks`, and `message_reads`.
+   - Every incoming webhook is verified with `X-Hub-Signature-256` HMAC-SHA256 before queueing.
+4. **Choose Automation Mode (`/admin/fc/channels`)**:
+   - **Assisted (Default):** AI checks incoming messages (`Order Data Detected` vs `General Chat`), runs Steadfast fraud check, and plans orders (`ready_to_book` or `hold_advance` for Red risk) for 1-click booking.
+   - **Auto-Green:** Automatically books confirmed, complete, non-duplicate **Green** orders with Steadfast and sends the tracking code back to Messenger.
+5. **Fetch Messages Anytime (`/admin/fc/inbox`)**:
+   - Open **Omnichannel Inbox** and click **Fetch from FB Messenger** to pull recent Page conversations immediately (works even locally without public webhooks).
+
+---
+
 ## 4. Daily Order Operations (Owner & Moderator)
 
 ### Creating Orders in `/admin/fc/quick-order`

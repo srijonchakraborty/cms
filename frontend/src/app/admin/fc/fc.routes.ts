@@ -8,6 +8,11 @@ export const FC_ROUTES: Routes = [
       import('./pages/fc-hub.component').then((m) => m.FcHubComponent),
   },
   {
+    path: 'inbox',
+    loadComponent: () =>
+      import('./pages/fc-inbox.component').then((m) => m.FcInboxComponent),
+  },
+  {
     path: 'quick-order',
     loadComponent: () =>
       import('./pages/fc-quick-order.component').then((m) => m.FcQuickOrderComponent),
@@ -16,6 +21,12 @@ export const FC_ROUTES: Routes = [
     path: 'orders',
     loadComponent: () =>
       import('./pages/fc-orders-list.component').then((m) => m.FcOrdersListComponent),
+  },
+  {
+    path: 'channels',
+    canActivate: [fcOwnerGuard],
+    loadComponent: () =>
+      import('./pages/fc-channels.component').then((m) => m.FcChannelsComponent),
   },
   {
     path: 'onboarding',

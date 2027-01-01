@@ -12,11 +12,18 @@ import {
   auditLogs,
   categories,
   domains,
+  fcAiExtractions,
+  fcChannelConnections,
+  fcConversations,
   fcCourierAccounts,
   fcCustomers,
   fcFraudScoreCache,
+  fcInboundEvents,
+  fcMessages,
   fcOrders,
   fcPayouts,
+  fcProducts,
+  fcQuickReplies,
   fcShopMembers,
   fcShops,
   fcSubscriptions,
@@ -72,6 +79,13 @@ describe('Database schema & migrations', () => {
       fcPayouts,
       fcWebhookEvents,
       fcSubscriptions,
+      fcChannelConnections,
+      fcInboundEvents,
+      fcConversations,
+      fcMessages,
+      fcAiExtractions,
+      fcQuickReplies,
+      fcProducts,
     ];
     for (const table of tenantTables) {
       expect(table.tenantId).toBeDefined();
@@ -88,6 +102,7 @@ describe('Database schema & migrations', () => {
       fs.readFileSync('./src/db/migrations/0003_new_dark_beast.sql', 'utf8'),
       fs.readFileSync('./src/db/migrations/0004_strange_klaw.sql', 'utf8'),
       fs.readFileSync('./src/db/migrations/0005_odd_lionheart.sql', 'utf8'),
+      fs.readFileSync('./src/db/migrations/0007_modern_dust.sql', 'utf8'),
     ].join('\n');
     for (const tableName of [
       'users',
@@ -112,6 +127,13 @@ describe('Database schema & migrations', () => {
       'fc_payouts',
       'fc_webhook_events',
       'fc_subscriptions',
+      'fc_channel_connections',
+      'fc_inbound_events',
+      'fc_conversations',
+      'fc_messages',
+      'fc_ai_extractions',
+      'fc_quick_replies',
+      'fc_products',
     ]) {
       expect(rlsSql).toContain(`ALTER TABLE "${tableName}" ENABLE ROW LEVEL SECURITY`);
       expect(rlsSql).toContain(`ALTER TABLE "${tableName}" FORCE ROW LEVEL SECURITY`);

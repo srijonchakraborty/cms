@@ -21,6 +21,8 @@ import type {
   FcDeliveryZone,
   FcMemberRole,
   FcOrderItem,
+  FcOrderMode,
+  FcOrderPlacedVia,
   FcOrderStatus,
   FcRiskLevel,
   FcShopPlan,
@@ -36,6 +38,8 @@ export interface FcShopRecord {
   dhakaFeeBdt: number;
   outsideFeeBdt: number;
   dupWindowHours: number;
+  orderMode?: FcOrderMode;
+  autoFraudCheck?: boolean;
   plan: FcShopPlan;
   trialEndsAt: Date;
   subscriptionEnds: Date | null;
@@ -81,6 +85,7 @@ export interface FcCustomerRecord {
   shopId: string;
   phoneNormalized: string;
   name: string | null;
+  email?: string | null;
   defaultDistrict: string | null;
   defaultAddress: string | null;
   ownTotalOrders: number;
@@ -95,13 +100,17 @@ export interface FcOrderRecord {
   tenantId: string;
   shopId: string;
   sourceSubmissionId: string | null;
+  conversationId?: string | null;
+  aiExtractionId?: string | null;
   invoiceCode: string;
   customerId: string;
+  placedVia?: FcOrderPlacedVia;
   createdByUserId: string | null;
   approvedByUserId: string | null;
   rawMessage: string | null;
   recipientName: string;
   recipientPhone: string;
+  recipientEmail?: string | null;
   district: string | null;
   recipientAddress: string;
   deliveryZone: FcDeliveryZone;
@@ -113,7 +122,10 @@ export interface FcOrderRecord {
   advanceVerified: boolean;
   codAmountBdt: number;
   cogsBdt: number;
+  aiConfidence?: number | null;
+  fraudScoreSnapshot?: number | null;
   riskLevelSnapshot: FcRiskLevel | null;
+  riskReasonsJson?: string[] | null;
   riskOverrideNote: string | null;
   status: FcOrderStatus;
   consignmentId: string | null;
@@ -124,6 +136,7 @@ export interface FcOrderRecord {
   codFeeBdt: number;
   bookedAt: Date | null;
   deliveredAt: Date | null;
+  returnedAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -194,6 +207,8 @@ export interface FcommerceRepository {
     dhakaFeeBdt: number;
     outsideFeeBdt: number;
     dupWindowHours: number;
+    orderMode?: FcOrderMode;
+    autoFraudCheck?: boolean;
     trialEndsAt: Date;
   }): Promise<FcShopRecord>;
   updateShop(
@@ -206,6 +221,8 @@ export interface FcommerceRepository {
       dhakaFeeBdt?: number;
       outsideFeeBdt?: number;
       dupWindowHours?: number;
+      orderMode?: FcOrderMode;
+      autoFraudCheck?: boolean;
     },
   ): Promise<FcShopRecord | null>;
   findShopMember(
@@ -248,6 +265,7 @@ export interface FcommerceRepository {
     shopId: string;
     phoneNormalized: string;
     name: string;
+    email?: string | null;
     district: string | null;
     address: string;
   }): Promise<FcCustomerRecord>;
@@ -261,12 +279,16 @@ export interface FcommerceRepository {
     tenantId: string;
     shopId: string;
     sourceSubmissionId: string | null;
+    conversationId?: string | null;
+    aiExtractionId?: string | null;
     invoiceCode: string;
     customerId: string;
-    createdByUserId: string;
+    placedVia?: FcOrderPlacedVia;
+    createdByUserId: string | null;
     rawMessage: string | null;
     recipientName: string;
     recipientPhone: string;
+    recipientEmail?: string | null;
     district: string | null;
     recipientAddress: string;
     deliveryZone: FcDeliveryZone;
@@ -278,6 +300,11 @@ export interface FcommerceRepository {
     advanceVerified: boolean;
     codAmountBdt: number;
     cogsBdt: number;
+    aiConfidence?: number | null;
+    fraudScoreSnapshot?: number | null;
+    riskLevelSnapshot?: FcRiskLevel | null;
+    riskReasonsJson?: string[] | null;
+    status?: FcOrderStatus;
   }): Promise<FcOrderRecord>;
   listOrders(
     tenantId: string,
@@ -334,12 +361,23 @@ export interface FcommerceRepository {
     tenantId: string;
     shopId: string;
     orderId: string;
-    actorUserId: string;
+    actorUserId: string | null;
     consignmentId: string;
     trackingCode: string;
     courierStatus: string;
+    fraudScoreSnapshot?: number | null;
     riskLevelSnapshot: FcRiskLevel;
+    riskReasonsJson?: string[] | null;
     riskOverrideNote: string | null;
+  }): Promise<FcOrderRecord | null>;
+  syncOrderCourierStatus?(params: {
+    tenantId: string;
+    shopId: string;
+    orderId: string;
+    consignmentId: string | null;
+    trackingCode: string | null;
+    courierStatus: string;
+    mappedStatus: FcOrderStatus | null;
   }): Promise<FcOrderRecord | null>;
   findCourierAccountByShopForWebhook(
     shopId: string,
@@ -456,6 +494,8 @@ export class DrizzleFcommerceRepository implements FcommerceRepository {
     dhakaFeeBdt: number;
     outsideFeeBdt: number;
     dupWindowHours: number;
+    orderMode?: FcOrderMode;
+    autoFraudCheck?: boolean;
     trialEndsAt: Date;
   }): Promise<FcShopRecord> {
     return withDbRetry(() =>
@@ -470,6 +510,8 @@ export class DrizzleFcommerceRepository implements FcommerceRepository {
             dhakaFeeBdt: params.dhakaFeeBdt,
             outsideFeeBdt: params.outsideFeeBdt,
             dupWindowHours: params.dupWindowHours,
+            orderMode: params.orderMode ?? 'assisted',
+            autoFraudCheck: params.autoFraudCheck ?? true,
             plan: 'trial',
             trialEndsAt: params.trialEndsAt,
           })
@@ -511,6 +553,8 @@ export class DrizzleFcommerceRepository implements FcommerceRepository {
       dhakaFeeBdt?: number;
       outsideFeeBdt?: number;
       dupWindowHours?: number;
+      orderMode?: FcOrderMode;
+      autoFraudCheck?: boolean;
     },
   ): Promise<FcShopRecord | null> {
     return withDbRetry(() =>
@@ -752,6 +796,7 @@ export class DrizzleFcommerceRepository implements FcommerceRepository {
     shopId: string;
     phoneNormalized: string;
     name: string;
+    email?: string | null;
     district: string | null;
     address: string;
   }): Promise<FcCustomerRecord> {
@@ -778,6 +823,7 @@ export class DrizzleFcommerceRepository implements FcommerceRepository {
             .update(fcCustomers)
             .set({
               name: params.name,
+              email: params.email ?? existing[0].email,
               defaultDistrict: params.district ?? existing[0].defaultDistrict,
               defaultAddress: params.address,
               ownTotalOrders: existing[0].ownTotalOrders + 1,
@@ -798,6 +844,7 @@ export class DrizzleFcommerceRepository implements FcommerceRepository {
             shopId: params.shopId,
             phoneNormalized: params.phoneNormalized,
             name: params.name,
+            email: params.email ?? null,
             defaultDistrict: params.district,
             defaultAddress: params.address,
             ownTotalOrders: 1,
@@ -848,12 +895,16 @@ export class DrizzleFcommerceRepository implements FcommerceRepository {
     tenantId: string;
     shopId: string;
     sourceSubmissionId: string | null;
+    conversationId?: string | null;
+    aiExtractionId?: string | null;
     invoiceCode: string;
     customerId: string;
-    createdByUserId: string;
+    placedVia?: FcOrderPlacedVia;
+    createdByUserId: string | null;
     rawMessage: string | null;
     recipientName: string;
     recipientPhone: string;
+    recipientEmail?: string | null;
     district: string | null;
     recipientAddress: string;
     deliveryZone: FcDeliveryZone;
@@ -865,6 +916,11 @@ export class DrizzleFcommerceRepository implements FcommerceRepository {
     advanceVerified: boolean;
     codAmountBdt: number;
     cogsBdt: number;
+    aiConfidence?: number | null;
+    fraudScoreSnapshot?: number | null;
+    riskLevelSnapshot?: FcRiskLevel | null;
+    riskReasonsJson?: string[] | null;
+    status?: FcOrderStatus;
   }): Promise<FcOrderRecord> {
     return withDbRetry(() =>
       withTenantTransaction(this.db, params.tenantId, async (tx) => {
@@ -874,12 +930,16 @@ export class DrizzleFcommerceRepository implements FcommerceRepository {
             tenantId: params.tenantId,
             shopId: params.shopId,
             sourceSubmissionId: params.sourceSubmissionId,
+            conversationId: params.conversationId ?? null,
+            aiExtractionId: params.aiExtractionId ?? null,
             invoiceCode: params.invoiceCode,
             customerId: params.customerId,
+            placedVia: params.placedVia ?? 'manual',
             createdByUserId: params.createdByUserId,
             rawMessage: params.rawMessage,
             recipientName: params.recipientName,
             recipientPhone: params.recipientPhone,
+            recipientEmail: params.recipientEmail ?? null,
             district: params.district,
             recipientAddress: params.recipientAddress,
             deliveryZone: params.deliveryZone,
@@ -891,7 +951,11 @@ export class DrizzleFcommerceRepository implements FcommerceRepository {
             advanceVerified: params.advanceVerified,
             codAmountBdt: params.codAmountBdt,
             cogsBdt: params.cogsBdt,
-            status: 'draft',
+            aiConfidence: params.aiConfidence ?? null,
+            fraudScoreSnapshot: params.fraudScoreSnapshot ?? null,
+            riskLevelSnapshot: params.riskLevelSnapshot ?? null,
+            riskReasonsJson: params.riskReasonsJson ?? null,
+            status: params.status ?? 'draft',
           })
           .returning();
         if (!created) {
@@ -1225,11 +1289,13 @@ export class DrizzleFcommerceRepository implements FcommerceRepository {
     tenantId: string;
     shopId: string;
     orderId: string;
-    actorUserId: string;
+    actorUserId: string | null;
     consignmentId: string;
     trackingCode: string;
     courierStatus: string;
+    fraudScoreSnapshot?: number | null;
     riskLevelSnapshot: FcRiskLevel;
+    riskReasonsJson?: string[] | null;
     riskOverrideNote: string | null;
   }): Promise<FcOrderRecord | null> {
     return withDbRetry(() =>
@@ -1242,7 +1308,9 @@ export class DrizzleFcommerceRepository implements FcommerceRepository {
             consignmentId: params.consignmentId,
             trackingCode: params.trackingCode,
             courierStatus: params.courierStatus,
+            fraudScoreSnapshot: params.fraudScoreSnapshot ?? null,
             riskLevelSnapshot: params.riskLevelSnapshot,
+            riskReasonsJson: params.riskReasonsJson ?? null,
             riskOverrideNote: params.riskOverrideNote,
             approvedByUserId: params.actorUserId,
             bookedAt: now,
@@ -1274,6 +1342,74 @@ export class DrizzleFcommerceRepository implements FcommerceRepository {
         });
 
         return updated as FcOrderRecord;
+      }),
+    );
+  }
+
+  async syncOrderCourierStatus(params: {
+    tenantId: string;
+    shopId: string;
+    orderId: string;
+    consignmentId: string | null;
+    trackingCode: string | null;
+    courierStatus: string;
+    mappedStatus: FcOrderStatus | null;
+  }): Promise<FcOrderRecord | null> {
+    return withDbRetry(() =>
+      withTenantTransaction(this.db, params.tenantId, async (tx) => {
+        const rows = await tx
+          .select()
+          .from(fcOrders)
+          .where(
+            withTenantFilter(
+              fcOrders,
+              params.tenantId,
+              and(eq(fcOrders.shopId, params.shopId), eq(fcOrders.id, params.orderId)),
+            ),
+          )
+          .limit(1);
+        const existing = rows[0] as FcOrderRecord | undefined;
+        if (!existing) {
+          return null;
+        }
+
+        const now = new Date();
+        const nextStatus = params.mappedStatus ?? existing.status;
+        const [updated] = await tx
+          .update(fcOrders)
+          .set({
+            status: nextStatus,
+            consignmentId: params.consignmentId || existing.consignmentId,
+            trackingCode: params.trackingCode || existing.trackingCode,
+            courierStatus: params.courierStatus,
+            deliveredAt:
+              nextStatus === 'delivered' && !existing.deliveredAt ? now : existing.deliveredAt,
+            returnedAt:
+              nextStatus === 'returned' && !existing.returnedAt ? now : existing.returnedAt,
+            updatedAt: now,
+          })
+          .where(withTenantFilter(fcOrders, params.tenantId, eq(fcOrders.id, existing.id)))
+          .returning();
+
+        if (existing.status !== nextStatus) {
+          if (nextStatus === 'delivered') {
+            await tx
+              .update(fcCustomers)
+              .set({ ownDelivered: sql`${fcCustomers.ownDelivered} + 1`, updatedAt: now })
+              .where(
+                withTenantFilter(fcCustomers, params.tenantId, eq(fcCustomers.id, existing.customerId)),
+              );
+          } else if (nextStatus === 'returned') {
+            await tx
+              .update(fcCustomers)
+              .set({ ownReturned: sql`${fcCustomers.ownReturned} + 1`, updatedAt: now })
+              .where(
+                withTenantFilter(fcCustomers, params.tenantId, eq(fcCustomers.id, existing.customerId)),
+              );
+          }
+        }
+
+        return (updated as FcOrderRecord | undefined) ?? null;
       }),
     );
   }

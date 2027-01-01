@@ -110,6 +110,14 @@ import { WorkspaceContextService } from '../../core/services/workspace-context.s
                 </a>
                 <a
                   class="nav-item nav-subitem"
+                  routerLink="/admin/fc/inbox"
+                  routerLinkActive="active"
+                  (click)="mobileNavOpen.set(false)"
+                >
+                  {{ 'fc.nav.inbox' | t }}
+                </a>
+                <a
+                  class="nav-item nav-subitem"
                   routerLink="/admin/fc/quick-order"
                   routerLinkActive="active"
                   (click)="mobileNavOpen.set(false)"
@@ -156,6 +164,14 @@ import { WorkspaceContextService } from '../../core/services/workspace-context.s
                     (click)="mobileNavOpen.set(false)"
                   >
                     {{ 'fc.nav.billing' | t }}
+                  </a>
+                  <a
+                    class="nav-item nav-subitem"
+                    routerLink="/admin/fc/channels"
+                    routerLinkActive="active"
+                    (click)="mobileNavOpen.set(false)"
+                  >
+                    {{ 'fc.nav.channels' | t }}
                   </a>
                   <a
                     class="nav-item nav-subitem"

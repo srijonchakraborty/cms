@@ -209,6 +209,8 @@ export class FcommerceService {
       dhakaFeeBdt: input.dhakaFeeBdt,
       outsideFeeBdt: input.outsideFeeBdt,
       dupWindowHours: input.dupWindowHours,
+      orderMode: input.orderMode,
+      autoFraudCheck: input.autoFraudCheck,
       trialEndsAt,
     });
 
@@ -418,6 +420,7 @@ export class FcommerceService {
       shopId: shop.id,
       phoneNormalized: phoneRes.normalized,
       name: input.recipientName.trim(),
+      email: input.recipientEmail ?? null,
       district: resolvedDistrict,
       address: input.recipientAddress.trim(),
     });
@@ -430,12 +433,16 @@ export class FcommerceService {
       tenantId,
       shopId: shop.id,
       sourceSubmissionId: input.sourceSubmissionId ?? null,
+      conversationId: input.conversationId ?? null,
+      aiExtractionId: input.aiExtractionId ?? null,
       invoiceCode,
       customerId: customer.id,
+      placedVia: input.placedVia,
       createdByUserId: actorUserId,
       rawMessage: input.rawMessage ?? null,
       recipientName: input.recipientName.trim(),
       recipientPhone: phoneRes.normalized,
+      recipientEmail: input.recipientEmail ?? null,
       district: resolvedDistrict,
       recipientAddress: input.recipientAddress.trim(),
       deliveryZone: input.deliveryZone,
@@ -447,6 +454,11 @@ export class FcommerceService {
       advanceVerified: input.advanceVerified,
       codAmountBdt,
       cogsBdt: computedCogs,
+      aiConfidence: input.aiConfidence ?? null,
+      fraudScoreSnapshot: input.fraudScoreSnapshot ?? null,
+      riskLevelSnapshot: input.riskLevelSnapshot ?? null,
+      riskReasonsJson: input.riskReasonsJson ?? null,
+      status: input.status ?? 'draft',
     });
 
     return {
@@ -525,7 +537,7 @@ export class FcommerceService {
     tenantId: string,
     context: RequestFcShopContext,
     orderId: string,
-    actorUserId: string,
+    actorUserId: string | null,
     input: BookOrderInput,
   ): Promise<{ order: FcOrderRecord; risk: RiskEvaluationResult }> {
     const order = await this.repository.findOrderById(tenantId, context.shop.id, orderId);
@@ -602,7 +614,9 @@ export class FcommerceService {
         consignmentId: booking.consignmentId,
         trackingCode: booking.trackingCode,
         courierStatus: booking.status,
+        fraudScoreSnapshot: risk.score,
         riskLevelSnapshot: risk.riskLevel,
+        riskReasonsJson: risk.reasons,
         riskOverrideNote: input.riskOverrideNote?.trim() ?? null,
       });
 
@@ -611,6 +625,70 @@ export class FcommerceService {
       }
 
       return { order: bookedOrder, risk };
+    } catch (err) {
+      if (err instanceof SteadfastHttpError && err.statusCode === 401) {
+        await this.repository.recordCourierAuthError(tenantId, account.id, 3);
+        throw new AppError(
+          401,
+          'COURIER_AUTH_FAILED',
+          'Steadfast rejected merchant API credentials',
+        );
+      }
+      if (err instanceof SteadfastHttpError) {
+        throw new AppError(502, err.code, err.message);
+      }
+      throw err;
+    }
+  }
+
+  async syncOrderStatusFromSteadfast(
+    tenantId: string,
+    shopId: string,
+    orderId: string,
+  ): Promise<FcOrderRecord> {
+    const order = await this.repository.findOrderById(tenantId, shopId, orderId);
+    if (!order) {
+      throw new AppError(404, 'ORDER_NOT_FOUND', 'Order not found');
+    }
+    const account = await this.repository.findCourierAccount(tenantId, shopId, STEADFAST_PROVIDER);
+    if (!account) {
+      throw new AppError(
+        400,
+        'COURIER_NOT_CONFIGURED',
+        'Configure Steadfast API credentials before syncing order status',
+      );
+    }
+
+    const masterKey = resolveFcVaultKey(this.env);
+    const creds = {
+      apiKey: decryptSecret(account.apiKeyEnc, masterKey),
+      secretKey: decryptSecret(account.secretKeyEnc, masterKey),
+    };
+
+    try {
+      const remote = await this.steadfastClient.getStatusByInvoice(order.invoiceCode, creds);
+      if (account.authErrorCount > 0) {
+        await this.repository.resetCourierAuthErrors(tenantId, account.id);
+      }
+      if (!remote) {
+        return order;
+      }
+      const normalizedStatus = remote.status.trim().toLowerCase();
+      const mappedStatus = STEADFAST_STATUS_MAP.get(normalizedStatus) ?? null;
+
+      if (!this.repository.syncOrderCourierStatus) {
+        return order;
+      }
+      const updated = await this.repository.syncOrderCourierStatus({
+        tenantId,
+        shopId,
+        orderId: order.id,
+        consignmentId: remote.consignmentId || null,
+        trackingCode: remote.trackingCode || null,
+        courierStatus: normalizedStatus,
+        mappedStatus,
+      });
+      return updated ?? order;
     } catch (err) {
       if (err instanceof SteadfastHttpError && err.statusCode === 401) {
         await this.repository.recordCourierAuthError(tenantId, account.id, 3);

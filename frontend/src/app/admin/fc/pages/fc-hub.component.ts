@@ -61,11 +61,15 @@ import { FcApiService } from '../services/fc-api.service';
       <div class="studio-card quick-nav-card">
         <div class="kpi-label">{{ 'fc.quickNavTitle' | t }}</div>
         <div class="action-row">
+          <a class="studio-btn studio-btn-primary" routerLink="/admin/fc/inbox">
+            {{ 'fc.nav.inbox' | t }}
+          </a>
           <a class="studio-btn studio-btn-primary" routerLink="/admin/fc/quick-order">
             + {{ 'fc.nav.quickOrder' | t }}
           </a>
           <a class="studio-btn" routerLink="/admin/fc/orders">{{ 'fc.nav.orders' | t }}</a>
           @if (isOwner()) {
+            <a class="studio-btn" routerLink="/admin/fc/channels">{{ 'fc.nav.channels' | t }}</a>
             <a class="studio-btn" routerLink="/admin/fc/finance">{{ 'fc.nav.finance' | t }}</a>
             <a class="studio-btn" routerLink="/admin/fc/team-stats">{{ 'fc.nav.teamStats' | t }}</a>
             <a class="studio-btn" routerLink="/admin/fc/billing">{{ 'fc.nav.billing' | t }}</a>
@@ -135,11 +139,85 @@ import { FcApiService } from '../services/fc-api.service';
             <div class="step-right">
               <span class="badge">{{ (step4Done() ? 'fc.stepDone' : 'fc.stepPending') | t }}</span>
               @if (step1Done()) {
+                <a class="studio-btn" routerLink="/admin/fc/inbox">{{ 'fc.stepInboxAction' | t }}</a>
                 <a class="studio-btn" routerLink="/admin/fc/quick-order">{{ 'fc.stepActionOrders' | t }}</a>
               }
             </div>
           </li>
+
+          <li class="step-item" [class.done]="channelsDone()">
+            <div>
+              <strong>{{ 'fc.stepChannelsTitle' | t }}</strong>
+              <p class="muted small">{{ 'fc.stepChannelsDesc' | t }}</p>
+            </div>
+            <div class="step-right">
+              <span class="badge">{{ (channelsDone() ? 'fc.stepDone' : 'fc.stepPending') | t }}</span>
+              @if (isOwner() && step1Done()) {
+                <a class="studio-btn" routerLink="/admin/fc/channels">{{ 'fc.stepChannelsAction' | t }}</a>
+              }
+            </div>
+          </li>
         </ol>
+      </section>
+
+      <section class="studio-card guide-card" style="margin-top: 16px;" aria-labelledby="fc-where-title">
+        <div>
+          <h2 id="fc-where-title">{{ 'fc.whereTitle' | t }}</h2>
+          <p class="muted small">{{ 'fc.whereSubtitle' | t }}</p>
+        </div>
+        <div class="where-table-wrap">
+          <table class="where-table">
+            <thead>
+              <tr>
+                <th>{{ 'fc.whereColTask' | t }}</th>
+                <th>{{ 'fc.whereColMenu' | t }}</th>
+                <th>{{ 'fc.whereColHow' | t }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>{{ 'fc.whereRow1Task' | t }}</strong></td>
+                <td><a routerLink="/admin/workspaces">{{ 'nav.workspaces' | t }}</a></td>
+                <td class="muted">{{ 'fc.whereRow1How' | t }}</td>
+              </tr>
+              <tr>
+                <td><strong>{{ 'fc.whereRow2Task' | t }}</strong></td>
+                <td><a routerLink="/admin/fc/onboarding">{{ 'fc.nav.onboarding' | t }}</a></td>
+                <td class="muted">{{ 'fc.whereRow2How' | t }}</td>
+              </tr>
+              <tr>
+                <td><strong>{{ 'fc.whereRow3Task' | t }}</strong></td>
+                <td><a routerLink="/admin/fc/channels">{{ 'fc.nav.channels' | t }}</a></td>
+                <td class="muted">{{ 'fc.whereRow3How' | t }}</td>
+              </tr>
+              <tr>
+                <td><strong>{{ 'fc.whereRow4Task' | t }}</strong></td>
+                <td><a routerLink="/admin/fc/settings">{{ 'fc.nav.settings' | t }}</a></td>
+                <td class="muted">{{ 'fc.whereRow4How' | t }}</td>
+              </tr>
+              <tr>
+                <td><strong>{{ 'fc.whereRow5Task' | t }}</strong></td>
+                <td><a routerLink="/admin/fc/inbox">{{ 'fc.nav.inbox' | t }}</a></td>
+                <td class="muted">{{ 'fc.whereRow5How' | t }}</td>
+              </tr>
+              <tr>
+                <td><strong>{{ 'fc.whereRow6Task' | t }}</strong></td>
+                <td><a routerLink="/admin/fc/quick-order">{{ 'fc.nav.quickOrder' | t }}</a></td>
+                <td class="muted">{{ 'fc.whereRow6How' | t }}</td>
+              </tr>
+              <tr>
+                <td><strong>{{ 'fc.whereRow7Task' | t }}</strong></td>
+                <td><a routerLink="/admin/fc/orders">{{ 'fc.nav.orders' | t }}</a></td>
+                <td class="muted">{{ 'fc.whereRow7How' | t }}</td>
+              </tr>
+              <tr>
+                <td><strong>{{ 'fc.whereRow8Task' | t }}</strong></td>
+                <td><a routerLink="/admin/fc/finance">{{ 'fc.nav.finance' | t }}</a></td>
+                <td class="muted">{{ 'fc.whereRow8How' | t }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </section>
     }
   `,
@@ -244,6 +322,21 @@ import { FcApiService } from '../services/fc-api.service';
         color: #b91c1c;
         border-color: #fecaca;
       }
+      .where-table-wrap {
+        overflow-x: auto;
+      }
+      .where-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+      }
+      .where-table th,
+      .where-table td {
+        text-align: left;
+        padding: 9px 10px;
+        border-bottom: 1px solid var(--border-hairline);
+        vertical-align: top;
+      }
     `,
   ],
 })
@@ -256,6 +349,7 @@ export class FcHubComponent implements OnInit {
   readonly error = signal<string | null>(null);
   readonly overview = signal<FcShopOverview | null>(null);
   readonly ordersCount = signal(0);
+  readonly channelsCount = signal(0);
 
   readonly step1Done = computed(() => this.overview() !== null);
   readonly step2Done = computed(() => {
@@ -264,6 +358,7 @@ export class FcHubComponent implements OnInit {
   });
   readonly step3Done = computed(() => Boolean(this.overview()?.courier.hasWebhookToken));
   readonly step4Done = computed(() => this.ordersCount() > 0);
+  readonly channelsDone = computed(() => this.channelsCount() > 0);
   readonly completedCount = computed(
     () =>
       (this.step1Done() ? 1 : 0) +
@@ -287,6 +382,12 @@ export class FcHubComponent implements OnInit {
             .listOrders()
             .pipe(catchError(() => of([])))
             .subscribe((orders) => this.ordersCount.set(orders.length));
+        }
+        if (typeof this.fcApi.listChannels === 'function') {
+          this.fcApi
+            .listChannels()
+            .pipe(catchError(() => of([])))
+            .subscribe((channels) => this.channelsCount.set(channels.length));
         }
       },
       error: (err: { status?: number; error?: { error?: { message?: string } } }) => {
